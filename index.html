@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>郵便番号検索 簡単！住所を入れるだけ</title>
+<style>
+  :root { --bg:#fff8e6; --card:#fff; --ink:#2b2118; --muted:#7a6a58; --accent:#e9a319; --line:#f0dfba; --good:#5b8c3e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:28px 20px 8px; text-align:center; }
+  header h1 { margin:0; font-size:28px; }
+  header p { color:var(--muted); margin:8px 0 0; }
+  main { max-width:720px; margin:0 auto; padding:16px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 2px 10px rgba(90,60,0,.06); }
+  h2 { margin:0 0 12px; font-size:18px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  input { flex:1; min-width:220px; padding:12px; border:1px solid var(--line); border-radius:10px; font:inherit; }
+  button { border:0; border-radius:999px; padding:11px 18px; font:inherit; cursor:pointer; background:var(--accent); color:#fff; font-weight:700; }
+  button.sub { background:#f3e7c8; color:var(--ink); }
+  button.copy { background:var(--good); padding:8px 14px; }
+  #status { color:var(--muted); min-height:22px; margin:12px 0 0; }
+  ul { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:8px; }
+  li { border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; justify-content:space-between; gap:10px; align-items:center; }
+  .zip { font-size:22px; font-weight:800; letter-spacing:1px; }
+  .addr { color:var(--muted); margin-top:2px; }
+  .samples { color:var(--muted); font-size:14px; line-height:1.9; }
+  .samples a { color:var(--good); cursor:pointer; text-decoration:underline; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:8px 16px 28px; line-height:1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📮 郵便番号検索 簡単！住所を入れるだけ</h1>
+  <p>住所を入れると、郵便番号をさがします</p>
+</header>
+<main>
+  <section class="card">
+    <h2>🔎 住所から検索</h2>
+    <div class="row">
+      <input id="address" type="text" placeholder="例： 東京都千代田区千代田 / 大阪市北区梅田 / 西新宿" autocomplete="off">
+      <button id="searchBtn">検索</button>
+    </div>
+    <p id="status">都道府県から入れると確実です。町名だけでも候補が出ます。番地（1-1など）が付いていても自動で取り除いて検索します。</p>
+    <ul id="results"></ul>
+    <p class="samples">
+      試しに：
+      <a data-sample="東京都千代田区千代田">東京都千代田区千代田</a> /
+      <a data-sample="大阪府大阪市北区梅田1-1">大阪府大阪市北区梅田1-1</a> /
+      <a data-sample="北海道札幌市中央区北一条西">北海道札幌市中央区北一条西</a>
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>🏢 地名・ビル名から検索</h2>
+    <div class="row">
+      <input id="place" type="text" placeholder="例： 東京タワー / 東京スカイツリー / 梅田スカイビル" autocomplete="off">
+      <button id="placeBtn">検索</button>
+    </div>
+    <p id="placeStatus">施設名や地名を入れると、その場所の住所と郵便番号を表示します。</p>
+    <ul id="placeResults"></ul>
+    <p class="samples">
+      試しに：
+      <a data-place="東京タワー">東京タワー</a> /
+      <a data-place="東京スカイツリー">東京スカイツリー</a> /
+      <a data-place="梅田スカイビル">梅田スカイビル</a> /
+      <a data-place="札幌市時計台">札幌市時計台</a>
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>↩️ ついでに：郵便番号から住所</h2>
+    <div class="row">
+      <input id="zip" type="text" inputmode="numeric" placeholder="例： 1000001（ハイフンなし7桁）" autocomplete="off">
+      <button id="reverseBtn">住所を調べる</button>
+    </div>
+    <p id="reverseStatus"></p>
+    <ul id="reverseResults"></ul>
+  </section>
+</main>
+<footer>
+  データ：HeartRails Geo API（住所→郵便番号） / OpenStreetMap Nominatim（地名・ビル名→場所）＋国土地理院 逆ジオコーダ（場所→町名） / ZipCloud API（郵便番号→住所）を利用しています。利用にはネット接続が必要です。<br>
+  地名・ビル名の郵便番号は、その場所に最も近い町名の郵便番号です。大きなビル専用の個別郵便番号がある場合は異なることがあります。<br>
+  同じ町名でも丁目や建物で郵便番号が分かれる場合があります。候補が複数出たら住所と照らし合わせて選んでください。<br>
+  プライバシー：入力した住所・地名・郵便番号は保存されません。検索のためだけに上記の公開APIへ送信されます（住所検索では番地を取り除いてから送信します）。氏名・電話番号などの個人情報は入力しないでください。
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function formatZip(zip) {
+  return zip && zip.length === 7 ? "〒" + zip.slice(0, 3) + "-" + zip.slice(3) : zip;
+}
+
+// HeartRails suggest は番地が付くとエラーになるので、候補キーワードを段階的に作る
+function keywordCandidates(raw) {
+  const cleaned = raw.replace(/[\s　]/g, "").trim();
+  const list = [];
+  const push = s => { if (s && s.length >= 2 && !list.includes(s)) list.push(s); };
+  push(cleaned);
+  // 最初の数字（半角/全角）より前で切る： 「…梅田1-1」→「…梅田」
+  const digitAt = cleaned.search(/[0-9０-９]/);
+  if (digitAt > 1) push(cleaned.slice(0, digitAt));
+  // それでもダメな場合用に、末尾を少しずつ削る
+  let base = digitAt > 1 ? cleaned.slice(0, digitAt) : cleaned;
+  for (let i = 1; i <= 4 && base.length - i >= 2; i++) push(base.slice(0, base.length - i));
+  return list;
+}
+
+async function suggest(keyword) {
+  const url = "https://geoapi.heartrails.com/api/json?method=suggest&matching=like&keyword=" + encodeURIComponent(keyword);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("API error " + res.status);
+  const data = await res.json();
+  return (data.response && data.response.location) || [];
+}
+
+async function searchAddress() {
+  const raw = $("address").value;
+  const status = $("status");
+  const ul = $("results");
+  ul.innerHTML = "";
+  if (!raw.trim()) { status.textContent = "住所を入れてね。"; return; }
+  status.textContent = "検索中…";
+  let found = [], usedKeyword = "";
+  try {
+    for (const kw of keywordCandidates(raw)) {
+      found = await suggest(kw);
+      if (found.length) { usedKeyword = kw; break; }
+    }
+  } catch (e) {
+    status.textContent = "検索できませんでした。ネット接続を確認してもう一度試してね。";
+    return;
+  }
+  if (!found.length) {
+    status.textContent = "見つかりませんでした。都道府県・市区町村・町名まで入れて試してみて。";
+    return;
+  }
+  // 同じ郵便番号＋住所の重複を除く
+  const seen = new Set();
+  const items = found.filter(x => {
+    const key = x.postal + "|" + x.prefecture + x.city + x.town;
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+  status.textContent = "「" + usedKeyword + "」で " + items.length + " 件見つかりました" + (items.length >= 100 ? "（多すぎるので先頭100件です。住所をもう少し詳しくすると絞れます）" : "");
+  for (const x of items) {
+    const li = document.createElement("li");
+    const left = document.createElement("div");
+    const zip = document.createElement("div");
+    zip.className = "zip";
+    zip.textContent = formatZip(x.postal);
+    const addr = document.createElement("div");
+    addr.className = "addr";
+    addr.textContent = x.prefecture + x.city + x.town;
+    left.append(zip, addr);
+    const btn = document.createElement("button");
+    btn.className = "copy";
+    btn.textContent = "コピー";
+    btn.onclick = async () => {
+      try { await navigator.clipboard.writeText(x.postal.slice(0, 3) + "-" + x.postal.slice(3)); btn.textContent = "コピー済み ✓"; }
+      catch { btn.textContent = x.postal; }
+      setTimeout(() => btn.textContent = "コピー", 1500);
+    };
+    li.append(left, btn);
+    ul.appendChild(li);
+  }
+}
+
+async function searchZip() {
+  const zip = $("zip").value.replace(/[^0-9]/g, "");
+  const status = $("reverseStatus");
+  const ul = $("reverseResults");
+  ul.innerHTML = "";
+  if (zip.length !== 7) { status.textContent = "郵便番号は7桁で入れてね（ハイフンなしでもOK）。"; return; }
+  status.textContent = "検索中…";
+  try {
+    const res = await fetch("https://zipcloud.ibsnet.co.jp/api/search?zipcode=" + zip);
+    const data = await res.json();
+    if (!data.results) { status.textContent = "その郵便番号の住所は見つかりませんでした。"; return; }
+    status.textContent = data.results.length + " 件見つかりました";
+    for (const r of data.results) {
+      const li = document.createElement("li");
+      const left = document.createElement("div");
+      const zipEl = document.createElement("div");
+      zipEl.className = "zip";
+      zipEl.textContent = formatZip(r.zipcode);
+      const addr = document.createElement("div");
+      addr.className = "addr";
+      addr.textContent = r.address1 + r.address2 + r.address3;
+      left.append(zipEl, addr);
+      li.appendChild(left);
+      ul.appendChild(li);
+    }
+  } catch (e) {
+    status.textContent = "検索できませんでした。ネット接続を確認してもう一度試してね。";
+  }
+}
+
+async function nearestTowns(lat, lon) {
+  const url = "https://geoapi.heartrails.com/api/json?method=searchByGeoLocation&x=" + encodeURIComponent(lon) + "&y=" + encodeURIComponent(lat);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("API error " + res.status);
+  const data = await res.json();
+  return (data.response && data.response.location) || [];
+}
+
+// 国土地理院の逆ジオコーダで座標→町名（例：芝公園四丁目）を取得する
+async function gsiTown(lat, lon) {
+  const url = "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("API error " + res.status);
+  const data = await res.json();
+  return (data.results && data.results.lv01Nm) || "";
+}
+
+// 場所1件から郵便番号候補を作る。戻り値: [{zip, addr}]
+async function placeCandidates(p) {
+  const a = p.address || {};
+  let townBase = "";
+  try {
+    const townFull = await gsiTown(p.lat, p.lon);
+    townBase = townFull.replace(/[一二三四五六七八九十百0-9０-９]+丁目$/, "");
+  } catch (e) { /* 町名が取れなくても他の方式で試す */ }
+  // まず「都道府県＋市区町村＋町名」で住所検索にかける方式（最も正確）
+  try {
+    const cityName = a.city || a.town || a.village || "";
+    // 政令指定都市の区は suburb / city_district に入る。東京23区は city 自体が区
+    const ward = [a.city_district, a.suburb].find(v => v && /区$/.test(v) && v !== cityName) || "";
+    const cityText = cityName + ward;
+    if (townBase && cityText) {
+      const keyword = (a.province || a.state || "") + cityText + townBase;
+      const locs = await suggest(keyword);
+      if (locs.length) {
+        const sorted = [...locs].sort((x, y) => {
+          const rank = t => t.town === townBase ? 0 : (t.town.startsWith(townBase) ? 1 : 2);
+          return rank(x) - rank(y);
+        });
+        const seen = new Set();
+        const out = [];
+        for (const l of sorted) {
+          const key = l.postal + "|" + l.town;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ zip: l.postal, addr: l.prefecture + l.city + l.town });
+          if (out.length >= 3) break;
+        }
+        if (out.length) return out;
+      }
+    }
+  } catch (e) { /* 取れなければ下の予備方式へ */ }
+  // 予備2：国土地理院の町名と、座標に近い町名リストを照合する（市区町村名が取れない場合用）
+  if (townBase) {
+    try {
+      const locs = await nearestTowns(p.lat, p.lon);
+      const matched = locs.filter(l => l.town === townBase || l.town.startsWith(townBase));
+      const seen = new Set();
+      const out = [];
+      for (const l of matched) {
+        const key = l.postal + "|" + l.town;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ zip: l.postal, addr: l.prefecture + l.city + l.town });
+        if (out.length >= 3) break;
+      }
+      if (out.length) return out;
+    } catch (e) { /* 次の予備方式へ */ }
+  }
+  // 予備：OSMの郵便番号＋座標に近い町名
+  const out = [];
+  const osmZip = (a.postcode || "").replace(/[^0-9]/g, "");
+  if (osmZip) out.push({ zip: osmZip, addr: p.display_name || "" });
+  try {
+    const locs = await nearestTowns(p.lat, p.lon);
+    const seen = new Set(out.map(o => o.zip));
+    for (const l of locs) {
+      if (seen.has(l.postal)) continue;
+      seen.add(l.postal);
+      out.push({ zip: l.postal, addr: l.prefecture + l.city + l.town + "（近くの町名）" });
+      if (out.length >= 3) break;
+    }
+  } catch (e) { /* OSM分だけでも表示する */ }
+  return out;
+}
+
+// 地名・ビル名→場所の検索。Nominatimが一時的に拒否(403)されることがあるため再試行し、
+// ダメならPhoton（同じOpenStreetMapデータの別サービス）に切り替える
+async function fetchPlaces(q) {
+  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=jp&limit=5&q=" + encodeURIComponent(q);
+  for (let i = 0; i < 2; i++) {
+    try {
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.length) return data;
+        break; // 応答は正常で「見つからない」だけならPhotonでも試す
+      }
+    } catch (e) { /* 再試行へ */ }
+    await new Promise(r => setTimeout(r, 800));
+  }
+  const purl = "https://photon.komoot.io/api/?limit=5&q=" + encodeURIComponent(q);
+  const res = await fetch(purl);
+  if (!res.ok) throw new Error("API error " + res.status);
+  const data = await res.json();
+  return (data.features || [])
+    .filter(f => f.properties && f.properties.countrycode === "JP" && f.geometry && f.geometry.coordinates)
+    .map(f => ({
+      name: f.properties.name || "",
+      lat: f.geometry.coordinates[1],
+      lon: f.geometry.coordinates[0],
+      display_name: [f.properties.name, f.properties.city, f.properties.state].filter(Boolean).join(", "),
+      address: { postcode: f.properties.postcode || "" }
+    }));
+}
+
+async function searchPlace() {
+  const q = $("place").value.trim();
+  const status = $("placeStatus");
+  const ul = $("placeResults");
+  ul.innerHTML = "";
+  if (!q) { status.textContent = "地名やビル名を入れてね。"; return; }
+  status.textContent = "検索中…";
+  let places = [];
+  try {
+    places = await fetchPlaces(q);
+  } catch (e) {
+    status.textContent = "検索できませんでした。少し待ってもう一度試してね（地名検索サービスが一時的に混み合っている場合があります）。";
+    return;
+  }
+  if (!places.length) {
+    status.textContent = "見つかりませんでした。正式名称で入れるか、住所検索の方も試してみて。";
+    return;
+  }
+  status.textContent = places.length + " 件の場所が見つかりました。郵便番号を確認中…";
+  let shown = 0;
+  for (const p of places) {
+    const cands = await placeCandidates(p);
+    for (const cand of cands) {
+      const zip = cand.zip;
+      const addrText = cand.addr;
+    shown++;
+    const li = document.createElement("li");
+    const left = document.createElement("div");
+    const name = document.createElement("div");
+    name.style.fontWeight = "700";
+    name.textContent = p.name || (p.display_name || "").split(",")[0];
+    const zipEl = document.createElement("div");
+    zipEl.className = "zip";
+    zipEl.textContent = formatZip(zip);
+    const addr = document.createElement("div");
+    addr.className = "addr";
+    addr.textContent = addrText;
+    left.append(name, zipEl, addr);
+    const btn = document.createElement("button");
+    btn.className = "copy";
+    btn.textContent = "コピー";
+    btn.onclick = async () => {
+      try { await navigator.clipboard.writeText(zip.slice(0, 3) + "-" + zip.slice(3)); btn.textContent = "コピー済み ✓"; }
+      catch { btn.textContent = zip; }
+      setTimeout(() => btn.textContent = "コピー", 1500);
+    };
+    li.append(left, btn);
+    ul.appendChild(li);
+    }
+  }
+  status.textContent = shown
+    ? places.length + " 件の場所から、郵便番号候補を " + shown + " 件表示しました"
+    : "場所は見つかりましたが、郵便番号までは特定できませんでした。住所検索の方も試してみて。";
+}
+
+$("placeBtn").onclick = searchPlace;
+$("place").addEventListener("keydown", e => { if (e.key === "Enter") searchPlace(); });
+document.querySelectorAll("[data-place]").forEach(a => {
+  a.onclick = () => { $("place").value = a.dataset.place; searchPlace(); };
+});
+
+$("searchBtn").onclick = searchAddress;
+$("reverseBtn").onclick = searchZip;
+$("address").addEventListener("keydown", e => { if (e.key === "Enter") searchAddress(); });
+$("zip").addEventListener("keydown", e => { if (e.key === "Enter") searchZip(); });
+document.querySelectorAll("[data-sample]").forEach(a => {
+  a.onclick = () => { $("address").value = a.dataset.sample; searchAddress(); };
+});
+</script>
+</body>
+</html>

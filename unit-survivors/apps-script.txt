@@ -1,0 +1,69 @@
+// 単位サバイバーズ みんなのランキング用 Apps Script
+// 使い方：
+// 1. https://script.google.com/ で「新しいプロジェクト」を作り、このコードを全部貼る
+// 2. 右上「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」
+//    - 次のユーザーとして実行：自分
+//    - アクセスできるユーザー：全員
+// 3. 発行されたURL（https://script.google.com/macros/s/…/exec）を控えておく
+// スコアはGoogleドライブに自動作成される「単位サバイバーズ ランキング」という
+// スプレッドシート（scoresシート）に貯まります。
+
+const SHEET_NAME = "scores";
+
+function getSpreadsheet_() {
+  const props = PropertiesService.getScriptProperties();
+  let id = props.getProperty("SS_ID");
+  if (id) {
+    try { return SpreadsheetApp.openById(id); } catch (err) { id = null; }
+  }
+  const ss = SpreadsheetApp.create("単位サバイバーズ ランキング");
+  props.setProperty("SS_ID", ss.getId());
+  return ss;
+}
+
+function getSheet_() {
+  const ss = getSpreadsheet_();
+  let sh = ss.getSheetByName(SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAME);
+    sh.appendRow(["日時", "名前", "単位", "撃破", "時間(秒)", "レベル", "マップ", "ID"]);
+  }
+  return sh;
+}
+
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    getSheet_().appendRow([
+      new Date(),
+      String(d.name || "名無し").slice(0, 20),
+      d.credits | 0,
+      d.kills | 0,
+      d.time | 0,
+      d.level | 0,
+      String(d.map || ""),
+      String(d.pid || "").slice(0, 12)
+    ]);
+  } catch (err) {}
+  return ContentService.createTextOutput("ok");
+}
+
+function doGet(e) {
+  const sh = getSheet_();
+  const last = sh.getLastRow();
+  let out = [];
+  if (last > 1) {
+    const rows = sh.getRange(Math.max(2, last - 499), 1, Math.min(500, last - 1), 8).getValues();
+    out = rows.map(r => ({
+      date: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
+      name: r[1], credits: r[2], kills: r[3], time: r[4], level: r[5], map: r[6], pid: r[7] || ""
+    }));
+  }
+  const json = JSON.stringify(out);
+  const cb = e.parameter.callback;
+  if (cb) {
+    return ContentService.createTextOutput(cb + "(" + json + ")")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
