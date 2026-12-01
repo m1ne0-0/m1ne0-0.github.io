@@ -6981,7 +6981,7 @@ if(bp && bp.x > -30 && bp.x < W + 30 && bp.y > -30 && bp.y < H + 30) continue;
 const dxw = b.x - player.x, dzw = b.z - player.z;
 const sx = dxw * -fnz + dzw * fnx, sy = -(dxw * fnx + dzw * fnz);
 const ang = Math.atan2(sy, sx);
-const ax = pp.x + Math.cos(ang) * 84, ay = pp.y + Math.sin(ang) * 84;
+const ax = pp.x + Math.cos(ang) * W / 4, ay = pp.y + Math.sin(ang) * W / 4;
 fctx.save(); fctx.translate(ax, ay); fctx.rotate(ang); fctx.scale(pulse, pulse);
 fctx.beginPath(); fctx.moveTo(16, 0); fctx.lineTo(-11, -9); fctx.lineTo(-6, 0); fctx.lineTo(-11, 9); fctx.closePath();
 fctx.fillStyle = "#ff3b30"; fctx.fill(); fctx.lineWidth = 2; fctx.strokeStyle = "rgba(255,255,255,.9)"; fctx.stroke();
