@@ -8748,7 +8748,7 @@ $("mute-btn").classList.add("show", "ontitle");
 let lastBlipSnd = 0;
 function uiBlip(low){
 const n = performance.now(); if(n - lastBlipSnd < 60) return; lastBlipSnd = n;
-if(low) beep(500, 0.07, "sine", 0.018, 760); else beep(740, 0.07, "sine", 0.02, 1150);
+if(low) beep(500, 0.07, "sine", 0.034, 760); else beep(740, 0.07, "sine", 0.038, 1150);
 }
 document.addEventListener("pointerdown", (e) => {
 const t = e.target && e.target.closest? e.target.closest("button, .pill, .card"): null;
