@@ -5341,7 +5341,7 @@ o.start(t); o.stop(t + dur);
 }
 let lastShootSnd = 0, lastKillSnd = 0, lastBoomSnd = 0, lastHurtSnd = 0;
 function sfxShoot(){ const n = performance.now(); if(n - lastShootSnd < 70) return; lastShootSnd = n; beep(740 + Math.random()*120, 0.05, "square", 0.012); }
-function sfxPunch(){ const n = performance.now(); if(n - lastShootSnd < 70) return; lastShootSnd = n; beep(480 + Math.random()*70, 0.06, "sine", 0.02, 170); beep(1200, 0.015, "square", 0.005); }
+function sfxPunch(crit){ const n = performance.now(); if(n - lastShootSnd < (crit? 40: 70)) return; lastShootSnd = n; if(crit){ beep(560 + Math.random()*60, 0.06, "sine", 0.02, 210); beep(1500, 0.05, "sine", 0.01, 2100); } else { beep(430 + Math.random()*60, 0.06, "sine", 0.02, 150); beep(1200, 0.015, "square", 0.005); } }
 function sfxKill(){ const n = performance.now(); if(n - lastKillSnd < 60) return; lastKillSnd = n; beep(300, 0.09, "sawtooth", 0.02, 70); }
 function sfxBoom(){ const n = performance.now(); if(n - lastBoomSnd < 120) return; lastBoomSnd = n; beep(110, 0.18, "triangle", 0.05, 38); }
 function sfxHurt(){ const n = performance.now(); if(n - lastHurtSnd < 150) return; lastHurtSnd = n; beep(340, 0.18, "square", 0.045, 48); setTimeout(() => beep(190, 0.1, "sawtooth", 0.022, 40), 25); }
@@ -6183,7 +6183,7 @@ burst(e.x, e.z, player.attrColor); spawnRing(e.x, e.z, player.attrColor, 1.3); i
 if(!e.isBoss && e.hp > 0){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d > 0.01){ e.x += (e.x - player.x) / d * (wasCrit? 1.3: 0.55); e.z += (e.z - player.z) / d * (wasCrit? 1.3: 0.55); e.mesh.group.position.set(e.x, 0, e.z); } }
 if(player.spec === "aoe"){ for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) < 2.0) damageEnemy(e2, player.dmg * 0.5); } }
 if(player.pen >= 5){ spawnRing(e.x, e.z, player.attrColor, 2.3); for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) <= 2.3) damageEnemy(e2, player.dmg * 0.4); } }
-sfxPunch();
+sfxPunch(wasCrit);
 }
 function eruptAt(x, z, dmg, r){
 const col = player.attrColor;
