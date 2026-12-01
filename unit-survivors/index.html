@@ -8504,7 +8504,7 @@ chargeVal = 0; charging = false; renderCharge();
 $("charge-name").textContent = "「" + (d.name || name) + "」";
 $("charge-univ").textContent = d.univ;
 $("charge-fac").innerHTML = "<b>" + d.fac + "</b>" + (d.dep ? " " + d.dep : "") + "（" + d.track + "）";
-$("charge-detail").innerHTML = "タイプ：" + MOT_TYPES[d.spec].name + "（" + SPEC_LABEL[d.spec] + "） " + d.attr.name + "属性<br>中技：" + d.midDef.name + "　　大技：" + d.ultDef.name + "<br>卒業目安 " + gradReqOf(d.univ, d.fac, d.dep) + " 単位";
+$("charge-detail").innerHTML = "タイプ：" + (MOT_TYPES[d.spec].name === SPEC_LABEL[d.spec]? SPEC_LABEL[d.spec]: MOT_TYPES[d.spec].name + "（" + SPEC_LABEL[d.spec] + "）") + " " + d.attr.name + "属性<br>中技：" + d.midDef.name + "　　大技：" + d.ultDef.name + "<br>卒業目安 " + gradReqOf(d.univ, d.fac, d.dep) + " 単位";
 $("title-screen").classList.add("hidden");
 $("charge-screen").classList.remove("hidden");
 }
