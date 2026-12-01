@@ -5366,13 +5366,13 @@ aoe:{ name:"一夜漬け", spaced:"一 夜 漬 け", kind:"rush", hits:12, dmg:6
 balance:{ name:"締切延長", spaced:"締 切 延 長", kind:"slow", dmg:120, r:11, slow:5 }
 };
 const FIELD_ULTS = {
-crit:{ name:"完全証明", spaced:"完 全 証 明", kind:"proof", count:5, dmg:280, splash:130, splashR:3.8, fin:420 },
+crit:{ name:"完全証明", spaced:"完 全 証 明", kind:"proof", count:5, dmg:150, splash:90, splashR:3.8, fin:220 },
 fire:{ name:"シャドーイング", spaced:"シャドーイング", kind:"barrage", count:10, mul:3.2 },
-speed:{ name:"ラストスパート", spaced:"ラストスパート", kind:"buffSpeed", dur:5, mul:1.7 },
+speed:{ name:"ラストスパート", spaced:"ラストスパート", kind:"buffSpeed", dur:5, mul:1.7, dmg:200, r:8 },
 ult:{ name:"バブル崩壊", spaced:"バ ブ ル 崩 壊", kind:"aoeGems", dmg:300, r:16 },
-armor:{ name:"異議あり！", spaced:"異 議 あ り ！", kind:"control", dmg:110, r:16, stun:2.5, knock:10 },
+armor:{ name:"異議あり！", spaced:"異 議 あ り ！", kind:"control", dmg:150, r:16, stun:2.5, knock:10 },
 regen:{ name:"現場の底力", spaced:"現 場 の 底 力", kind:"aoeHeal", dmg:180, r:12, heal:40 },
-xp:{ name:"古典の加護", spaced:"古 典 の 加 護", kind:"buffGuard", guard:4, heal:25 },
+xp:{ name:"古典の加護", spaced:"古 典 の 加 護", kind:"buffGuard", guard:4, heal:25, dmg:150, r:8 },
 dmg:{ name:"フルスロットル", spaced:"フルスロットル", kind:"buffFire", dur:5 },
 med:{ name:"集中治療", spaced:"集 中 治 療", kind:"icu", dur:6 },
 sci:{ name:"大実験", spaced:"大 実 験", kind:"bigFlask", count:3, dmg:220, poolDps:70, poolR:5, poolDur:7 },
@@ -5433,15 +5433,15 @@ if(p.t <= 0){ scene.remove(p.mesh); pools.splice(i, 1); } }
 for(const e of enemies){ if(e.markMesh){ e.markMesh.visible = (e.markT || 0) > 0; e.markMesh.rotation.y += dt * 3; } if((e.markT || 0) > 0) e.markT -= dt; }
 }
 const MID_DEFS = {
-crit:{ name:"部分証明", kind:"proof", count:3, dmg:210, splash:90, splashR:3.2 },
+crit:{ name:"部分証明", kind:"proof", count:3, dmg:120, splash:70, splashR:3.2 },
 fire:{ name:"連呼", kind:"barrage", count:5, mul:2.0 },
-speed:{ name:"全力ダッシュ", kind:"buffSpeed", dur:2.5, mul:1.9 },
+speed:{ name:"全力ダッシュ", kind:"buffSpeed", dur:2.5, mul:1.9, dmg:130, r:6 },
 ult:{ name:"投げ銭バースト", kind:"aoePull", dmg:140, r:8.5 },
-armor:{ name:"警告", kind:"control", dmg:55, r:10.5, slow:2, knock:7 },
+armor:{ name:"警告", kind:"control", dmg:85, r:10.5, slow:2, knock:7 },
 regen:{ name:"試作品", kind:"bomb", dmg:190, r:5 },
-xp:{ name:"朗読会", kind:"heal", heal:30 },
+xp:{ name:"朗読会", kind:"heal", heal:30, dmg:100, r:6 },
 dmg:{ name:"放電", kind:"chain", dmg:120, n:4 },
-med:{ name:"救急手当", kind:"healPulse", heal:35, dmg:90, r:6 },
+med:{ name:"救急手当", kind:"healPulse", heal:35, dmg:110, r:6 },
 sci:{ name:"フラスコ投げ", kind:"flask", count:2, poolDps:55, poolR:3.4, poolDur:5 },
 edu:{ name:"出席確認", kind:"mark", r:11, dur:6 },
 art:{ name:"スプラッシュ", kind:"cone", dmg:150, r:9 },
@@ -6134,8 +6134,8 @@ else if(def.kind === "allTest"){ slowTimer = Math.max(slowTimer, def.slow * (1 +
 else if(def.kind === "sysDown"){ stunTimer = Math.max(stunTimer, def.stun + 0.2 * (UL - 1)); flashFx(css); const sortedS = [...enemies].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z)); sortedS.slice(0, 6).forEach(e => boltFx(player.x, player.z, e.x, e.z, col)); for(const e of [...enemies]) damageEnemy(e, def.dmg * U); spawnRing(player.x, player.z, col, 7); after(0.15, ()=> spawnRing(player.x, player.z, col, 9)); }
 else if(def.kind === "grandDome"){ const gx = aim? aim.x: player.x, gz = aim? aim.z: player.z; spawnPool(gx, gz, def.r, def.dur * (1 + 0.1 * (UL - 1)), def.dmg * U, col, "art"); spawnConfetti(gx, gz, 26); spawnBeamPillar(gx, gz, col, 3, 0.9); }
 else if(def.kind === "buffFire"){ player.fireBuff = def.dur * (1 + 0.12 * (UL - 1)); spawnRing(player.x, player.z, col, 5); flashFx(css); }
-else if(def.kind === "buffSpeed"){ player.speedBuff = def.dur * (1 + 0.12 * (UL - 1)); player.speedMul = def.mul; player.hurtCd = Math.max(player.hurtCd, 1); spawnRing(player.x, player.z, col, 5); }
-else if(def.kind === "buffGuard"){ player.hurtCd = Math.max(player.hurtCd, def.guard + 0.5 * (UL - 1)); const h = Math.round(def.heal * U); player.hp = Math.min(player.maxhp, player.hp + h); spawnRing(player.x, player.z, col, 5); after(0.15, ()=> spawnRing(player.x, player.z, 0xffd94d, 6.5)); burst(player.x, player.z, 0xffd94d); }
+else if(def.kind === "buffSpeed"){ player.speedBuff = def.dur * (1 + 0.12 * (UL - 1)); player.speedMul = def.mul; player.hurtCd = Math.max(player.hurtCd, 1); spawnRing(player.x, player.z, col, 5); if(def.dmg){ spawnRing(player.x, player.z, col, def.r || 8); for(const e of [...enemies]){ if(Math.hypot(e.x - player.x, e.z - player.z) <= (def.r || 8)){ burst(e.x, e.z, col, 0.9); damageEnemy(e, def.dmg * U); } } } }
+else if(def.kind === "buffGuard"){ if(def.dmg){ spawnRing(player.x, player.z, col, def.r || 8); for(const e of [...enemies]){ if(Math.hypot(e.x - player.x, e.z - player.z) <= (def.r || 8)) damageEnemy(e, def.dmg * U); } } player.hurtCd = Math.max(player.hurtCd, def.guard + 0.5 * (UL - 1)); const h = Math.round(def.heal * U); player.hp = Math.min(player.maxhp, player.hp + h); spawnRing(player.x, player.z, col, 5); after(0.15, ()=> spawnRing(player.x, player.z, 0xffd94d, 6.5)); burst(player.x, player.z, 0xffd94d); }
 }
 let aimState = null, aimRingM = null, aimLineM = null;
 function ensureAimMeshes(){ if(aimRingM) return; aimRingM = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40), new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.9, side:THREE.DoubleSide })); aimRingM.rotation.x = -Math.PI/2; aimRingM.position.y = 0.07; aimRingM.visible = false; scene.add(aimRingM); aimLineM = new THREE.Mesh(M.box(0.16, 0.05, 1), new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.45 })); aimLineM.visible = false; scene.add(aimLineM); }
@@ -6198,10 +6198,10 @@ for(const e of [...enemies]){ const d = Math.hypot(e.x - sx, e.z - sz); if(!hit 
 });
 }
 else if(def.kind === "barrage"){ barrageLeft = def.count + (lv >= 3? 1: 0) + (lv >= 5? 1: 0); barrageMul = def.mul * M; barrageCd = 0; spawnRing(player.x, player.z, col, 3.5); }
-else if(def.kind === "buffSpeed"){ player.speedBuff = def.dur * (1 + 0.15 * (lv - 1)); player.speedMul = def.mul; player.hurtCd = Math.max(player.hurtCd, 0.8); spawnRing(player.x, player.z, col, 4); }
+else if(def.kind === "buffSpeed"){ player.speedBuff = def.dur * (1 + 0.15 * (lv - 1)); player.speedMul = def.mul; player.hurtCd = Math.max(player.hurtCd, 0.8); spawnRing(player.x, player.z, col, 4); if(def.dmg){ for(const e of [...enemies]){ if(Math.hypot(e.x - player.x, e.z - player.z) <= (def.r || 6)){ burst(e.x, e.z, col, 0.9); damageEnemy(e, def.dmg * M); } } } }
 else if(def.kind === "aoePull"){ gemPull = 1.2; spawnRing(player.x, player.z, col, 5); burst(player.x, player.z, 0xffd94d); for(const e of [...enemies]){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d <= 9.5 && Math.abs(angDiff(Math.atan2(e.x - player.x, e.z - player.z), player.faceAng)) < 1.0){ beamFx(player.x, player.z, e.x, e.z, 0xffd94d, 0.08); burst(e.x, e.z, 0xffd94d); damageEnemy(e, def.dmg * M); } } sfxBoom(); }
 else if(def.kind === "control"){ slowTimer = Math.max(slowTimer, def.slow * (1 + 0.15 * (lv - 1))); spawnRing(player.x, player.z, col, def.r); after(0.14, ()=> spawnRing(player.x, player.z, col, def.r * 0.65)); flashFx(player.attrCss); for(const e of [...enemies]){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d <= def.r){ if(d > 0.01){ e.x += (e.x - player.x)/d * def.knock; e.z += (e.z - player.z)/d * def.knock; e.mesh.group.position.set(e.x, 0, e.z); } damageEnemy(e, def.dmg * M); } } }
-else if(def.kind === "heal"){ const h = Math.round(def.heal + 12 * (lv - 1)); player.hp = Math.min(player.maxhp, player.hp + h); floats.push({ x:player.x, y:3.6, z:player.z, vy:2.4, life:0.8, max:0.8, text:"+" + h, color:"#8dff6a", size:17}); spawnRing(player.x, player.z, col, 4); after(0.15, ()=> spawnRing(player.x, player.z, col, 5.5)); burst(player.x, player.z, 0x8dff6a); sfxLevel(); }
+else if(def.kind === "heal"){ if(def.dmg){ for(const e of [...enemies]){ if(Math.hypot(e.x - player.x, e.z - player.z) <= (def.r || 6)){ burst(e.x, e.z, col, 0.9); damageEnemy(e, def.dmg * M); } } } const h = Math.round(def.heal + 12 * (lv - 1)); player.hp = Math.min(player.maxhp, player.hp + h); floats.push({ x:player.x, y:3.6, z:player.z, vy:2.4, life:0.8, max:0.8, text:"+" + h, color:"#8dff6a", size:17}); spawnRing(player.x, player.z, col, 4); after(0.15, ()=> spawnRing(player.x, player.z, col, 5.5)); burst(player.x, player.z, 0x8dff6a); sfxLevel(); }
 else if(def.kind === "healPulse"){ const h = Math.round(def.heal + 10 * (lv - 1)); player.hp = Math.min(player.maxhp, player.hp + h); floats.push({ x:player.x, y:3.6, z:player.z, vy:2.4, life:0.8, max:0.8, text:"+" + h, color:"#8dff6a", size:17 }); spawnRing(player.x, player.z, col, def.r); after(0.15, ()=> spawnRing(player.x, player.z, col, def.r * 0.7)); burst(player.x, player.z, col); for(const e of [...enemies]){ if(Math.hypot(e.x - player.x, e.z - player.z) <= def.r) damageEnemy(e, def.dmg * M); } sfxLevel(); }
 else if(def.kind === "mark"){ const dur = def.dur * (1 + 0.1 * (lv - 1)); let marked = 0; for(const e of enemies){ if(Math.hypot(e.x - player.x, e.z - player.z) <= def.r){ e.markT = dur; if(!e.markMesh){ e.markMesh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), new THREE.MeshBasicMaterial({ color: col })); e.markMesh.position.y = 3.6; e.markMesh.rotation.set(0.6, 0.6, 0); e.mesh.group.add(e.markMesh); } e.markMesh.visible = true; beamFx(player.x, player.z, e.x, e.z, col, 0.1); marked++; } } spawnRing(player.x, player.z, col, def.r); if(marked) sfxLevel(); }
 else if(def.kind === "cone"){ for(const e of [...enemies]){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d <= def.r && Math.abs(angDiff(Math.atan2(e.x - player.x, e.z - player.z), player.faceAng)) < 1.05){ burst(e.x, e.z, ART_PALETTE[Math.floor(Math.random() * ART_PALETTE.length)], 1.1); damageEnemy(e, def.dmg * M); } } spawnRing(player.x, player.z, col, 4); spawnDisc(player.x + Math.cos(player.faceAng) * 0 + Math.sin(player.faceAng) * 4, player.z + Math.cos(player.faceAng) * 4, col, 5, 0.5); sfxBoom(); }
