@@ -5344,6 +5344,40 @@ function sfxPunch(){ const n = performance.now(); if(n - lastShootSnd < 70) retu
 function sfxKill(){ const n = performance.now(); if(n - lastKillSnd < 60) return; lastKillSnd = n; beep(300, 0.09, "sawtooth", 0.02, 70); }
 function sfxBoom(){ const n = performance.now(); if(n - lastBoomSnd < 120) return; lastBoomSnd = n; beep(110, 0.18, "triangle", 0.05, 38); }
 function sfxHurt(){ const n = performance.now(); if(n - lastHurtSnd < 150) return; lastHurtSnd = n; beep(340, 0.18, "square", 0.045, 48); setTimeout(() => beep(190, 0.1, "sawtooth", 0.022, 40), 25); }
+let chargeOsc = null, chargeOsc2 = null, chargeGain = null;
+function chargeSfxStart(){
+if(muted) return;
+try{
+AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+if(AC.state !== "running") AC.resume();
+stopChargeSfx();
+chargeOsc = AC.createOscillator(); chargeOsc2 = AC.createOscillator(); chargeGain = AC.createGain();
+chargeOsc.type = "sawtooth"; chargeOsc2.type = "square";
+chargeOsc.frequency.value = 130; chargeOsc2.frequency.value = 65;
+chargeGain.gain.value = 0;
+chargeGain.gain.setTargetAtTime(0.032, AC.currentTime, 0.06);
+chargeOsc.connect(chargeGain); chargeOsc2.connect(chargeGain); chargeGain.connect(AC.destination);
+chargeOsc.start(); chargeOsc2.start();
+}catch(e){ chargeOsc = null; chargeOsc2 = null; chargeGain = null; }
+}
+function chargeSfxUpdate(v){
+if(!chargeOsc || !AC) return;
+const t = AC.currentTime;
+const f = 130 + v * 800 + Math.sin(t * 31) * 26 * v;
+chargeOsc.frequency.setTargetAtTime(f, t, 0.03);
+chargeOsc2.frequency.setTargetAtTime(f * 0.5, t, 0.03);
+}
+function stopChargeSfx(){
+if(!chargeOsc) return;
+const o = chargeOsc, o2 = chargeOsc2, g = chargeGain;
+chargeOsc = null; chargeOsc2 = null; chargeGain = null;
+try{ g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.03); setTimeout(() => { try{ o.stop(); o2.stop(); }catch(e){} }, 140); }catch(e){}
+}
+function chargeDoneSfx(){
+beep(240, 0.32, "sawtooth", 0.04, 1250);
+setTimeout(() => beep(880, 0.12, "square", 0.028), 60);
+setTimeout(() => beep(1320, 0.22, "square", 0.028), 130);
+}
 function skillTone(f, d, type, v, slide, delay){ setTimeout(() => beep(f, d, type, v, slide), (delay || 0) * 1000); }
 function skillSfx(def, tier){
 if(!def) return;
@@ -8648,14 +8682,14 @@ $("charge-hint").textContent = charging? "そのまま長押し… " + Math.floo
 }
 function chargeTick(){
 chargeVal += charging? 1.6: -6.5;
-if(chargeVal >= 100){ chargeVal = 100; renderCharge(); endChargeTimer(); completeCharge(); return; }
+if(chargeVal >= 100){ chargeVal = 100; renderCharge(); endChargeTimer(); chargeDoneSfx(); completeCharge(); return; }
 if(chargeVal <= 0){ chargeVal = 0; renderCharge(); endChargeTimer(); return; }
-if(charging && chargeVal % 25 < 1.6) beep(320 + chargeVal * 4, 0.05, "square", 0.018);
+chargeSfxUpdate(chargeVal / 100);
 if(charging){ vibT += 30; if(vibT >= 210){ vibT = 0; try { if(navigator.vibrate) navigator.vibrate(12); } catch(e){} } }
 renderCharge();
 }
 function ensureChargeTimer(){ if(!chargeTimer) chargeTimer = setInterval(chargeTick, 30); }
-function endChargeTimer(){ if(chargeTimer){ clearInterval(chargeTimer); chargeTimer = null; } charging = false; $("charge-inner").style.transform = ""; }
+function endChargeTimer(){ if(chargeTimer){ clearInterval(chargeTimer); chargeTimer = null; } charging = false; $("charge-inner").style.transform = ""; stopChargeSfx(); }
 function completeCharge(){
 showcase = false; document.body.classList.remove("charge-open"); if(player){ player.x = 0; player.z = 0; }
 try { if(navigator.vibrate) navigator.vibrate([40, 40, 90]); } catch(e){}
@@ -8664,7 +8698,7 @@ $("charge-screen").classList.add("hidden");
 openReg();
 }
 const chargeBtnEl = $("charge-btn");
-chargeBtnEl.addEventListener("pointerdown", (e) => { e.preventDefault(); charging = true; ensureChargeTimer(); });
+chargeBtnEl.addEventListener("pointerdown", (e) => { e.preventDefault(); charging = true; ensureChargeTimer(); resumeAudio(); chargeSfxStart(); });
 ["pointerup", "pointercancel", "pointerleave"].forEach(ev => chargeBtnEl.addEventListener(ev, () => { charging = false; }));
 chargeBtnEl.addEventListener("contextmenu", (e) => e.preventDefault());
 $("charge-back-btn").onclick = () => { endChargeTimer(); chargeVal = 0; showcase = false; document.body.classList.remove("charge-open"); if(player){ player.x = 0; player.z = 0; } $("charge-screen").classList.add("hidden"); $("title-screen").classList.remove("hidden"); };
