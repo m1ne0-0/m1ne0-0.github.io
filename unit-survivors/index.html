@@ -5319,11 +5319,15 @@ rings.push({ mesh:m, life:0.32, max:0.32, maxR});
 let AC = null;
 let muted = false;
 try { muted = localStorage.getItem("us_muted") === "1";} catch(e){}
+function resumeAudio(){
+if(muted) return;
+try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== "running") AC.resume(); }catch(e){}
+}
 function beep(freq, dur, type, vol, slideTo){
 if(muted) return;
 try{
 AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-if(AC.state === "suspended") AC.resume();
+if(AC.state !== "running") AC.resume();
 const t = AC.currentTime;
 const o = AC.createOscillator(), g = AC.createGain();
 o.type = type; o.frequency.setValueAtTime(freq, t);
@@ -5392,7 +5396,7 @@ o.start(t); o.stop(t + dur);
 }
 function startBossBgm(){
 if(bossBgmTimer || muted) return;
-try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === "suspended") AC.resume(); }catch(e){ return; }
+try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== "running") AC.resume(); }catch(e){ return; }
 bgmStep = 0;
 bossBgmTimer = setInterval(() => {
 if(muted || state !== "playing" || !bosses.length){ stopBossBgm(); return; }
@@ -5410,7 +5414,7 @@ const NBGM_BASS = [55, 55, 110, 55, 65.41, 65.41, 130.81, 65.41, 87.31, 87.31, 8
 const NBGM_ARP = [220, 261.63, 329.63, 261.63, 293.66, 329.63, 440, 329.63];
 function startBgm(){
 if(bgmTimer || muted) return;
-try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === "suspended") AC.resume(); }catch(e){ return; }
+try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== "running") AC.resume(); }catch(e){ return; }
 nbgmStep = 0;
 bgmTimer = setInterval(() => {
 if(state !== "playing" && state !== "levelup" && state !== "advance" && state !== "paused"){ stopBgm(); return; }
@@ -6906,7 +6910,7 @@ list.innerHTML = best.map((r, i) => "<div class='rankrow'><span class='who'>" + 
 function openRank(){ renderRank(); $("rank-screen").classList.remove("hidden"); }
 const PAUSE_MSGS = ["サボりじゃない。計画的休息だ。", "出席だけが単位じゃない、休むのも学びのうちさ。", "これは撤退ではない、戦略的なインターバルだよ。", "今はインプット中、夢の中で授業中さ。", "休息もシラバスに載ってた、多分。", "一時停止は落単じゃない。"];
 function pauseGame(){ if(state !== "playing") return; state = "paused"; $("pause-msg").textContent = PAUSE_MSGS[Math.floor(Math.random() * PAUSE_MSGS.length)]; $("pause-screen").classList.remove("hidden"); try{ $("pause-build").innerHTML = attackChipsHTML() + buildChipsHTML(true); }catch(e){ $("pause-build").innerHTML = ""; } }
-function resumeGame(){ if(state !== "paused") return; $("pause-screen").classList.add("hidden"); state = "playing"; if(bosses.length) startBossBgm(); else startBgm(); }
+function resumeGame(){ if(state !== "paused") return; $("pause-screen").classList.add("hidden"); state = "playing"; resumeAudio(); stopBgm(); stopBossBgm(); if(bosses.length) startBossBgm(); else startBgm(); }
 
 // ---------- 2Dオーバーレイ（ダメージ数字・敵HPバー） ----------
 const projV = new THREE.Vector3();
@@ -8682,7 +8686,7 @@ $("pause-btn").addEventListener("pointerdown", (e) => { e.preventDefault(); paus
 $("pause-btn").addEventListener("touchstart", (e) => { e.preventDefault(); e.stopPropagation(); pauseGame(); }, { passive:false });
 $("resume-btn").onclick = () => resumeGame();
 $("pause-title-btn").onclick = () => { $("pause-screen").classList.add("hidden"); gameOver(true); };
-document.addEventListener("visibilitychange", () => { if(document.hidden) pauseGame(); });
+document.addEventListener("visibilitychange", () => { if(document.hidden){ pauseGame(); return; } resumeAudio(); if(muted || state === "paused" || state === "title" || state === "gameover") return; stopBgm(); stopBossBgm(); if(bosses.length) startBossBgm(); else startBgm(); });
 $("pid-text").textContent = getPid();
 $("pid-import-btn").onclick = () => {
 const v = prompt("引き継ぐプレイヤーIDを入力してください（端末を替えたとき用）", "");
