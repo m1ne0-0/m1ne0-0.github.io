@@ -5280,8 +5280,8 @@ const val = crit? Math.round(dmg*2): Math.round(dmg);
 e.hp -= val;
 if(e.hp <= 0 && !e._kb){ e._kb = true; burst(e.x, e.z, player.attrColor || 0xffffff, 11, 1.25); spawnRing(e.x, e.z, player.attrColor || 0xffffff, 2.0); if(!e.isBoss){ player._chain = (elapsed - (player._chainT || -9) < 1.2)? (player._chain || 0) + 1: 1; player._chainT = elapsed; if(player._chain === 10 || player._chain === 25 || player._chain === 50 || (player._chain > 50 && player._chain % 50 === 0)) floats.push({ x:player.x, y:4.6, z:player.z, vy:2.4, life:1, max:1, text:player._chain + "連続撃破！", color:"#ffd94d", size:20 }); } }
 e.squash = 1;
-const tier = crit? 2: val >= 250? 3: val >= 100? 1: val >= 50? 4: 0;
-if(crit || e.isBoss || val >= 50) floats.push({ x:e.x + (Math.random() - 0.5) * 0.8, y:2.6 + e.r, z:e.z, vy:2.6, life:0.55, max:0.55, text:(crit? "会心 ": "") + val, color: tier === 3? "#ffb03a": crit? "#ffd94d": (tier === 1 || tier === 4)? "#ffe9a8": "#ffffff", size: tier === 3? 23: crit? 21: tier === 1? 17: tier === 4? 15: 14});
+const tier = crit? 2: val >= 250? 3: val >= 100? 1: val >= 50? 4: elapsed <= skillFloatUntil? 4: 0;
+if(crit || e.isBoss || val >= 50 || elapsed <= skillFloatUntil) floats.push({ x:e.x + (Math.random() - 0.5) * 0.8, y:2.6 + e.r, z:e.z, vy:2.6, life:0.55, max:0.55, text:(crit? "会心 ": "") + val, color: tier === 3? "#ffb03a": crit? "#ffd94d": (tier === 1 || tier === 4)? "#ffe9a8": "#ffffff", size: tier === 3? 23: crit? 21: tier === 1? 17: tier === 4? 15: 14});
 if(player.shotStyle && shotMats[player.shotStyle]){
 for(let i = 0; i < (crit? 5: 2); i++){
 const pm = new THREE.Mesh(partGeo, player.attrMat || shotMats[player.shotStyle]);
@@ -5856,7 +5856,7 @@ function cinematic(){ document.body.classList.add("cine"); clearTimeout(cineTime
 function fireZone(aim){
 if(player.skill.zone < 1 || player.zoneT > 0) return; if(player.gauge < 100 || player.stock < 60){ gaugeShortFx("zone"); return; }
 player.gauge = 0; player.stock = Math.max(0, player.stock - 60); updateUltBtn();
-player.zoneT = zoneDuration(); player.zoneTick = 0;
+skillFloatUntil = elapsed + 1.5; player.zoneT = zoneDuration(); player.zoneTick = 0;
 player.zoneX = aim? aim.x: player.x; player.zoneZ = aim? aim.z: player.z;
 ensureZoneMeshes();
 zoneDome.material.color.setHex(player.attrColor); zoneRingM.material.color.setHex(player.attrColor);
@@ -6207,6 +6207,7 @@ for(const e of [...enemies]){ if(Math.hypot(e.x - x, e.z - z) <= r) damageEnemy(
 }
 function fireUlt(aim){
 if(state !== "playing" || player.skill.ult < 1) return; if(player.gauge < 100){ gaugeShortFx("ult"); return; }
+skillFloatUntil = elapsed + 1.5;
 const def = currentDiag && currentDiag.ultDef? currentDiag.ultDef: SPEC_ULTS[player.spec];
 const ultBanner = def.spaced || String(def.name || "").split("").join(" ");
 const col = player.attrColor, css = player.attrCss;
@@ -6323,10 +6324,12 @@ const zoneStock = skill === "zone" && player.gauge >= 100;
 floats.push({ x:player.x, y:4.4, z:player.z, vy:2.2, life:0.8, max:0.8, text: zoneStock? "ストック不足": "ゲージ不足", color:"#ff9a9a", size:16 });
 const el = $(skill + "-btn"); if(el){ el.classList.remove("shortshake"); void el.offsetWidth; el.classList.add("shortshake"); setTimeout(() => el.classList.remove("shortshake"), 380); }
 }
+let skillFloatUntil = 0;
 function fireSkill(skill, aim){ if(skill === "mid") fireMid(aim); else if(skill === "ult") fireUlt(aim); else fireZone(aim); }
 function bindAimBtn(id, skill){ const el = $(id); el.addEventListener("pointerdown", e => { if(state !== "playing") return; if(!skillReady(skill)){ if(player && player.skill[skill] >= 1) gaugeShortFx(skill); return; } aimState = { skill, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, len: 0 }; try { el.setPointerCapture(e.pointerId); } catch(err){} e.preventDefault(); }); el.addEventListener("pointermove", e => { if(!aimState || aimState.skill !== skill) return; aimState.dx = e.clientX - aimState.sx; aimState.dy = e.clientY - aimState.sy; aimState.len = Math.hypot(aimState.dx, aimState.dy); }); el.addEventListener("pointerup", () => { if(!aimState || aimState.skill !== skill) return; const aim = skillAimable(skill)? aimPoint(): null; aimState = null; fireSkill(skill, aim); }); el.addEventListener("pointercancel", () => { if(aimState && aimState.skill === skill) aimState = null; }); }
 function fireMid(aim){
 if(state !== "playing" || player.skill.mid < 1) return; if(player.gauge < 50){ gaugeShortFx("mid"); return; }
+skillFloatUntil = elapsed + 1.5;
 const def = currentDiag && currentDiag.midDef? currentDiag.midDef: MID_DEFS.ult;
 const col = player.attrColor;
 const lv = player.skill.mid, M = 1 + 0.4 * (lv - 1);
