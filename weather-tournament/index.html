@@ -4,53 +4,71 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>天気トーナメント｜今日の天気で戦う都道府県バトル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#0d1220;--panel:#171e33;--panel2:#1f2947;--line:#2e3a5f;--txt:#eef2ff;--sub:#9fb0d8;--acc:#ffb020;--good:#39d98a;--bad:#ff5d73;--blue:#3fa9ff}
+  :root{--sky0:#060d1d;--panel:rgba(10,24,48,.9);--ink:#eaf4ff;--mut:#93a9c9;--acc:#5fd4ff;--acc2:#2196e8;--sun:#ffc46b;--good:#3fe0a0;--bad:#ff6b81}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+  body{margin:0;background:radial-gradient(110% 60% at 50% -10%,rgba(95,212,255,.16) 0%,rgba(95,212,255,0) 55%),linear-gradient(180deg,#0a1830 0%,#081226 48%,var(--sky0) 100%);color:var(--ink);font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;min-height:100vh}
   .wrap{max-width:860px;margin:0 auto;padding:14px 14px 40px}
-  h1{font-size:26px;margin:8px 0 2px}
-  h2{font-size:18px;margin:18px 0 8px}
-  .sub{color:var(--sub);font-size:13px;line-height:1.6}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
-  #dataStatus{font-size:13px;color:var(--acc)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
-  .pref{border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:10px;padding:8px 4px;cursor:pointer;font-size:14px;line-height:1.35}
-  .pref small{display:block;color:var(--sub);font-size:11px}
-  .pref.sel{border-color:var(--acc);background:#3a2f10;color:#ffe9b0;font-weight:700}
-  .pref.champ{border-color:var(--good)}
-  button.main{background:var(--acc);color:#201600;border:none;border-radius:12px;padding:14px 22px;font-size:17px;font-weight:800;cursor:pointer;width:100%;margin-top:12px}
-  button.main:disabled{opacity:.4;cursor:default}
-  button.sub2{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px;cursor:pointer}
-  .statrow{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px;flex-wrap:wrap}
-  .statrow span:last-child{color:var(--sub);font-size:12px;text-align:right}
-  .adapt{background:#10283d;border:1px solid var(--blue);border-radius:10px;padding:10px 12px;font-size:15px;margin-top:10px;line-height:1.6}
-  .adapt b{color:#8fd0ff}
-  canvas{width:100%;height:auto;background:linear-gradient(#131c38,#0d1220);border:1px solid var(--line);border-radius:12px;display:block}
-  .vs{display:flex;gap:10px;margin:10px 0}
-  .fighter{flex:1;background:var(--panel2);border-radius:10px;padding:8px 10px;min-width:0}
-  .fighter .nm{font-weight:800;font-size:16px}
-  .hpbar{height:14px;background:#0a0e1a;border-radius:7px;overflow:hidden;margin-top:6px}
-  .hpfill{height:100%;background:var(--good);transition:width .15s}
-  .hpfill.low{background:var(--bad)}
-  .hpnum{font-size:12px;color:var(--sub);margin-top:3px}
-  #log{background:#0a0e1a;border:1px solid var(--line);border-radius:10px;padding:10px;height:150px;overflow-y:auto;font-size:13px;line-height:1.7;white-space:pre-wrap}
-  .controls{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-  #skillBanner{text-align:center;font-size:19px;font-weight:800;color:var(--acc);min-height:28px;margin:6px 0}
-  #roundTitle{font-size:17px;font-weight:800}
-  .others{font-size:13px;color:var(--sub);line-height:1.8}
-  .others b{color:var(--txt)}
+  .kicker{color:var(--acc);letter-spacing:.45em;font-size:11px;text-align:center;text-indent:.45em;margin-top:6px;font-weight:700}
+  h1.title{font-size:clamp(29px,7vw,44px);font-weight:900;line-height:1.25;text-align:center;letter-spacing:.03em;background:linear-gradient(180deg,#fff 25%,#7fdcff 95%);-webkit-background-clip:text;background-clip:text;color:transparent;margin:4px 0 8px}
+  h2{font-size:17px;font-weight:800;margin:18px 0 8px;color:var(--ink);border-left:4px solid var(--acc);padding-left:10px}
+  .sub{color:#c3d5ef;font-size:13px;line-height:1.7}
+  .panel{background:linear-gradient(180deg,rgba(21,42,76,.88),rgba(10,24,48,.92));border:1px solid rgba(126,196,255,.28);border-radius:18px;padding:20px;margin-top:16px;box-shadow:0 14px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(3px)}
+  #dataStatus{font-size:13px;color:var(--sun);font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:10px}
+  .pref{position:relative;border:1px solid rgba(126,196,255,.22);background:rgba(16,34,64,.65);color:var(--ink);border-radius:14px;padding:9px 6px 9px 15px;cursor:pointer;font-size:14px;line-height:1.35;text-align:left;overflow:hidden;transition:transform .08s,border-color .12s,box-shadow .12s;font-family:inherit}
+  .pref:active{transform:scale(.97)}
+  .pref .bar{position:absolute;left:0;top:0;bottom:0;width:7px}
+  .pref .nm{font-weight:900;font-size:15px;display:block}
+  .pref small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+  .pref.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 16px rgba(95,212,255,.35);background:linear-gradient(180deg,#14335f,#0e2a4f)}
+  button.main{display:block;width:100%;background:linear-gradient(180deg,#4fc3ff,#2196e8);color:#fff;border:none;border-radius:999px;padding:15px 30px;font-size:18px;font-weight:900;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 0 #14568c;transition:transform .08s,box-shadow .08s;margin-top:14px;font-family:inherit}
+  button.main:active{transform:translateY(3px);box-shadow:0 1px 0 #14568c}
+  button.main:disabled{opacity:.4;cursor:default;box-shadow:none}
+  button.sub2{background:rgba(20,44,80,.4);color:#cfeaff;border:1.5px solid rgba(126,196,255,.55);border-radius:999px;padding:8px 18px;font-size:13.5px;cursor:pointer;font-family:inherit}
+  button.sub2:active{background:rgba(126,196,255,.18)}
+  .chips{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+  @media(min-width:640px){.chips{grid-template-columns:repeat(4,1fr)}}
+  .chip{background:rgba(18,38,70,.55);border:1px solid rgba(126,196,255,.2);border-radius:12px;padding:8px 12px}
+  .chip .k{font-size:11px;color:var(--acc);letter-spacing:.2em;font-weight:700}
+  .chip .v{font-size:22px;font-weight:900;color:#fff;line-height:1.3}
+  .chip .why{font-size:11px;color:var(--mut);line-height:1.5}
+  .adapt{background:rgba(10,32,54,.85);border:1px solid rgba(95,212,255,.5);border-radius:12px;padding:10px 14px;font-size:14.5px;margin-top:12px;line-height:1.65}
+  .adapt b{color:#9fdcff}
+  canvas{width:100%;height:auto;background:linear-gradient(#12233f,#081226);border:1px solid rgba(126,196,255,.35);border-radius:14px;display:block}
+  .vs{display:flex;gap:10px;margin:12px 0 4px}
+  .fighter{flex:1;background:rgba(16,34,64,.6);border:1px solid rgba(126,196,255,.2);border-radius:12px;padding:10px 12px;min-width:0}
+  .fighter .nm{font-weight:900;font-size:16px}
+  .hpbar{height:20px;background:rgba(0,0,0,.55);border:1px solid rgba(234,244,255,.3);border-radius:999px;overflow:hidden;margin-top:7px}
+  .hpfill{height:100%;background:linear-gradient(90deg,#2bb673,var(--good));transition:width .15s}
+  .hpfill.low{background:linear-gradient(90deg,#e0483e,var(--bad))}
+  .hpnum{font-size:12.5px;color:var(--ink);font-weight:700;margin-top:4px}
+  #log{background:rgba(4,10,24,.65);border:1px solid rgba(126,196,255,.18);border-radius:12px;padding:10px 12px;height:150px;overflow-y:auto;font-size:13px;line-height:1.7;white-space:pre-wrap}
+  .controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  #skillBanner{text-align:center;font-size:clamp(20px,5.4vw,30px);font-weight:900;letter-spacing:.02em;color:#aee6ff;text-shadow:0 0 16px rgba(95,212,255,.65),0 2px 6px #000;min-height:42px;margin:8px 0 4px;opacity:0;transform:scale(.92);transition:opacity .12s,transform .12s}
+  #skillBanner.show{opacity:1;transform:scale(1)}
+  #roundTitle{display:block;width:fit-content;margin:0 auto;background:rgba(10,24,48,.92);border:1px solid rgba(95,212,255,.5);border-radius:999px;padding:6px 20px;font-size:15.5px;font-weight:900;color:var(--ink);text-align:center}
+  .others{font-size:13px;color:var(--mut);line-height:1.85}
+  .others b{color:var(--ink)}
   #resultPanel{text-align:center}
-  #resultPanel .big{font-size:24px;font-weight:900;color:var(--acc)}
-  #shareText{width:100%;background:#0a0e1a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;min-height:76px}
-  .credit{text-align:right;color:var(--sub);font-size:11px;margin-top:16px}
+  #resultPanel .big{font-size:clamp(32px,8.6vw,52px);font-weight:900;line-height:1.2;letter-spacing:.02em;background:linear-gradient(180deg,#fff 20%,#7fdcff 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .skyline{height:3px;background:linear-gradient(90deg,transparent,var(--acc),transparent);margin:16px 0;border-radius:2px}
+  .summarybox{border:1px solid rgba(126,196,255,.28);border-radius:12px;padding:12px 16px;background:rgba(16,34,64,.5);text-align:left;line-height:1.9;font-size:13.5px;color:#c3d5ef}
+  #shareText{width:100%;background:rgba(4,10,24,.65);color:var(--ink);border:1px solid rgba(126,196,255,.25);border-radius:12px;padding:10px;font-size:13px;min-height:76px;font-family:inherit}
+  .credit{text-align:right;color:var(--mut);font-size:11px;margin-top:16px}
   .hidden{display:none}
+  #muteBtn{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:12px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:7px 16px;font-size:13px;cursor:pointer;font-family:inherit}
+  #muteBtn:active{background:rgba(126,196,255,.18)}
 </style>
 </head>
 <body>
+<button id="muteBtn">🔊 音あり</button>
 <div class="wrap">
-  <h1>🌦️ 天気トーナメント</h1>
-  <div class="sub">今日の実際の天気・気温で47都道府県が自動バトル！<br>
+  <div class="kicker">WEATHER TOURNAMENT</div>
+  <h1 class="title">🌦️ 天気トーナメント</h1>
+  <div class="sub" style="text-align:center">今日の実際の天気・気温で47都道府県が自動バトル！<br>
   自分の県を選ぶと、その県が他県のホーム（アウェイ戦）へ乗り込んで勝ち抜きを目指します。操作は観戦だけ、倍速・スキップOK。</div>
 
   <div class="panel">
@@ -82,10 +100,11 @@
 
   <div class="panel hidden" id="resultPanel">
     <div class="big" id="resultTitle"></div>
-    <p class="sub" id="resultDetail" style="text-align:left"></p>
+    <div class="skyline"></div>
+    <p class="summarybox" id="resultDetail"></p>
     <textarea id="shareText" readonly></textarea>
     <button class="main" id="copyBtn">📋 X共有用テキストをコピー</button>
-    <button class="sub2" id="againBtn" style="margin-top:10px">もう一度遊ぶ</button>
+    <button class="sub2 ghost" id="againBtn" style="margin-top:12px">もう一度遊ぶ</button>
   </div>
 
   <div class="credit">Weather data: Open-Meteo.com (CC BY 4.0) / 取得できない場合は季節標準値で遊べます</div>
@@ -93,6 +112,139 @@
 
 <script>
 "use strict";
+/* ===== 効果音・BGM（WebAudioシンセ、外部ファイルなし） ===== */
+let AC = null;
+let muted = false; // 起動時は常に音あり開始（前回のミュートは引き継がない）
+function resumeAudio(){
+  if(muted) return;
+  try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== "running") AC.resume(); }catch(e){}
+}
+function hardAudioRevive(){
+  if(muted) return;
+  resumeAudio();
+  setTimeout(() => {
+    if(muted || !AC || AC.state === "running") return;
+    try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ return; }
+    stopBgm(); startBgm();
+  }, 350);
+}
+function beep(freq, dur, type, vol, slideTo){
+  if(muted) return;
+  try{
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state !== "running") AC.resume();
+    const t = AC.currentTime;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t + dur);
+  }catch(e){}
+}
+function hashStr(s){ let h = 0; for(let i = 0; i < s.length; i++){ h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h); }
+/* 全ボタン・カード押下の「ぴこん」（戻る系は低め） */
+let lastBlipSnd = 0;
+function uiBlip(low){
+  const n = performance.now(); if(n - lastBlipSnd < 60) return; lastBlipSnd = n;
+  if(low) beep(500, 0.07, "sine", 0.034, 760); else beep(740, 0.07, "sine", 0.038, 1150);
+}
+document.addEventListener("pointerdown", (e) => {
+  const t = e.target && e.target.closest ? e.target.closest("button") : null;
+  if(!t) return;
+  if(t.id === "muteBtn") return;
+  resumeAudio(); ensureBgm();
+  uiBlip(t.classList && t.classList.contains("ghost"));
+}, true);
+/* バトル音 */
+let lastHitSnd = 0, lastHurtSnd = 0;
+function sfxPunch(crit){
+  const n = performance.now(); if(n - lastHitSnd < (crit ? 40 : 70)) return; lastHitSnd = n;
+  if(crit){ beep(560 + Math.random() * 60, 0.06, "sine", 0.02, 210); beep(1500, 0.05, "sine", 0.01, 2100); }
+  else { beep(430 + Math.random() * 60, 0.06, "sine", 0.02, 150); beep(1200, 0.015, "square", 0.005); }
+}
+function sfxHurt(){
+  const n = performance.now(); if(n - lastHurtSnd < 150) return; lastHurtSnd = n;
+  beep(340, 0.18, "square", 0.04, 48); setTimeout(() => beep(190, 0.1, "sawtooth", 0.02, 40), 25);
+}
+function sfxThunder(){ beep(1500, 0.16, "sawtooth", 0.05, 70); setTimeout(() => beep(90, 0.28, "triangle", 0.06, 38), 30); }
+function sfxWin(){ [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => beep(f, 0.12, "sine", 0.03), i * 80)); setTimeout(() => { beep(1318.5, 0.4, "sine", 0.026); beep(1568, 0.34, "triangle", 0.012); }, 330); }
+function sfxLose(){ beep(300, 0.32, "triangle", 0.04, 140); }
+/* 技音: 技名ハッシュ＋天気種で音が変わる */
+function skillTone(f, d, type, v, slide, delay){ setTimeout(() => beep(f, d, type, v, slide), (delay || 0) * 1000); }
+function skillSfxW(skillStr, kind){
+  const h = hashStr(String(skillStr || "技"));
+  const base = 300 + (h % 360);
+  const wave = kind === "sunny" ? "triangle" : kind === "snow" ? "sine" : kind === "thunder" ? "sawtooth" : "square";
+  const V = 0.032;
+  const T = (f, d, ty, v, sl, dl) => skillTone(f, d, ty || wave, v || V, sl, dl || 0);
+  switch(kind){
+    case "sunny": [0, 4, 7].forEach((st, i) => T(base * Math.pow(2, st / 12), 0.13, "triangle", V, null, i * 0.06)); break;
+    case "snow": T(base * 1.4, 0.26, "sine", 0.036, base * 0.7); T(base * 1.8, 0.1, "sine", V, null, 0.16); break;
+    case "rain": for(let i = 0; i < 4; i++) T(base * (1.3 - i * 0.16), 0.055, "square", V, null, i * 0.05); break;
+    case "thunder": T(base * 2, 0.2, "sawtooth", 0.045, 60); skillTone(85, 0.28, "triangle", 0.05, 40, 0.02); break;
+    default: T(base, 0.09, wave, V); T(base * 1.33, 0.12, wave, V, null, 0.07);
+  }
+  skillTone(95, 0.3, "triangle", 0.04, 45, 0); // 低音レイヤー
+}
+/* BGM: 通常は軽め、決勝は重めに切替 */
+let bgmTimer = null, bgmStepN = 0, bgmFinal = false;
+const NBGM_BASS = [65.41, 65.41, 49, 49, 55, 55, 43.65, 43.65, 65.41, 65.41, 49, 49, 55, 55, 87.31, 98];
+const NBGM_ARP = [261.63, 329.63, 392, 329.63, 246.94, 293.66, 392, 493.88];
+const FBGM_BASS = [55, 55, 110, 55, 43.65, 43.65, 87.31, 43.65, 65.41, 65.41, 130.81, 65.41, 49, 49, 98, 110];
+const FBGM_ARP = [220, 261.63, 329.63, 261.63, 174.61, 220, 261.63, 349.23];
+function bgmTone(freq, dur, type, vol, slideTo){
+  if(muted || !AC) return;
+  try{
+    if(AC.state !== "running") AC.resume();
+    const t = AC.currentTime;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t + dur);
+  }catch(e){}
+}
+function startBgm(){
+  if(bgmTimer || muted) return;
+  resumeAudio(); if(!AC) return;
+  bgmStepN = 0;
+  bgmTimer = setInterval(() => {
+    if(muted){ stopBgm(); return; }
+    const st = bgmStepN % 16;
+    if(bgmFinal){
+      bgmTone(FBGM_BASS[st], 0.19, "sawtooth", 0.05);
+      if(st % 2 === 0) bgmTone(FBGM_ARP[(bgmStepN >> 1) % 8], 0.16, "triangle", 0.04);
+      if(st % 4 === 0) bgmTone(150, 0.13, "sine", 0.14, 44);
+      if(st % 4 === 2) bgmTone(6000, 0.03, "square", 0.01);
+    } else {
+      bgmTone(NBGM_BASS[st], 0.24, "sine", 0.036);
+      if(st % 2 === 0) bgmTone(NBGM_ARP[(bgmStepN >> 1) % 8], 0.2, "triangle", 0.016);
+      if(st % 4 === 2) bgmTone(6000, 0.03, "square", 0.005);
+    }
+    bgmStepN++;
+  }, bgmFinal ? 214 : 250);
+}
+function stopBgm(){ if(bgmTimer){ clearInterval(bgmTimer); bgmTimer = null; } }
+function ensureBgm(){ if(muted) return; resumeAudio(); if(!bgmTimer) startBgm(); }
+function setBgmFinal(f){
+  if(bgmFinal === f){ ensureBgm(); return; }
+  bgmFinal = f; stopBgm(); startBgm();
+}
+function updateMuteBtn(){ document.getElementById("muteBtn").textContent = muted ? "🔇 音なし" : "🔊 音あり"; }
+document.getElementById("muteBtn").onclick = () => {
+  muted = !muted; updateMuteBtn();
+  if(muted){ stopBgm(); }
+  else { hardAudioRevive(); beep(880, 0.06, "square", 0.02); startBgm(); }
+};
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden){ stopBgm(); return; }
+  if(!muted){ hardAudioRevive(); ensureBgm(); }
+});
+
 /* ===== 47都道府県データ: [名前, 県庁所在地, 緯度, 経度, フォールバック気温(12月標準)] ===== */
 const PREFS = [
 ["北海道","札幌",43.06,141.35,-2],["青森","青森",40.82,140.74,1],["岩手","盛岡",39.70,141.15,1],
@@ -122,8 +274,13 @@ function wKind(code){
   return "cloudy";
 }
 const WLABEL={sunny:"☀️ 晴れ",cloudy:"☁️ 曇り",rain:"🌧️ 雨",snow:"❄️ 雪",thunder:"⛈️ 雷雨"};
-const FALLBACK_CODE={}; // フォールバック時の天気コード
+const FALLBACK_CODE = {}; // フォールバック時の天気コード
 PREFS.forEach((p,i)=>{ FALLBACK_CODE[p[0]] = (i<7?71 : (i%9===4?61:2)); });
+/* カードの色バー: 気温で色が変わる */
+function tempColor(t){
+  if(t<=0) return "#8fd0ff"; if(t<=6) return "#5db9e8"; if(t<=12) return "#4fc98a";
+  if(t<=18) return "#ffd94d"; if(t<=24) return "#ffab4a"; return "#ff5d73";
+}
 
 let W = {}; // 名前 -> {temp,max,min,code,wind,hum}
 function setFallback(){
@@ -230,7 +387,7 @@ function renderGrid(){
     const w=W[p[0]];
     const b=document.createElement("button");
     b.className="pref"+(myPref===p[0]?" sel":"");
-    b.innerHTML=p[0]+"<small>"+WLABEL[wKind(w.code)]+" "+Math.round(w.temp)+"℃</small>";
+    b.innerHTML="<span class='bar' style='background:"+tempColor(w.temp)+"'></span><span class='nm'>"+p[0]+"</span><small>"+WLABEL[wKind(w.code)]+" "+Math.round(w.temp)+"℃</small>";
     b.onclick=()=>{ myPref=p[0]; renderGrid(); showMyStats(); };
     grid.appendChild(b);
   });
@@ -243,18 +400,21 @@ function showMyStats(){
   document.getElementById("myStats").innerHTML=
     "<h2>"+myPref+"（"+PREFS.find(p=>p[0]===myPref)[1]+"）の今日の能力値</h2>"+
     "<div class='sub'>現在 "+w.temp+"℃ / 最高 "+w.max+"℃ / 最低 "+w.min+"℃ / "+WLABEL[wKind(w.code)]+" / 風速 "+Math.round(w.wind)+"km/h / 湿度 "+Math.round(w.hum)+"%"+(w.fallback?"（標準値）":"")+"</div>"+
-    statRow("HP", s.hp, "寒暖差 "+Math.round(s.range)+"℃が小さいほど安定して高い")+
+    "<div class='chips'>"+
+    statRow("HP", s.hp, "寒暖差 "+Math.round(s.range)+"℃が小さいほど安定")+
     statRow("攻撃", s.atk, "気温と晴れで上昇")+
     statRow("防御", s.def, "低温・雪で上昇")+
     statRow("速度", s.spd, "風速（追い風）で上昇")+
+    "</div>"+
     "<div class='sub' style='margin-top:8px'>※試合では会場（相手の県）との気温差で「順応」補正がさらにかかります。</div>";
 }
-function statRow(k,v,why){ return "<div class='statrow'><span>"+k+" <b>"+v+"</b></span><span>"+why+"</span></div>"; }
+function statRow(k,v,why){ return "<div class='chip'><div class='k'>"+k+"</div><div class='v'>"+v+"</div><div class='why'>"+why+"</div></div>"; }
 
 /* ===== トーナメント進行 ===== */
 let alive=[], round=0, speedMul=1, battle=null, finalInfo=null, myPath=[];
 const ROUND_NAMES=["1回戦","2回戦","3回戦","準々決勝","準決勝","決勝"];
 document.getElementById("startBtn").onclick=()=>{
+  resumeAudio(); ensureBgm();
   alive=PREFS.map(p=>p[0]);
   // 自分の県以外をシャッフル
   const others=alive.filter(n=>n!==myPref);
@@ -301,6 +461,13 @@ function nextRound(){
 /* ===== バトル ===== */
 const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
 function logLine(t){ const l=document.getElementById("log"); l.textContent+=(l.textContent?"\n":"")+t; l.scrollTop=l.scrollHeight; }
+let bannerTimer=null;
+function showBanner(txt, ms){
+  const el=document.getElementById("skillBanner");
+  el.textContent=txt; el.classList.add("show");
+  if(bannerTimer) clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>{ el.classList.remove("show"); el.textContent=""; }, ms||1100);
+}
 function startBattle(opp, onEnd){
   const venue=opp; // 会場は相手の県（アウェイ戦）
   const me=adapt(baseStats(myPref), W[venue].temp);
@@ -309,6 +476,7 @@ function startBattle(opp, onEnd){
   const vk=wKind(W[venue].code);
   if(vk==="rain") me.spd=Math.round(me.spd*0.85);
   if(vk==="snow"){ me.spd=Math.round(me.spd*0.8); en.spd=Math.round(en.spd*0.8); me.def=Math.round(me.def*1.15); en.def=Math.round(en.def*1.15); }
+  setBgmFinal(round>=ROUND_NAMES.length); // 決勝だけ重めのBGM
   document.getElementById("roundTitle").textContent="🏟️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+"　会場："+venue+"（"+WLABEL[vk]+" "+Math.round(W[venue].temp)+"℃）";
   document.getElementById("adaptBox").innerHTML=
     "<b>"+myPref+"の順応</b>（慣れた気温 "+Math.round(W[myPref].temp)+"℃ → 会場 "+Math.round(W[venue].temp)+"℃）<br>"+adaptText(me)+
@@ -345,11 +513,13 @@ function doAttack(att,def,isA){
   def.hp-=r.d;
   if(isA) b.flashB=0.18; else b.flashA=0.18;
   if(isSkill){
-    document.getElementById("skillBanner").textContent="💥 "+skillName(att)+"！ "+Math.round(r.d)+"ダメージ";
+    showBanner("💥 "+skillName(att)+"！ "+Math.round(r.d)+"ダメージ");
+    skillSfxW(skillName(att), wKind(att.code));
     logLine("💥 "+skillName(att)+" → "+Math.round(r.d)+"ダメージ！");
     if(isA) b.skillCoolA=4+Math.random()*2; else b.skillCoolB=4+Math.random()*2;
-    setTimeout(()=>{ document.getElementById("skillBanner").textContent=""; },1100);
   }else{
+    sfxPunch(r.crit);
+    if(!isA) sfxHurt(); // 自分が食らった時
     logLine((r.miss?"💨 風で流れた！ ":r.crit?"✨ 会心！ ":"") + att.name+" の攻撃 → "+Math.round(r.d)+"ダメージ");
   }
   updateHp();
@@ -357,6 +527,7 @@ function doAttack(att,def,isA){
 function endBattle(winnerName){
   const b=battle; if(!b||b.done) return; b.done=true;
   logLine("🏁 勝者："+winnerName);
+  if(winnerName===myPref) sfxWin(); else sfxLose();
   myPath.push(b.opp+"（会場 "+Math.round(W[b.venue].temp)+"℃）に"+(winnerName===myPref?"勝利":"敗北"));
   if(round>=6||alive.length<=2) finalInfo={opp:b.opp,venue:b.venue};
   const cb=b.onEnd; battle=null;
@@ -372,8 +543,9 @@ function tick(){
   /* 雷 */
   if(vk==="thunder"){ b.thunderT-=dt; if(b.thunderT<=0){ b.thunderT=3+Math.random()*3;
     const tgt=Math.random()<0.5? b.me:b.en; const d=14+Math.random()*14; tgt.hp-=d;
-    document.getElementById("skillBanner").textContent="⚡ 落雷！ "+tgt.name+"に"+Math.round(d)+"ダメージ";
-    logLine("⚡ 落雷！ "+tgt.name+" に "+Math.round(d)+" ダメージ"); setTimeout(()=>{document.getElementById("skillBanner").textContent="";},1000); } }
+    showBanner("⚡ 落雷！ "+tgt.name+"に"+Math.round(d)+"ダメージ",1000);
+    sfxThunder();
+    logLine("⚡ 落雷！ "+tgt.name+" に "+Math.round(d)+" ダメージ"); } }
   /* 移動: 近づく */
   const mid=cv.width/2;
   b.xA=Math.min(mid-46,b.xA+dt*b.me.spd*0.9);
@@ -404,10 +576,10 @@ function draw(){
 }
 function drawFighter(f,x,y,color,flash){
   ctx.beginPath(); ctx.arc(x,y,30,0,7); ctx.fillStyle=flash?"#ffffff":color; ctx.fill();
-  ctx.lineWidth=3; ctx.strokeStyle="#0d1220"; ctx.stroke();
-  ctx.fillStyle="#0d1220"; ctx.font="bold 15px sans-serif"; ctx.textAlign="center";
+  ctx.lineWidth=3; ctx.strokeStyle="#081226"; ctx.stroke();
+  ctx.fillStyle="#081226"; ctx.font="bold 15px sans-serif"; ctx.textAlign="center";
   ctx.fillText(f.name.slice(0,2),x,y+5); ctx.textAlign="left";
-  ctx.font="12px sans-serif"; ctx.fillStyle="#eef2ff";
+  ctx.font="12px sans-serif"; ctx.fillStyle="#eaf4ff";
   ctx.fillText(f.name+" "+Math.max(0,Math.ceil(f.hp))+"HP",x-30,y+52);
 }
 /* 倍速・スキップ */
@@ -423,6 +595,8 @@ document.getElementById("skipBtn").onclick=()=>{
 
 /* ===== 結果 ===== */
 function finish(won, lostTo){
+  setBgmFinal(false); // 結果画面では軽めのBGMに戻す
+  resumeAudio();
   document.getElementById("battlePanel").classList.add("hidden");
   const rp=document.getElementById("resultPanel"); rp.classList.remove("hidden");
   const pathTxt=myPath.join(" ／ ");
@@ -432,6 +606,7 @@ function finish(won, lostTo){
     document.getElementById("resultDetail").textContent="勝ち上がり: "+pathTxt;
     const fi=finalInfo||{opp:"決勝相手",venue:myPref};
     share="今日の天気バトル、"+myPref+"で優勝！🏆 "+myPref+" "+Math.round(W[myPref].temp)+"℃ vs 決勝の会場 "+fi.venue+" "+Math.round(W[fi.venue].temp)+"℃。気温差で能力が変わる「順応」システムが熱い。#天気トーナメント";
+    setTimeout(sfxWin, 350);
   }else{
     document.getElementById("resultTitle").textContent="💦 "+myPref+" は "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+" で敗退…";
     document.getElementById("resultDetail").textContent="勝ち上がり: "+pathTxt+"（"+lostTo+" の会場 "+Math.round(W[lostTo].temp)+"℃で敗北）";
@@ -440,14 +615,15 @@ function finish(won, lostTo){
   document.getElementById("shareText").value=share;
   rp.scrollIntoView({behavior:"smooth"});
 }
-document.getElementById("copyBtn").onclick=async()=>{
+document.getElementById("copyBtn").onclick=async function(){
   const t=document.getElementById("shareText");
   try{ await navigator.clipboard.writeText(t.value); this.textContent="✅ コピーしました"; }
   catch(e){ t.select(); document.execCommand("copy"); this.textContent="✅ コピーしました"; }
   setTimeout(()=>{ document.getElementById("copyBtn").textContent="📋 X共有用テキストをコピー"; },1800);
 };
-document.getElementById("againBtn").onclick=()=>{ document.getElementById("resultPanel").classList.add("hidden"); window.scrollTo({top:0,behavior:"smooth"}); };
+document.getElementById("againBtn").onclick=()=>{ resumeAudio(); setBgmFinal(false); ensureBgm(); document.getElementById("resultPanel").classList.add("hidden"); window.scrollTo({top:0,behavior:"smooth"}); };
 
+updateMuteBtn();
 renderGrid();
 loadWeather();
 </script>
