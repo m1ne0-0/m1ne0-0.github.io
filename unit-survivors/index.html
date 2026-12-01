@@ -178,6 +178,9 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 #bigtech { position:absolute; top:25%; left:0; right:0; text-align:center; z-index:7; pointer-events:none; font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif; font-size:52px; font-weight:800; letter-spacing:.35em; color:var(--gold); text-shadow:0 0 24px rgba(255,217,77,.55), 0 2px 0 rgba(0,0,0,.35); opacity:0;}
 #bigtech.show { animation:bigtechAnim 1.5s ease-out forwards;}
 @keyframes bigtechAnim { 0% { opacity:0; transform:scale(1.35);} 18% { opacity:1; transform:scale(1);} 75% { opacity:1;} 100% { opacity:0; transform:scale(0.98);} }
+#midtech { position:absolute; top:15%; left:0; right:0; text-align:center; z-index:7; pointer-events:none; font-size:27px; font-weight:800; letter-spacing:.18em; color:var(--cream); text-shadow:0 0 14px rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.5); opacity:0;}
+#midtech.show { animation:midtechAnim 0.85s ease-out forwards;}
+@keyframes midtechAnim { 0% { opacity:0; transform:scale(1.3);} 16% { opacity:1; transform:scale(1);} 70% { opacity:1;} 100% { opacity:0; transform:scale(0.97);} }
 #dmg-flash { position:absolute; inset:0; z-index:5; pointer-events:none; background:radial-gradient(ellipse at center, transparent 52%, rgba(255,40,40,.55) 100%); opacity:0;}
 #skill-flash { position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0;}
 #quit-btn { opacity:.55;}
@@ -211,6 +214,7 @@ body.cine #lb-top, body.cine #lb-bottom { height:7vh; }
 #mid-btn { width:68px; height:68px; right:16px; bottom:calc(254px + env(safe-area-inset-bottom, 0px)); }
 #zone-btn { width:68px; height:68px; right:16px; bottom:calc(98px + env(safe-area-inset-bottom, 0px)); }
 #bigtech { font-size:30px; letter-spacing:.16em; }
+#midtech { font-size:20px; }
 #ult-btn .ult-name, #mid-btn .ult-name, #zone-btn .ult-name { font-size:14px; letter-spacing:.02em; }
 #ult-btn .ult-sub, #mid-btn .ult-sub, #zone-btn .ult-sub { font-size:9px; }
 #title-screen .panel { padding:16px; }
@@ -264,6 +268,7 @@ body.cine #lb-top, body.cine #lb-bottom { height:7vh; }
 <button id="mid-btn" class="hidden"><span class="ult-name">中技</span><span class="ult-sub">―</span></button>
 <button id="zone-btn" class="hidden"><span class="ult-name">卒論</span><span class="ult-sub">卒論発表</span></button>
 <div id="bigtech"></div>
+<div id="midtech"></div>
 <div id="stamp">認</div>
 <div id="dmg-flash"></div>
 <div id="skill-flash"></div>
@@ -5510,6 +5515,20 @@ el.classList.remove("show");
 void el.offsetWidth;
 el.classList.add("show");
 }
+function showMidTech(text, css){
+const el = $("midtech");
+el.textContent = text;
+el.style.color = css || "";
+el.classList.remove("show");
+void el.offsetWidth;
+el.classList.add("show");
+}
+function midCastFx(def){
+showMidTech(def.name || "", player.attrCss);
+hitStop = Math.max(hitStop, 0.03);
+shake = Math.max(shake, 0.12);
+spawnRing(player.x, player.z, player.attrColor, 2.4);
+}
 function updateUltBtn(){
 const g = player.gauge;
 for(let i = 0; i < 2; i++){
@@ -6090,7 +6109,7 @@ if(aim){ tx = aim.x; tz = aim.z; }
 else { const target = pickStrongest(); if(!target) return; tx = target.x; tz = target.z; }
 cinematic();
 consumeUlt();
-showBigTech(def.spaced, css);
+showBigTech(def.spaced, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
 showStamp();
 const splashR = def.splashR + 0.4 * (UL - 1);
 fallStrike(tx, tz, col, true, () => {
@@ -6107,7 +6126,7 @@ return;
 }
 cinematic();
 consumeUlt();
-showBigTech(def.spaced, css);
+showBigTech(def.spaced, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
 showStamp();
 hitStop = Math.max(hitStop, 0.08);
 spawnDome(player.x, player.z, col, 6);
@@ -6199,7 +6218,7 @@ if(def.kind === "single"){
 let tx, tz;
 if(aim){ tx = aim.x; tz = aim.z; }
 else { const target = pickStrongest(); if(!target) return; tx = target.x; tz = target.z; }
-player.gauge -= 50; updateUltBtn();
+player.gauge -= 50; updateUltBtn(); midCastFx(def);
 beamFx(player.x, player.z, tx, tz, col, 0.2);
 fallStrike(tx, tz, col, true, () => {
 let hit = false;
@@ -6212,7 +6231,7 @@ if(def.kind === "bomb"){
 let tx, tz;
 if(aim){ tx = aim.x; tz = aim.z; }
 else { let nr = null, nd = Infinity; for(const e of enemies){ const d = (e.x-player.x)*(e.x-player.x) + (e.z-player.z)*(e.z-player.z); if(d < nd){ nd = d; nr = e; } } if(!nr) return; tx = nr.x; tz = nr.z; }
-player.gauge -= 50; updateUltBtn();
+player.gauge -= 50; updateUltBtn(); midCastFx(def);
 eruptAt(tx, tz, def.dmg * M, def.r);
 sfxBoom();
 return;
@@ -6224,11 +6243,11 @@ if(aim) targets.push({ x: aim.x, z: aim.z });
 const sortedF = [...enemies].sort((a, b) => b.hp - a.hp);
 for(const e of sortedF){ if(targets.length >= n) break; if(!targets.some(t => Math.hypot(t.x - e.x, t.z - e.z) < 5)) targets.push({ x: e.x, z: e.z }); }
 if(!targets.length) return;
-player.gauge -= 50; updateUltBtn();
+player.gauge -= 50; updateUltBtn(); midCastFx(def);
 targets.forEach((t, i) => after(i * 0.12, () => throwFlask(t.x, t.z, false, { r: def.poolR, dur: def.poolDur, dps: def.poolDps * M, color: col, fx: "sci" })));
 return;
 }
-player.gauge -= 50; updateUltBtn();
+player.gauge -= 50; updateUltBtn(); midCastFx(def);
 if(def.kind === "proof"){
 const n = def.count + (lv >= 5? 1: 0);
 for(let i = 0; i < n; i++) after(i * 0.16, ()=>{
