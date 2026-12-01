@@ -5339,7 +5339,7 @@ function sfxShoot(){ const n = performance.now(); if(n - lastShootSnd < 70) retu
 function sfxPunch(){ const n = performance.now(); if(n - lastShootSnd < 60) return; lastShootSnd = n; beep(150 + Math.random()*40, 0.07, "square", 0.03, 60); }
 function sfxKill(){ const n = performance.now(); if(n - lastKillSnd < 60) return; lastKillSnd = n; beep(300, 0.09, "sawtooth", 0.02, 70); }
 function sfxBoom(){ const n = performance.now(); if(n - lastBoomSnd < 120) return; lastBoomSnd = n; beep(110, 0.18, "triangle", 0.05, 38); }
-function sfxHurt(){ const n = performance.now(); if(n - lastHurtSnd < 150) return; lastHurtSnd = n; beep(150, 0.12, "sawtooth", 0.03, 70); }
+function sfxHurt(){ const n = performance.now(); if(n - lastHurtSnd < 150) return; lastHurtSnd = n; beep(340, 0.18, "square", 0.045, 48); setTimeout(() => beep(190, 0.1, "sawtooth", 0.022, 40), 25); }
 function sfxLevel(){ beep(660, 0.1, "square", 0.025); setTimeout(() => beep(990, 0.14, "square", 0.025), 90); }
 
 // ---------- 期末テストBGM（WebAudioで合成） ----------
@@ -5894,11 +5894,21 @@ for(let i = enemies.length - 1; i >= 0; i--) if(!enemies[i].isBoss) enemies.spli
 for(const g of gems) scene.remove(g.mesh);
 gems.length = 0;
 }
+function bossExpectedLv(){
+let xp = (player.credits || 0) * 4.5, lv = 1;
+while(lv < 60){ const need = 3 + Math.floor(lv * 2.0 + lv * lv * 0.25); if(xp < need) break; xp -= need; lv++; }
+return lv;
+}
+function bossLvMul(){
+const r = player.lv / Math.max(1, bossExpectedLv());
+return { hp: Math.min(1.25, Math.max(0.7, r)), dmg: Math.min(1.12, Math.max(0.86, 0.5 + 0.5 * r)) };
+}
 function startYearBoss(){
 yearBoss = true;
 clearFieldForBoss();
 const n = player.year + 1;
-const hpEach = Math.round(440 * enemyHpMul() * 2.3);
+const blmY = bossLvMul();
+const hpEach = Math.round(440 * enemyHpMul() * 2.3 * blmY.hp);
 const baseAng = Math.random() * Math.PI * 2;
 for(let i = 0; i < n; i++){
 const ang = baseAng + i / n * Math.PI * 2;
@@ -5906,7 +5916,7 @@ const dist = 38 + Math.random() * 5;
 const bx = player.x + Math.cos(ang) * dist, bz = player.z + Math.sin(ang) * dist;
 const mesh = buildEnemyMesh("boss");
 scene.add(mesh.group);
-const b = { x:bx, z:bz, r:2.8, hp:hpEach, maxhp:hpEach, speed:2.0, xp:30, dmg:Math.round(22 * enemyDmgMul()), isBoss:true, isYearBoss:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
+const b = { x:bx, z:bz, r:2.8, hp:hpEach, maxhp:hpEach, speed:2.0, xp:30, dmg:Math.round(22 * enemyDmgMul() * blmY.dmg), isBoss:true, isYearBoss:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
 enemies.push(b); bosses.push(b);
 spawnBeamPillar(b.x, b.z, 0xff5a5a, 2.2, 0.9); spawnDome(b.x, b.z, 0xff5a5a, 6); spawnGlow(b.x, 2, b.z, 0xff5a5a, 9, 0.5);
 }
@@ -6100,6 +6110,7 @@ for(const e of [...enemies]){ if(Math.hypot(e.x - x, e.z - z) <= r) damageEnemy(
 function fireUlt(aim){
 if(state !== "playing" || player.skill.ult < 1 || player.gauge < 100) return;
 const def = currentDiag && currentDiag.ultDef? currentDiag.ultDef: SPEC_ULTS[player.spec];
+const ultBanner = def.spaced || String(def.name || "").split("").join(" ");
 const col = player.attrColor, css = player.attrCss;
 if(!player.evolved && player.pen >= 5 && player.skill.ult >= 3){ player.evolved = true; showBigTech("大 技 進 化 ！", "#ffd94d"); spawnConfetti(player.x, player.z, 30); spawnBeamPillar(player.x, player.z, 0xffd94d, 3, 1); flashFx("#ffd94d"); }
 const U = 1.25 * (1 + 0.35 * (player.skill.ult - 1)) * (1 + player.ultPow) * (player.evolved? 1.45: 1), UL = player.skill.ult;
@@ -6109,7 +6120,7 @@ if(aim){ tx = aim.x; tz = aim.z; }
 else { const target = pickStrongest(); if(!target) return; tx = target.x; tz = target.z; }
 cinematic();
 consumeUlt();
-showBigTech(def.spaced, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
+showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
 showStamp();
 const splashR = def.splashR + 0.4 * (UL - 1);
 fallStrike(tx, tz, col, true, () => {
@@ -6126,7 +6137,7 @@ return;
 }
 cinematic();
 consumeUlt();
-showBigTech(def.spaced, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
+showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
 showStamp();
 hitStop = Math.max(hitStop, 0.08);
 spawnDome(player.x, player.z, col, 6);
@@ -6675,13 +6686,14 @@ gameOver(false);
 const FINALE_BIG = ["卒 業 試 験", "修 論 審 査", "博 論 審 査"];
 function spawnFinaleBoss(){
 clearFieldForBoss();
-const hp = Math.round(440 * enemyHpMul() * 3.2);
+const blmF = bossLvMul();
+const hp = Math.round(440 * enemyHpMul() * 3.2 * blmF.hp);
 const ang = Math.random() * Math.PI * 2, dist = 34;
 const bx = player.x + Math.cos(ang) * dist, bz = player.z + Math.sin(ang) * dist;
 const mesh = buildEnemyMesh("boss");
 mesh.group.scale.setScalar(1.35);
 scene.add(mesh.group);
-const b = { x:bx, z:bz, r:3.2, hp, maxhp:hp, speed:2.1, xp:30, dmg:Math.round(26 * enemyDmgMul()), isBoss:true, isFinale:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
+const b = { x:bx, z:bz, r:3.2, hp, maxhp:hp, speed:2.1, xp:30, dmg:Math.round(26 * enemyDmgMul() * blmF.dmg), isBoss:true, isFinale:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
 enemies.push(b); bosses.push(b);
 spawnBeamPillar(b.x, b.z, 0xff5a5a, 2.6, 0.9); spawnDome(b.x, b.z, 0xff5a5a, 7); spawnGlow(b.x, 2, b.z, 0xff5a5a, 10, 0.5);
 bossbar.classList.remove("hidden");
