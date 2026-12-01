@@ -3681,7 +3681,7 @@ const h = hashStr(name || "ゲスト");
 if(!roninPick){ const bn = _bonusEntry(name || ""); if(bn){ const d = buildDiag(name, bn, hashStr((name || "ゲスト") + "@special")); d.sp = 1; return d; } const sp = parseSpecialName(name || ""); if(sp) return buildDiag(name, sp.entry, hashStr((name || "ゲスト") + "@special"), sp.rowName); }
 const tgt = parseUnivTarget(name || "");
 if(tgt && destOK(tgt, name)) return buildDiag(cleanPlayerName(name, tgt), tgt, hashStr((name || "ゲスト") + "@" + tgt.univ + tgt.fac + tgt.dep));
-if(roninPick){ const spR = parseSpecialName(name || ""); const spMatch = spR && spR.entry.univ === roninPick.univ && spR.entry.fac === roninPick.fac && spR.entry.dep === roninPick.dep; return buildDiag(name, roninPick, hashStr((name || "ゲスト") + "#ronin" + roninCount), spMatch? spR.rowName: undefined); }
+if(roninPick){ const spR = parseSpecialName(name || ""); return buildDiag(name, roninPick, hashStr((name || "ゲスト") + "#ronin" + roninCount), spR ? spR.rowName : undefined); }
 if(!(name || "").trim()){ const nu = UNIV_DATA.filter(e => e.univ === "日本大学"); return buildDiag(name, nu[Math.floor(Math.random() * nu.length)], h); }
 const pool = UNIV_DATA.filter(e => destOK(e, name));
 return buildDiag(name, pool[h % pool.length], h);
@@ -4973,7 +4973,7 @@ return scored[scored.length - 1][0];
 }
 const pick = weightedPick(12.5) || weightedPick(18);
 if(!pick) return { diag: first, failed: false, first, male: guessGender(name) === "m" };
-return { diag: buildDiag(name, pick, hashStr(name + "@" + pick.univ)), failed: true, first, male: guessGender(name) === "m" };
+const spF = parseSpecialName(name); return { diag: buildDiag(name, pick, hashStr(name + "@" + pick.univ), spF ? spF.rowName : undefined), failed: true, first, male: guessGender(name) === "m" };
 }
 function roninCandidates(mode){
 if(!examInfo) return [];
