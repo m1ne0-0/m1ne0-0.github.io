@@ -5320,6 +5320,15 @@ function resumeAudio(){
 if(muted) return;
 try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== "running") AC.resume(); }catch(e){}
 }
+function hardAudioRevive(){
+if(muted) return;
+resumeAudio();
+setTimeout(() => {
+if(muted || !AC || AC.state === "running") return;
+try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ return; }
+if(state === "playing"){ stopBgm(); stopBossBgm(); if(bosses.length) startBossBgm(); else startBgm(); }
+}, 350);
+}
 function beep(freq, dur, type, vol, slideTo){
 if(muted) return;
 try{
@@ -6943,7 +6952,7 @@ list.innerHTML = best.map((r, i) => "<div class='rankrow'><span class='who'>" + 
 function openRank(){ renderRank(); $("rank-screen").classList.remove("hidden"); }
 const PAUSE_MSGS = ["サボりじゃない。計画的休息だ。", "出席だけが単位じゃない、休むのも学びのうちさ。", "これは撤退ではない、戦略的なインターバルだよ。", "今はインプット中、夢の中で授業中さ。", "休息もシラバスに載ってた、多分。", "一時停止は落単じゃない。"];
 function pauseGame(){ if(state !== "playing") return; state = "paused"; $("pause-msg").textContent = PAUSE_MSGS[Math.floor(Math.random() * PAUSE_MSGS.length)]; $("pause-screen").classList.remove("hidden"); try{ $("pause-build").innerHTML = attackChipsHTML() + buildChipsHTML(true); }catch(e){ $("pause-build").innerHTML = ""; } }
-function resumeGame(){ if(state !== "paused") return; $("pause-screen").classList.add("hidden"); state = "playing"; resumeAudio(); stopBgm(); stopBossBgm(); if(bosses.length) startBossBgm(); else startBgm(); }
+function resumeGame(){ if(state !== "paused") return; $("pause-screen").classList.add("hidden"); state = "playing"; resumeAudio(); hardAudioRevive(); stopBgm(); stopBossBgm(); if(bosses.length) startBossBgm(); else startBgm(); }
 
 // ---------- 2Dオーバーレイ（ダメージ数字・敵HPバー） ----------
 const projV = new THREE.Vector3();
@@ -8741,7 +8750,7 @@ $("advance-btn").onclick = () => doAdvance();
 $("advance-end-btn").onclick = () => endAtStage();
 refreshMetaLine();
 document.querySelectorAll(".ranktab").forEach(b => { b.onclick = () => { rankTab = b.dataset.tab; renderRank(); }; });
-$("mute-btn").onclick = () => { muted = !muted; try { localStorage.setItem("us_muted", muted? "1": "0");} catch(e){} updateMuteBtn(); if(!muted) beep(880, 0.06, "square", 0.02); if(muted){ stopBossBgm(); stopBgm(); } else if(state === "playing"){ if(bosses.length) startBossBgm(); else startBgm(); } };
+$("mute-btn").onclick = () => { muted = !muted; try { localStorage.setItem("us_muted", muted? "1": "0");} catch(e){} updateMuteBtn(); if(!muted) hardAudioRevive(); if(!muted) beep(880, 0.06, "square", 0.02); if(muted){ stopBossBgm(); stopBgm(); } else if(state === "playing"){ if(bosses.length) startBossBgm(); else startBgm(); } };
 updateMuteBtn();
 $("mute-btn").classList.add("show", "ontitle");
 let lastBlipSnd = 0;
