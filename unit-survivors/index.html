@@ -5281,7 +5281,7 @@ e.hp -= val;
 if(e.hp <= 0 && !e._kb){ e._kb = true; burst(e.x, e.z, player.attrColor || 0xffffff, 11, 1.25); spawnRing(e.x, e.z, player.attrColor || 0xffffff, 2.0); if(!e.isBoss){ player._chain = (elapsed - (player._chainT || -9) < 1.2)? (player._chain || 0) + 1: 1; player._chainT = elapsed; if(player._chain === 10 || player._chain === 25 || player._chain === 50 || (player._chain > 50 && player._chain % 50 === 0)) floats.push({ x:player.x, y:4.6, z:player.z, vy:2.4, life:1, max:1, text:player._chain + "連続撃破！", color:"#ffd94d", size:20 }); } }
 e.squash = 1;
 const tier = crit? 2: val >= 250? 3: val >= 100? 1: val >= 50? 4: elapsed <= skillFloatUntil? 4: 0;
-if(crit || e.isBoss || val >= 50 || elapsed <= skillFloatUntil) floats.push({ x:e.x + (Math.random() - 0.5) * 0.8, y:2.6 + e.r, z:e.z, vy:2.6, life:0.55, max:0.55, text:(crit? "会心 ": "") + val, color: tier === 3? "#ffb03a": crit? "#ffd94d": (tier === 1 || tier === 4)? "#ffe9a8": "#ffffff", size: tier === 3? 23: crit? 21: tier === 1? 17: tier === 4? 15: 14});
+if(crit || e.isBoss || val >= 50 || elapsed <= skillFloatUntil) floats.push({ x:e.x + (Math.random() - 0.5) * 0.8, y:2.6 + e.r, z:e.z, vy:2.6, life: tier === 4? 0.85: 0.55, max: tier === 4? 0.85: 0.55, text:(crit? "会心 ": "") + val, color: tier === 3? "#ffb03a": crit? "#ffd94d": (tier === 1 || tier === 4)? "#ffe9a8": "#ffffff", size: tier === 3? 23: crit? 21: tier === 1? 17: tier === 4? 18: 14});
 if(player.shotStyle && shotMats[player.shotStyle]){
 for(let i = 0; i < (crit? 5: 2); i++){
 const pm = new THREE.Mesh(partGeo, player.attrMat || shotMats[player.shotStyle]);
