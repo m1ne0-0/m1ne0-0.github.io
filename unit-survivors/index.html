@@ -5126,7 +5126,7 @@ for(const p of pools) scene.remove(p.mesh); pools.length = 0;
 for(const f of flasks) scene.remove(f.mesh); flasks.length = 0;
 player = newPlayer();
 player.hurtCd = 2;
-elapsed = 0; spawnTimer = 0; bossTimer = 0; bosses = []; bossWave = 0; bossWarned = false; yearBoss = false; slowTimer = 0; stunTimer = 0; barrageLeft = 0; gemPull = 0; stopBossBgm();
+elapsed = 0; spawnTimer = 0; bossTimer = 0; bosses = []; bossWave = 0; bossWarned = false; yearBoss = false; slowTimer = 0; stunTimer = 0; barrageLeft = 0; gemPull = 0; stopBossBgm(); stopBgm();
 bossbar.classList.add("hidden");
 if(zoneDome){ zoneDome.visible = false; zoneRingM.visible = false; }
 for(const u of kouhaiUnits){ u.x = player.x; u.z = player.z; }
@@ -5405,6 +5405,24 @@ bgmStep++;
 }, 214);
 }
 function stopBossBgm(){ if(bossBgmTimer){ clearInterval(bossBgmTimer); bossBgmTimer = null; } }
+let bgmTimer = null, nbgmStep = 0;
+const NBGM_BASS = [55, 55, 110, 55, 65.41, 65.41, 130.81, 65.41, 87.31, 87.31, 87.31, 130.81, 49, 49, 98, 110];
+const NBGM_ARP = [220, 261.63, 329.63, 261.63, 293.66, 329.63, 440, 329.63];
+function startBgm(){
+if(bgmTimer || muted) return;
+try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === "suspended") AC.resume(); }catch(e){ return; }
+nbgmStep = 0;
+bgmTimer = setInterval(() => {
+if(state !== "playing" && state !== "levelup" && state !== "advance" && state !== "paused"){ stopBgm(); return; }
+if(state === "paused" || bosses.length){ nbgmStep++; return; }
+const st = nbgmStep % 16;
+bgmTone(NBGM_BASS[st], 0.22, "triangle", 0.035);
+if(st % 2 === 0) bgmTone(NBGM_ARP[(nbgmStep >> 1) % 8], 0.18, "square", 0.014);
+if(st % 4 === 2) bgmTone(6000, 0.03, "square", 0.005);
+nbgmStep++;
+}, 250);
+}
+function stopBgm(){ if(bgmTimer){ clearInterval(bgmTimer); bgmTimer = null; } }
 
 function dmgFlash(){
 const f = $("dmg-flash");
@@ -6888,7 +6906,7 @@ list.innerHTML = best.map((r, i) => "<div class='rankrow'><span class='who'>" + 
 function openRank(){ renderRank(); $("rank-screen").classList.remove("hidden"); }
 const PAUSE_MSGS = ["サボりじゃない。計画的休息だ。", "出席だけが単位じゃない、休むのも学びのうちさ。", "これは撤退ではない、戦略的なインターバルだよ。", "今はインプット中、夢の中で授業中さ。", "休息もシラバスに載ってた、多分。", "一時停止は落単じゃない。"];
 function pauseGame(){ if(state !== "playing") return; state = "paused"; $("pause-msg").textContent = PAUSE_MSGS[Math.floor(Math.random() * PAUSE_MSGS.length)]; $("pause-screen").classList.remove("hidden"); try{ $("pause-build").innerHTML = attackChipsHTML() + buildChipsHTML(true); }catch(e){ $("pause-build").innerHTML = ""; } }
-function resumeGame(){ if(state !== "paused") return; $("pause-screen").classList.add("hidden"); state = "playing"; if(bosses.length) startBossBgm(); }
+function resumeGame(){ if(state !== "paused") return; $("pause-screen").classList.add("hidden"); state = "playing"; if(bosses.length) startBossBgm(); else startBgm(); }
 
 // ---------- 2Dオーバーレイ（ダメージ数字・敵HPバー） ----------
 const projV = new THREE.Vector3();
@@ -8501,6 +8519,7 @@ showHud(true);
 resetGame();
 applyDiag();
 state = "playing";
+startBgm();
 }
 $("start-btn").onclick = () => { openCharge(); };
 let chargeVal = 0, charging = false, chargeTimer = null, vibT = 0;
@@ -8683,7 +8702,7 @@ $("advance-btn").onclick = () => doAdvance();
 $("advance-end-btn").onclick = () => endAtStage();
 refreshMetaLine();
 document.querySelectorAll(".ranktab").forEach(b => { b.onclick = () => { rankTab = b.dataset.tab; renderRank(); }; });
-$("mute-btn").onclick = () => { muted = !muted; try { localStorage.setItem("us_muted", muted? "1": "0");} catch(e){} updateMuteBtn(); if(!muted) beep(880, 0.06, "square", 0.02); if(muted) stopBossBgm(); else if(bosses.length && state === "playing") startBossBgm(); };
+$("mute-btn").onclick = () => { muted = !muted; try { localStorage.setItem("us_muted", muted? "1": "0");} catch(e){} updateMuteBtn(); if(!muted) beep(880, 0.06, "square", 0.02); if(muted){ stopBossBgm(); stopBgm(); } else if(state === "playing"){ if(bosses.length) startBossBgm(); else startBgm(); } };
 updateMuteBtn();
 function updateDiagPreview(){
 const name = ($("name-input").value || "").trim();
