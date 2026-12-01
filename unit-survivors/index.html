@@ -52,8 +52,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 
 #xpbar { position:absolute; top:0; left:0; right:0; height:5px; background:rgba(255,255,255,.12); z-index:6;}
 #xpfill { height:100%; width:0%; background:linear-gradient(90deg,#37c978,var(--gold)); transition:width.15s;}
-#bossbar { grid-column:1 / 4; grid-row:3; align-self:start; justify-self:stretch; margin-left:33%; display:flex; flex-direction:column; gap:5px; z-index:6; pointer-events:none; }
-@media (max-width:380px){ #bossbar { margin-left:36%; } }
+#bossbar { grid-column:1 / 4; grid-row:3; align-self:start; justify-self:stretch; margin-left:35vw; display:flex; flex-direction:column; gap:5px; z-index:6; pointer-events:none; }
+@media (max-width:380px){ #bossbar { margin-left:37vw; } }
 .bosspill { position:relative; height:17px; border-radius:999px; border:2px solid rgba(255,120,220,.8); background:rgba(8,8,20,.55); overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.35);}
 .bosspill .bfill { position:absolute; top:0; left:0; bottom:0; background:linear-gradient(90deg,#c86bff,#ff5ad2); transition:width.15s;}
 .bosspill .btext { position:relative; height:100%; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.85); letter-spacing:.05em; white-space:nowrap;}
@@ -5230,7 +5230,7 @@ if(e.markT > 0) dmg *= 1.35;
 const crit = Math.random() < (player.crit || 0.12);
 const val = crit? Math.round(dmg*2): Math.round(dmg);
 e.hp -= val;
-if(e.hp <= 0 && !e._kb){ e._kb = true; burst(e.x, e.z, player.attrColor || 0xffffff, 11, 1.25); }
+if(e.hp <= 0 && !e._kb){ e._kb = true; burst(e.x, e.z, player.attrColor || 0xffffff, 11, 1.25); spawnRing(e.x, e.z, player.attrColor || 0xffffff, 2.0); if(!e.isBoss){ player._chain = (elapsed - (player._chainT || -9) < 1.2)? (player._chain || 0) + 1: 1; player._chainT = elapsed; if(player._chain === 10 || player._chain === 25 || player._chain === 50 || (player._chain > 50 && player._chain % 50 === 0)) floats.push({ x:player.x, y:4.6, z:player.z, vy:2.4, life:1, max:1, text:player._chain + "連続撃破！", color:"#ffd94d", size:20 }); } }
 e.squash = 1;
 const tier = crit? 2: val >= 250? 3: val >= 100? 1: 0;
 if(crit || e.isBoss || val >= 100) floats.push({ x:e.x + (Math.random() - 0.5) * 0.8, y:2.6 + e.r, z:e.z, vy:2.6, life:0.55, max:0.55, text:(crit? "会心 ": "") + val, color: tier === 3? "#ffb03a": crit? "#ffd94d": tier === 1? "#ffe9a8": "#ffffff", size: tier === 3? 23: crit? 21: tier === 1? 17: 14});
