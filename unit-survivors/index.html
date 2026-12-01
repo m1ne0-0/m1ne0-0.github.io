@@ -5353,10 +5353,10 @@ AC = AC || new (window.AudioContext || window.webkitAudioContext)();
 if(AC.state !== "running") AC.resume();
 stopChargeSfx();
 chargeOsc = AC.createOscillator(); chargeOsc2 = AC.createOscillator(); chargeGain = AC.createGain();
-chargeOsc.type = "sawtooth"; chargeOsc2.type = "square";
+chargeOsc.type = "triangle"; chargeOsc2.type = "sine";
 chargeOsc.frequency.value = 130; chargeOsc2.frequency.value = 65;
 chargeGain.gain.value = 0;
-chargeGain.gain.setTargetAtTime(0.032, AC.currentTime, 0.06);
+chargeGain.gain.setTargetAtTime(0.016, AC.currentTime, 0.06);
 chargeOsc.connect(chargeGain); chargeOsc2.connect(chargeGain); chargeGain.connect(AC.destination);
 chargeOsc.start(); chargeOsc2.start();
 }catch(e){ chargeOsc = null; chargeOsc2 = null; chargeGain = null; }
@@ -5364,7 +5364,7 @@ chargeOsc.start(); chargeOsc2.start();
 function chargeSfxUpdate(v){
 if(!chargeOsc || !AC) return;
 const t = AC.currentTime;
-const f = 130 + v * 800 + Math.sin(t * 31) * 26 * v;
+const f = 130 + v * 650 + Math.sin(t * 9) * 10 * v;
 chargeOsc.frequency.setTargetAtTime(f, t, 0.03);
 chargeOsc2.frequency.setTargetAtTime(f * 0.5, t, 0.03);
 }
@@ -5375,9 +5375,9 @@ chargeOsc = null; chargeOsc2 = null; chargeGain = null;
 try{ g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.03); setTimeout(() => { try{ o.stop(); o2.stop(); }catch(e){} }, 140); }catch(e){}
 }
 function chargeDoneSfx(){
-beep(240, 0.32, "sawtooth", 0.04, 1250);
-setTimeout(() => beep(880, 0.12, "square", 0.028), 60);
-setTimeout(() => beep(1320, 0.22, "square", 0.028), 130);
+beep(240, 0.32, "triangle", 0.022, 1100);
+setTimeout(() => beep(880, 0.14, "sine", 0.018), 60);
+setTimeout(() => beep(1320, 0.22, "sine", 0.016), 130);
 }
 function skillTone(f, d, type, v, slide, delay){ setTimeout(() => beep(f, d, type, v, slide), (delay || 0) * 1000); }
 function skillSfx(def, tier){
