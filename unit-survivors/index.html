@@ -6089,11 +6089,11 @@ flashFx(player.attrCss);
 }
 function punchHit(e){
 const wasCrit = damageEnemy(e, player.dmg);
-burst(e.x, e.z, player.attrColor); spawnRing(e.x, e.z, player.attrColor, 1.3); if(wasCrit){ spawnKokusen(e.x, e.z); hitStop = Math.max(hitStop, 0.05); shake = Math.max(shake, 0.3); sfxBoom(); } else if(e.hp <= 0){ hitStop = Math.max(hitStop, 0.02); shake = Math.max(shake, 0.1); }
+burst(e.x, e.z, player.attrColor); spawnRing(e.x, e.z, player.attrColor, 1.3); if(wasCrit){ spawnKokusen(e.x, e.z); hitStop = Math.max(hitStop, 0.05); shake = Math.max(shake, 0.3); } else if(e.hp <= 0){ hitStop = Math.max(hitStop, 0.02); shake = Math.max(shake, 0.1); }
 if(!e.isBoss && e.hp > 0){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d > 0.01){ e.x += (e.x - player.x) / d * (wasCrit? 1.3: 0.55); e.z += (e.z - player.z) / d * (wasCrit? 1.3: 0.55); e.mesh.group.position.set(e.x, 0, e.z); } }
 if(player.spec === "aoe"){ for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) < 2.0) damageEnemy(e2, player.dmg * 0.5); } }
 if(player.pen >= 5){ spawnRing(e.x, e.z, player.attrColor, 2.3); for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) <= 2.3) damageEnemy(e2, player.dmg * 0.4); } }
-sfxPunch();
+
 }
 function eruptAt(x, z, dmg, r){
 const col = player.attrColor;
@@ -6396,7 +6396,7 @@ beamFx(player.x, player.z, nr.x, nr.z, player.attrColor, 0.1);
 damageEnemy(nr, player.dmg * barrageMul);
 spawnRing(nr.x, nr.z, player.attrColor, 1.15);
 burst(nr.x, nr.z, player.attrColor);
-sfxPunch();
+
 barrageLeft--;
 barrageCd = 0.09;
 } else barrageLeft = 0;
@@ -6416,7 +6416,7 @@ pm.position.set(e.x, 1.5, e.z);
 scene.add(pm);
 parts.push({ mesh: pm, vx:(Math.random()-0.5)*4, vy:1.5+Math.random()*2, vz:(Math.random()-0.5)*4, life:0.7});
 }
-sfxKill();
+
 if(e.isBonus) dropMagnet(e.x, e.z);
 for(let g = 0; g < (e.isBoss? 0: e.xp); g++){
 const mesh = new THREE.Mesh(gemGeo, gemMat);
