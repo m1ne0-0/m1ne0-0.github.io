@@ -5345,6 +5345,7 @@ function sfxPunch(crit){ const n = performance.now(); if(n - lastShootSnd < (cri
 function sfxKill(){ const n = performance.now(); if(n - lastKillSnd < 60) return; lastKillSnd = n; beep(300, 0.09, "sawtooth", 0.02, 70); }
 function sfxBoom(){ const n = performance.now(); if(n - lastBoomSnd < 120) return; lastBoomSnd = n; beep(110, 0.18, "triangle", 0.05, 38); }
 function sfxHurt(){ const n = performance.now(); if(n - lastHurtSnd < 150) return; lastHurtSnd = n; beep(340, 0.18, "square", 0.045, 48); setTimeout(() => beep(190, 0.1, "sawtooth", 0.022, 40), 25); }
+function sfxCrown(){ [0, 65, 130, 195].forEach((d) => setTimeout(() => beep(880, 0.09, "triangle", 0.032), d)); setTimeout(() => { beep(1319, 0.42, "triangle", 0.034); beep(1760, 0.3, "sine", 0.014); }, 270); }
 let chargeOsc = null, chargeOsc2 = null, chargeGain = null;
 function chargeSfxStart(){
 if(muted) return;
@@ -6560,7 +6561,7 @@ it.mesh.rotation.y += dt * 2.2;
 if(Math.hypot(it.x - player.x, it.z - player.z) < 1.8){
 scene.remove(it.mesh);
 items.splice(i, 1);
-if(it.kind === "crown"){ player.hp = player.maxhp; player.gauge = 100; spawnConfetti(player.x, player.z, 22); floats.push({ x:player.x, y:4.2, z:player.z, vy:2.2, life:1.1, max:1.1, text:"👑 進級祝い！ HP・ゲージ全回復", color:"#ffd94d", size:20 }); sfxLevel(); syncSkillUI(); }
+if(it.kind === "crown"){ player.hp = player.maxhp; player.gauge = 100; spawnConfetti(player.x, player.z, 22); floats.push({ x:player.x, y:4.2, z:player.z, vy:2.2, life:1.1, max:1.1, text:"👑 進級祝い！ HP・ゲージ全回復", color:"#ffd94d", size:20 }); sfxCrown(); syncSkillUI(); }
 else vacuumAll();
 }
 }
