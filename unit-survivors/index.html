@@ -6968,6 +6968,27 @@ fctx.fillStyle = "rgba(0,0,0,.55)"; fctx.fillRect(p.x - w/2, p.y, w, 5);
 fctx.fillStyle = e.isBoss? "#ff5ad2": "#7CFC00"; fctx.fillRect(p.x - w/2, p.y, w * Math.max(0, e.hp/e.maxhp), 5);
 if(e.isBoss){ fctx.font = "700 12px 'Zen Kaku Gothic New', sans-serif"; fctx.fillStyle = "#ffd7f2"; fctx.fillText((bosses.length > 1 && e.no? (BOSS_CIRCLE[e.no] || "") + " ": "") + Math.max(0, Math.ceil(e.hp)).toLocaleString() + " / " + Math.ceil(e.maxhp).toLocaleString(), p.x, p.y + 13); }
 }
+// オフスクリーンのボス方向を示す赤矢印（アバター中心・ボスごとに1つ）
+if(bosses.length && player){
+const pp = project(player.x, 2.2, player.z);
+if(pp){
+const fxv = player.x - camera.position.x, fzv = player.z - camera.position.z;
+const fl2 = Math.hypot(fxv, fzv) || 1, fnx = fxv / fl2, fnz = fzv / fl2;
+const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
+for(const b of bosses){
+const bp = project(b.x, 2, b.z);
+if(bp && bp.x > -30 && bp.x < W + 30 && bp.y > -30 && bp.y < H + 30) continue;
+const dxw = b.x - player.x, dzw = b.z - player.z;
+const sx = dxw * -fnz + dzw * fnx, sy = -(dxw * fnx + dzw * fnz);
+const ang = Math.atan2(sy, sx);
+const ax = pp.x + Math.cos(ang) * 84, ay = pp.y + Math.sin(ang) * 84;
+fctx.save(); fctx.translate(ax, ay); fctx.rotate(ang); fctx.scale(pulse, pulse);
+fctx.beginPath(); fctx.moveTo(16, 0); fctx.lineTo(-11, -9); fctx.lineTo(-6, 0); fctx.lineTo(-11, 9); fctx.closePath();
+fctx.fillStyle = "#ff3b30"; fctx.fill(); fctx.lineWidth = 2; fctx.strokeStyle = "rgba(255,255,255,.9)"; fctx.stroke();
+fctx.restore();
+}
+}
+}
 for(const f of floats){
 const p = project(f.x, f.y, f.z);
 if(!p) continue;
