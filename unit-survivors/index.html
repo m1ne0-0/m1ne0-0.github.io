@@ -207,9 +207,6 @@ body.cine #lb-top, body.cine #lb-bottom { height:7vh; }
 .gseg { flex:1; background:rgba(255,255,255,.13); border-radius:4px; overflow:hidden; position:relative;}
 .gseg > div { height:100%; width:0%; background:linear-gradient(90deg,#37c978,#ffd94d);}
 .gseg > span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11.5px; font-weight:bold; color:var(--cream); letter-spacing:.1em; text-shadow:0 1px 3px rgba(0,0,0,.8);}
-#boss-arrow { position:absolute; width:24px; height:24px; margin:-12px 0 0 -12px; z-index:6; pointer-events:none; animation:bossArrowPulse .7s ease-in-out infinite alternate;}
-#boss-arrow::before { content:""; position:absolute; inset:0; background:#ff6b9a; clip-path:polygon(0 18%, 100% 50%, 0 82%, 24% 50%); filter:drop-shadow(0 0 5px rgba(255,90,160,.85));}
-@keyframes bossArrowPulse { from { scale:.88; } to { scale:1.12; } }
 @media (max-width:560px){
 #ult-btn { width:68px; height:68px; right:16px; bottom:calc(176px + env(safe-area-inset-bottom, 0px)); }
 #mid-btn { width:68px; height:68px; right:16px; bottom:calc(254px + env(safe-area-inset-bottom, 0px)); }
@@ -259,7 +256,7 @@ body.cine #lb-top, body.cine #lb-bottom { height:7vh; }
 </div>
 <div id="hud-kill">0<small>撃破</small></div>
 </div>
-<div id="boss-arrow" class="hidden"></div>
+
 <div id="gaugebar" class="hidden"><div class="gseg"><div id="gseg0"></div><span>中技</span></div><div class="gseg"><div id="gseg1"></div><span>大技</span></div></div>
 <div id="lb-top"></div><div id="lb-bottom"></div>
 <div id="stockbar" class="hidden"><div id="stockfill"></div></div>
@@ -6983,8 +6980,8 @@ const sx = dxw * -fnz + dzw * fnx, sy = -(dxw * fnx + dzw * fnz);
 const ang = Math.atan2(sy, sx);
 const ax = pp.x + Math.cos(ang) * W / 4, ay = pp.y + Math.sin(ang) * W / 4;
 fctx.save(); fctx.translate(ax, ay); fctx.rotate(ang); fctx.scale(pulse, pulse);
-fctx.beginPath(); fctx.moveTo(16, 0); fctx.lineTo(-11, -9); fctx.lineTo(-6, 0); fctx.lineTo(-11, 9); fctx.closePath();
-fctx.fillStyle = "#ff3b30"; fctx.fill(); fctx.lineWidth = 2; fctx.strokeStyle = "rgba(255,255,255,.9)"; fctx.stroke();
+fctx.beginPath(); fctx.moveTo(-15, -9.6); fctx.lineTo(15, 0); fctx.lineTo(-15, 9.6); fctx.lineTo(-7.8, 0); fctx.closePath();
+fctx.shadowColor = "rgba(255,90,160,.85)"; fctx.shadowBlur = 8; fctx.fillStyle = "#ff6b9a"; fctx.fill(); fctx.shadowBlur = 0;
 fctx.restore();
 }
 }
@@ -7066,26 +7063,6 @@ camera.position.y += (Math.random()-0.5) * shake * 0.6;
 shake = Math.max(0, shake - dt * 1.8);
 }
 }
-const ba = $("boss-arrow");
-let arrowBoss = null, arrowD = Infinity;
-for(const b of bosses){ const dd = (b.x - player.x) * (b.x - player.x) + (b.z - player.z) * (b.z - player.z); if(dd < arrowD){ arrowD = dd; arrowBoss = b; } }
-if(state === "playing" && arrowBoss){
-const bv = new THREE.Vector3(arrowBoss.x, 3.4, arrowBoss.z).project(camera);
-const sx = (bv.x * 0.5 + 0.5) * innerWidth, sy = (-bv.y * 0.5 + 0.5) * innerHeight;
-if(bv.z < 1 && Math.abs(bv.x) < 0.9 && Math.abs(bv.y) < 0.85){
-ba.style.left = sx + "px";
-ba.style.top = (sy - 36) + "px";
-ba.style.transform = "rotate(90deg)";
-} else {
-let dx = sx - innerWidth / 2, dy = sy - innerHeight / 2;
-if(bv.z > 1){ dx = -dx; dy = -dy; }
-const ang = Math.atan2(dy, dx), m = 30;
-ba.style.left = Math.max(m, Math.min(innerWidth - m, innerWidth / 2 + Math.cos(ang) * (innerWidth / 2 - m))) + "px";
-ba.style.top = Math.max(m, Math.min(innerHeight - m, innerHeight / 2 + Math.sin(ang) * (innerHeight / 2 - m))) + "px";
-ba.style.transform = "rotate(" + (ang * 180 / Math.PI) + "deg)";
-}
-ba.classList.remove("hidden");
-} else ba.classList.add("hidden");
 followWorld();
 if(portraitMesh && !$("charge-screen").classList.contains("hidden")){
 const pt = ts / 1000;
