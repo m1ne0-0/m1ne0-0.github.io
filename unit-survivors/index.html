@@ -52,7 +52,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 
 #xpbar { position:absolute; top:0; left:0; right:0; height:5px; background:rgba(255,255,255,.12); z-index:6;}
 #xpfill { height:100%; width:0%; background:linear-gradient(90deg,#37c978,var(--gold)); transition:width.15s;}
-#bossbar { grid-column:2 / 4; grid-row:3; align-self:start; justify-self:stretch; margin-left:10px; display:flex; flex-direction:column; gap:5px; z-index:6; pointer-events:none; }
+#bossbar { grid-column:1 / 4; grid-row:3; align-self:start; justify-self:stretch; margin-left:33%; display:flex; flex-direction:column; gap:5px; z-index:6; pointer-events:none; }
+@media (max-width:380px){ #bossbar { margin-left:36%; } }
 .bosspill { position:relative; height:17px; border-radius:999px; border:2px solid rgba(255,120,220,.8); background:rgba(8,8,20,.55); overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.35);}
 .bosspill .bfill { position:absolute; top:0; left:0; bottom:0; background:linear-gradient(90deg,#c86bff,#ff5ad2); transition:width.15s;}
 .bosspill .btext { position:relative; height:100%; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.85); letter-spacing:.05em; white-space:nowrap;}
@@ -5361,12 +5362,12 @@ agri:{ name:"豊穣", color:0xff642e, css:"#ff642e" }
 };
 const STYLE_ATTR = { coin:"ult", law:"armor", leaf:"xp", chat:"fire", binary:"dmg", plasma:"crit", gear:"regen", seed:"speed" };
 const SPEC_ULTS = {
-single:{ name:"渾身の一筆", spaced:"渾 身 の 一 筆", kind:"single", dmg:650, splash:150, splashR:4 },
+single:{ name:"渾身の一筆", spaced:"渾 身 の 一 筆", kind:"single", dmg:420, splash:100, splashR:4 },
 aoe:{ name:"一夜漬け", spaced:"一 夜 漬 け", kind:"rush", hits:12, dmg:60, r:11 },
 balance:{ name:"締切延長", spaced:"締 切 延 長", kind:"slow", dmg:120, r:11, slow:5 }
 };
 const FIELD_ULTS = {
-crit:{ name:"完全証明", spaced:"完 全 証 明", kind:"proof", count:5, dmg:150, splash:90, splashR:3.8, fin:220 },
+crit:{ name:"完全証明", spaced:"完 全 証 明", kind:"proof", count:5, dmg:70, splash:60, splashR:3.8, fin:100 },
 fire:{ name:"シャドーイング", spaced:"シャドーイング", kind:"barrage", count:10, mul:3.2 },
 speed:{ name:"ラストスパート", spaced:"ラストスパート", kind:"buffSpeed", dur:5, mul:1.7, dmg:200, r:8 },
 ult:{ name:"バブル崩壊", spaced:"バ ブ ル 崩 壊", kind:"aoeGems", dmg:300, r:16 },
@@ -5375,9 +5376,9 @@ regen:{ name:"現場の底力", spaced:"現 場 の 底 力", kind:"aoeHeal", dm
 xp:{ name:"古典の加護", spaced:"古 典 の 加 護", kind:"buffGuard", guard:4, heal:25, dmg:150, r:8 },
 dmg:{ name:"フルスロットル", spaced:"フルスロットル", kind:"buffFire", dur:5 },
 med:{ name:"集中治療", spaced:"集 中 治 療", kind:"icu", dur:6 },
-sci:{ name:"大実験", spaced:"大 実 験", kind:"bigFlask", count:3, dmg:220, poolDps:70, poolR:5, poolDur:7 },
+sci:{ name:"大実験", spaced:"大 実 験", kind:"bigFlask", count:3, dmg:190, poolDps:55, poolR:5, poolDur:6 },
 edu:{ name:"一斉テスト", spaced:"一 斉 テ ス ト", kind:"allTest", dmg:130, slow:3, desc:"その場の全員の敵にテスト。全敵にダメージ＋動きが遅くなる" },
-art:{ name:"大作完成", spaced:"大 作 完 成", kind:"grandDome", dmg:95, r:9, dur:6 },
+art:{ name:"大作完成", spaced:"大 作 完 成", kind:"grandDome", dmg:80, r:9, dur:6 },
 info:{ name:"システムダウン", spaced:"システムダウン", kind:"sysDown", dmg:100, stun:2 },
 agri:{ name:"大収穫", spaced:"大 収 穫", kind:"aoeHeal", dmg:190, r:12, heal:45 }
 };
@@ -5433,7 +5434,7 @@ if(p.t <= 0){ scene.remove(p.mesh); pools.splice(i, 1); } }
 for(const e of enemies){ if(e.markMesh){ const on = (e.markT || 0) > 0; e.markMesh.visible = on; e.markMesh.rotation.y += dt * 3; if(e.markRing) e.markRing.visible = on; } if((e.markT || 0) > 0) e.markT -= dt; }
 }
 const MID_DEFS = {
-crit:{ name:"部分証明", kind:"proof", count:3, dmg:120, splash:70, splashR:3.2 },
+crit:{ name:"部分証明", kind:"proof", count:3, dmg:55, splash:50, splashR:3.2 },
 fire:{ name:"連呼", kind:"barrage", count:5, mul:2.0 },
 speed:{ name:"全力ダッシュ", kind:"buffSpeed", dur:2.5, mul:1.9, dmg:130, r:6 },
 ult:{ name:"投げ銭バースト", kind:"aoePull", dmg:140, r:8.5 },
@@ -5442,7 +5443,7 @@ regen:{ name:"試作品", kind:"bomb", dmg:190, r:5 },
 xp:{ name:"朗読会", kind:"heal", heal:30, dmg:100, r:6 },
 dmg:{ name:"放電", kind:"chain", dmg:120, n:4 },
 med:{ name:"救急手当", kind:"healPulse", heal:35, dmg:110, r:6 },
-sci:{ name:"フラスコ投げ", kind:"flask", count:2, poolDps:55, poolR:3.4, poolDur:5 },
+sci:{ name:"フラスコ投げ", kind:"flask", count:2, poolDps:45, poolR:3.4, poolDur:5 },
 edu:{ name:"出席確認", kind:"mark", r:11, dur:6, dmg:40, desc:"周りの敵を指名して印をつける。印の敵は受けるダメージが+35%になる" },
 art:{ name:"スプラッシュ", kind:"cone", dmg:150, r:9 },
 info:{ name:"バイナリ連打", kind:"chain", dmg:110, n:5 },
@@ -5719,7 +5720,7 @@ if(player.zoneT <= 0){ zoneDome.visible = false; zoneRingM.visible = false; $("z
 player.zoneTick -= dt;
 if(player.zoneTick <= 0){
 player.zoneTick = 0.5;
-const dmg = 70 * (1 + 0.3 * (player.skill.zone - 1)) * (1 + player.ultPow) * (1 + elapsed / 200) * (zoneIsPrep()? 0.5: 1);
+const dmg = 40 * (1 + 0.3 * (player.skill.zone - 1)) * (1 + player.ultPow) * (1 + elapsed / 200) * (zoneIsPrep()? 0.5: 1);
 for(const e of [...enemies]){ const d = Math.hypot(e.x - player.zoneX, e.z - player.zoneZ); if(d <= R){ damageEnemy(e, dmg); burst(e.x, e.z, player.attrColor, 3, 0.8); } }
 spawnRing(player.zoneX, player.zoneZ, player.attrColor, R);
 }
