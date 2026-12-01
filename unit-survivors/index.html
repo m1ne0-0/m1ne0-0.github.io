@@ -137,6 +137,7 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 #spec-chip { display:none !important; margin-top:0; max-width:48vw; box-sizing:border-box; font-size:11px; color:var(--gold); background:rgba(10,14,34,.55); border:1px solid rgba(255,217,77,.35); border-radius:14px; padding:4px 12px; display:inline-block; text-align:center; line-height:1.55; }
 #mute-btn { position:absolute; right:12px; bottom:calc(50px + env(safe-area-inset-bottom, 0px)); z-index:6; background:rgba(10,14,34,.55); display:none;}
 #mute-btn.show { display:block; }
+#mute-btn.ontitle { top: calc(10px + env(safe-area-inset-top, 0px)); bottom: auto; z-index: 60; }
 #lv-build { font-size:12px; color:var(--gray); margin-bottom:10px; min-height:16px;}
 #pause-build { font-size:12px; color:var(--gray); margin:2px 0 12px; max-height:44vh; overflow-y:auto; }
 .lv-group-label { font-size:11px; color:var(--gold); letter-spacing:.18em; margin:7px 0 3px; }
@@ -6812,7 +6813,7 @@ else { after(0.9, () => { if(state === "playing") gameOver(false); }); }
 }
 function gameOver(voluntary){
 state = "gameover";
-$("mute-btn").classList.remove("show");
+$("mute-btn").classList.remove("show", "ontitle");
 resetQuit();
 stopBossBgm();
 saveRun();
@@ -8550,6 +8551,7 @@ function startGame(){
 if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
 window.scrollTo(0, 0);
 $("mute-btn").classList.add("show");
+$("mute-btn").classList.remove("ontitle");
 fitViewport(); setTimeout(fitViewport, 350); setTimeout(fitViewport, 1000);
 for(const d of demoGhosts) scene.remove(d.mesh.group);
 demoGhosts.length = 0;
@@ -8701,10 +8703,10 @@ const chargeBtnEl = $("charge-btn");
 chargeBtnEl.addEventListener("pointerdown", (e) => { e.preventDefault(); charging = true; ensureChargeTimer(); resumeAudio(); chargeSfxStart(); });
 ["pointerup", "pointercancel", "pointerleave"].forEach(ev => chargeBtnEl.addEventListener(ev, () => { charging = false; }));
 chargeBtnEl.addEventListener("contextmenu", (e) => e.preventDefault());
-$("charge-back-btn").onclick = () => { endChargeTimer(); chargeVal = 0; showcase = false; document.body.classList.remove("charge-open"); if(player){ player.x = 0; player.z = 0; } $("charge-screen").classList.add("hidden"); $("mute-btn").classList.add("show"); $("title-screen").classList.remove("hidden"); };
+$("charge-back-btn").onclick = () => { endChargeTimer(); chargeVal = 0; showcase = false; document.body.classList.remove("charge-open"); if(player){ player.x = 0; player.z = 0; } $("charge-screen").classList.add("hidden"); $("mute-btn").classList.add("show", "ontitle"); $("title-screen").classList.remove("hidden"); };
 $("reg-next-btn").onclick = () => { $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.remove("hidden"); };
 $("reg2-back-btn").onclick = () => { $("reg2-screen").classList.add("hidden"); $("reg-screen").classList.remove("hidden"); };
-$("reg-back-btn").onclick = () => { $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.add("hidden"); $("ronin-screen").classList.add("hidden"); roninPick = null; refreshMetaLine(); $("mute-btn").classList.add("show"); $("title-screen").classList.remove("hidden"); };
+$("reg-back-btn").onclick = () => { $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.add("hidden"); $("ronin-screen").classList.add("hidden"); roninPick = null; refreshMetaLine(); $("mute-btn").classList.add("show", "ontitle"); $("title-screen").classList.remove("hidden"); };
 $("reg-start-btn").onclick = () => { $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.add("hidden"); $("title-screen").classList.add("hidden"); startGame(); };
 $("reg-cancel-btn").onclick = () => { openRonin(); };
 $("ronin-cancel-btn").onclick = () => { $("ronin-screen").classList.add("hidden"); };
@@ -8742,7 +8744,7 @@ refreshMetaLine();
 document.querySelectorAll(".ranktab").forEach(b => { b.onclick = () => { rankTab = b.dataset.tab; renderRank(); }; });
 $("mute-btn").onclick = () => { muted = !muted; try { localStorage.setItem("us_muted", muted? "1": "0");} catch(e){} updateMuteBtn(); if(!muted) beep(880, 0.06, "square", 0.02); if(muted){ stopBossBgm(); stopBgm(); } else if(state === "playing"){ if(bosses.length) startBossBgm(); else startBgm(); } };
 updateMuteBtn();
-$("mute-btn").classList.add("show");
+$("mute-btn").classList.add("show", "ontitle");
 let lastBlipSnd = 0;
 function uiBlip(low){
 const n = performance.now(); if(n - lastBlipSnd < 60) return; lastBlipSnd = n;
@@ -8775,7 +8777,7 @@ $("howto-close-btn").onclick = () => $("howto-screen").classList.add("hidden");
 document.querySelectorAll(".mappill").forEach(b => { b.onclick = () => applyMap(b.dataset.map); });
 function backToTitle(){
 refreshMetaLine();
-$("mute-btn").classList.add("show");
+$("mute-btn").classList.add("show", "ontitle");
 $("gameover-screen").classList.add("hidden");
 showHud(false);
 if(player) scene.remove(player.mesh.group);
