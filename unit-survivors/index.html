@@ -191,8 +191,13 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 #zone-btn .ult-name { display:block; font-size:15px; font-weight:bold; }
 #zone-btn .ult-sub { display:block; font-size:10px; opacity:.85; }
 #zone-btn.ready { border-color:#ffc4a3; background:rgba(188,84,24,.92); box-shadow:0 0 20px rgba(255,138,90,.95); animation:ultPulse 0.9s ease-in-out infinite; }
-#stockbar { position:absolute; left:8px; right:8px; bottom:calc(46px + env(safe-area-inset-bottom, 0px)); height:5px; background:rgba(0,0,0,.45); border-radius:3px; z-index:6; overflow:hidden; }
+#stockbar { position:absolute; left:8px; bottom:calc(46px + env(safe-area-inset-bottom, 0px)); width:min(46vw,300px); display:flex; align-items:center; gap:6px; z-index:6; }
+#stockbar .stock-label { font-size:10px; font-weight:700; letter-spacing:.08em; color:#ffd94d; text-shadow:0 1px 3px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.6); white-space:nowrap; }
+#stocktrack { flex:1; height:5px; background:rgba(0,0,0,.45); border-radius:3px; overflow:hidden; }
 #stockfill { height:100%; width:0%; background:linear-gradient(90deg,#ff8a5a,#ffd94d); }
+#boss-arrows { position:absolute; inset:0; pointer-events:none; z-index:9; overflow:hidden; }
+.boss-arrow { position:absolute; width:40px; height:40px; margin:-20px 0 0 -20px; display:none; filter:drop-shadow(0 0 6px rgba(255,90,160,.9)) drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.boss-arrow svg { display:block; width:40px; height:40px; overflow:visible; }
 
 #lb-top, #lb-bottom { position:absolute; left:0; right:0; height:0; background:#05070f; z-index:6; transition:height .25s ease; pointer-events:none; }
 #lb-top { top:0; }
@@ -260,7 +265,7 @@ body.cine #lb-top, body.cine #lb-bottom { height:7vh; }
 
 <div id="gaugebar" class="hidden"><div class="gseg"><div id="gseg0"></div><span>中技</span></div><div class="gseg"><div id="gseg1"></div><span>大技</span></div></div>
 <div id="lb-top"></div><div id="lb-bottom"></div>
-<div id="stockbar" class="hidden"><div id="stockfill"></div></div>
+<div id="stockbar" class="hidden"><span class="stock-label">卒論</span><div id="stocktrack"><div id="stockfill"></div></div></div>
 <div id="hpbar" class="hidden"><div id="hpfill"></div><div id="hptext">HP 100 / 100</div></div>
 <button id="mute-btn" class="pill">🔊 音あり</button>
 <button id="ult-btn" class="hidden"><span class="ult-name">大技</span><span class="ult-sub">一夜漬け</span></button>
@@ -271,6 +276,7 @@ body.cine #lb-top, body.cine #lb-bottom { height:7vh; }
 <div id="stamp">認</div>
 <div id="dmg-flash"></div>
 <div id="skill-flash"></div>
+<div id="boss-arrows"></div>
 
 <div id="title-screen" class="overlay">
 <div class="panel">
@@ -6972,8 +6978,50 @@ projV.set(x, y, z).project(camera);
 if(projV.z > 1) return null;
 return { x:(projV.x*0.5 + 0.5) * W, y:(-projV.y*0.5 + 0.5) * H};
 }
+// ---------- ボス方向矢印（DOM・HUDより前面） ----------
+const bossArrowBox = $("boss-arrows");
+const bossArrowEls = [];
+const BOSS_ARROW_SVG = '<svg viewBox="-20 -14 40 28" xmlns="http://www.w3.org/2000/svg"><polygon points="-15,-9.6 15,0 -15,9.6 -7.8,0" fill="#ff6b9a" stroke="#7a0f2e" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+function bossArrowEl(i){
+while(bossArrowEls.length <= i){
+const d = document.createElement("div");
+d.className = "boss-arrow";
+d.innerHTML = BOSS_ARROW_SVG;
+bossArrowBox.appendChild(d);
+bossArrowEls.push(d);
+}
+return bossArrowEls[i];
+}
+function hideBossArrows(){ for(const el of bossArrowEls) el.style.display = "none"; }
+function updateBossArrows(){
+if(!bossArrowBox) return;
+if((state !== "playing" && state !== "paused") || !player || !bosses.length){ hideBossArrows(); return; }
+const pp = project(player.x, 2.2, player.z);
+if(!pp){ hideBossArrows(); return; }
+const fxv = player.x - camera.position.x, fzv = player.z - camera.position.z;
+const fl2 = Math.hypot(fxv, fzv) || 1, fnx = fxv / fl2, fnz = fzv / fl2;
+const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
+for(let i = 0; i < bosses.length; i++){
+const b = bosses[i];
+const el = bossArrowEl(i);
+const bp = project(b.x, 2, b.z);
+// ボス中心が画面の内側50pxまで入ったら実質オンスクリーンとして隠す。それ以外（project失敗含む）は表示
+if(bp && bp.x >= 50 && bp.x <= W - 50 && bp.y >= 50 && bp.y <= H - 50){ el.style.display = "none"; continue; }
+const dxw = b.x - player.x, dzw = b.z - player.z;
+const sx = dxw * -fnz + dzw * fnx, sy = -(dxw * fnx + dzw * fnz);
+const ang = Math.atan2(sy, sx);
+const ax = Math.max(26, Math.min(W - 26, pp.x + Math.cos(ang) * W / 4));
+const ay = Math.max(26, Math.min(H - 26, pp.y + Math.sin(ang) * W / 4));
+el.style.display = "block";
+el.style.left = ax + "px";
+el.style.top = ay + "px";
+el.style.transform = "rotate(" + ang + "rad) scale(" + pulse + ")";
+}
+for(let i = bosses.length; i < bossArrowEls.length; i++) bossArrowEls[i].style.display = "none";
+}
 function drawFx(){
 fctx.clearRect(0, 0, W, H);
+updateBossArrows();
 if(state === "title" ||!player) return;
 fctx.textAlign = "center"; fctx.textBaseline = "middle";
 for(const e of enemies){
@@ -6985,27 +7033,7 @@ fctx.fillStyle = "rgba(0,0,0,.55)"; fctx.fillRect(p.x - w/2, p.y, w, 5);
 fctx.fillStyle = e.isBoss? "#ff5ad2": "#7CFC00"; fctx.fillRect(p.x - w/2, p.y, w * Math.max(0, e.hp/e.maxhp), 5);
 if(e.isBoss){ fctx.font = "700 12px 'Zen Kaku Gothic New', sans-serif"; fctx.fillStyle = "#ffd7f2"; fctx.fillText((bosses.length > 1 && e.no? (BOSS_CIRCLE[e.no] || "") + " ": "") + Math.max(0, Math.ceil(e.hp)).toLocaleString() + " / " + Math.ceil(e.maxhp).toLocaleString(), p.x, p.y + 13); }
 }
-// オフスクリーンのボス方向を示す赤矢印（アバター中心・ボスごとに1つ）
-if(bosses.length && player){
-const pp = project(player.x, 2.2, player.z);
-if(pp){
-const fxv = player.x - camera.position.x, fzv = player.z - camera.position.z;
-const fl2 = Math.hypot(fxv, fzv) || 1, fnx = fxv / fl2, fnz = fzv / fl2;
-const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
-for(const b of bosses){
-const bp = project(b.x, 2, b.z);
-if(bp && bp.x > -30 && bp.x < W + 30 && bp.y > -30 && bp.y < H + 30) continue;
-const dxw = b.x - player.x, dzw = b.z - player.z;
-const sx = dxw * -fnz + dzw * fnx, sy = -(dxw * fnx + dzw * fnz);
-const ang = Math.atan2(sy, sx);
-const ax = pp.x + Math.cos(ang) * W / 4, ay = pp.y + Math.sin(ang) * W / 4;
-fctx.save(); fctx.translate(ax, ay); fctx.rotate(ang); fctx.scale(pulse, pulse);
-fctx.beginPath(); fctx.moveTo(-15, -9.6); fctx.lineTo(15, 0); fctx.lineTo(-15, 9.6); fctx.lineTo(-7.8, 0); fctx.closePath();
-fctx.shadowColor = "rgba(255,90,160,.85)"; fctx.shadowBlur = 8; fctx.fillStyle = "#ff6b9a"; fctx.fill(); fctx.shadowBlur = 0;
-fctx.restore();
-}
-}
-}
+// オフスクリーンのボス方向を示す矢印はDOMで最前面に出す（updateBossArrows）
 for(const f of floats){
 const p = project(f.x, f.y, f.z);
 if(!p) continue;
