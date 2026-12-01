@@ -5340,6 +5340,37 @@ function sfxPunch(){ const n = performance.now(); if(n - lastShootSnd < 60) retu
 function sfxKill(){ const n = performance.now(); if(n - lastKillSnd < 60) return; lastKillSnd = n; beep(300, 0.09, "sawtooth", 0.02, 70); }
 function sfxBoom(){ const n = performance.now(); if(n - lastBoomSnd < 120) return; lastBoomSnd = n; beep(110, 0.18, "triangle", 0.05, 38); }
 function sfxHurt(){ const n = performance.now(); if(n - lastHurtSnd < 150) return; lastHurtSnd = n; beep(340, 0.18, "square", 0.045, 48); setTimeout(() => beep(190, 0.1, "sawtooth", 0.022, 40), 25); }
+function skillTone(f, d, type, v, slide, delay){ setTimeout(() => beep(f, d, type, v, slide), (delay || 0) * 1000); }
+function skillSfx(def, tier){
+if(!def) return;
+const h = hashStr(String(def.name || "技"));
+const base = 300 + (h % 360);
+const wave = ["square", "sawtooth", "triangle"][(h >> 4) % 3];
+const kind = def.kind || "";
+const V = tier >= 1? 0.04: 0.03;
+const T = (f, d, ty, v, sl, dl) => skillTone(f, d, ty || wave, v || V, sl, dl || 0);
+if(tier >= 2){ [0, 4, 7, 12].forEach((st, i) => T(base * Math.pow(2, st / 12), 0.16, "square", 0.035, null, i * 0.07)); skillTone(90, 0.35, "triangle", 0.05, 42, 0); T(base * 2, 0.3, "square", 0.03, null, 0.3); return; }
+switch(kind){
+case "proof": { const n = Math.min(5, def.count || 3); for(let i = 0; i < n; i++) T(base * (1 + i * 0.25), 0.07, "square", V, null, i * 0.055); break; }
+case "barrage": case "rush": { const n = tier >= 1? 8: 5; for(let i = 0; i < n; i++) T(base * (1 + i * 0.06), 0.045, "square", V, null, i * 0.045); break; }
+case "single": T(base * 1.6, 0.22, "sawtooth", 0.045, 55); skillTone(80, 0.25, "triangle", 0.05, 40, 0.02); break;
+case "bomb": case "aoeGems": T(210, 0.28, "sawtooth", 0.045, 42); T(base, 0.08, "square", V, null, 0.03); break;
+case "aoePull": T(base * 0.6, 0.25, "sawtooth", V, base * 1.5); break;
+case "heal": case "healPulse": case "aoeHeal": [0, 4, 7].forEach((st, i) => T(base * Math.pow(2, st / 12), 0.13, "sine", 0.032, null, i * 0.06)); break;
+case "icu": case "buffGuard": T(base, 0.16, "triangle", V); T(base * 0.8, 0.2, "triangle", V, null, 0.1); break;
+case "buffSpeed": T(base, 0.2, "square", V, base * 2.1); break;
+case "buffFire": T(base * 0.8, 0.24, "sawtooth", V, base * 2.2); T(base * 1.2, 0.06, "square", V, null, 0.05); break;
+case "control": case "slow": T(base * 1.4, 0.26, "square", V, base * 0.45); break;
+case "sysDown": case "allTest": for(let i = 0; i < 4; i++) T(base * (1.5 - i * 0.22), 0.06, "square", V, null, i * 0.07); T(base * 0.5, 0.18, "sawtooth", V, 60, 0.3); break;
+case "flask": case "bigFlask": [0, 1, 2].forEach(i => T(base * (1.3 - i * 0.18), 0.07, "sine", 0.036, null, i * 0.06)); T(base * 1.7, 0.09, "square", V, null, 0.2); break;
+case "mark": T(base * 1.3, 0.06, "square", 0.04); T(base * 1.3, 0.06, "square", 0.04, null, 0.09); break;
+case "cone": T(base * 0.7, 0.16, "sawtooth", V, base * 1.6); break;
+case "chain": for(let i = 0; i < 4; i++) T(i % 2? base * 1.5: base, 0.055, "square", V, null, i * 0.05); break;
+case "grandDome": [0, 3, 7].forEach((st, i) => T(base * Math.pow(2, st / 12), 0.2, "triangle", V, null, i * 0.08)); break;
+default: T(base, 0.09, wave, V); T(base * 1.33, 0.12, wave, V, null, 0.07);
+}
+if(tier >= 1){ skillTone(95, 0.3, "triangle", 0.045, 45, 0); T(base * 2, 0.14, "square", 0.028, null, 0.22); }
+}
 function sfxLevel(){ beep(660, 0.1, "square", 0.025); setTimeout(() => beep(990, 0.14, "square", 0.025), 90); }
 
 // ---------- 期末テストBGM（WebAudioで合成） ----------
@@ -5524,6 +5555,7 @@ void el.offsetWidth;
 el.classList.add("show");
 }
 function midCastFx(def){
+skillSfx(def, 0);
 showMidTech(def.name || "", player.attrCss);
 hitStop = Math.max(hitStop, 0.03);
 shake = Math.max(shake, 0.12);
@@ -5765,6 +5797,7 @@ ensureZoneMeshes();
 zoneDome.material.color.setHex(player.attrColor); zoneRingM.material.color.setHex(player.attrColor);
 zoneDome.visible = true; zoneRingM.visible = true;
 showBigTech(zoneSpaced(), "#ffd94d");
+skillSfx({ name: zoneName(), kind: "zone" }, 2);
 cinematic();
 flashFx("#ffd94d"); shake = 0.5; hitStop = 0.08;
 spawnConfetti(player.zoneX, player.zoneZ, 26); spawnBeamPillar(player.zoneX, player.zoneZ, 0xffd94d, 3, 0.9);
@@ -6120,7 +6153,7 @@ if(aim){ tx = aim.x; tz = aim.z; }
 else { const target = pickStrongest(); if(!target) return; tx = target.x; tz = target.z; }
 cinematic();
 consumeUlt();
-showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
+skillSfx(def, 1); showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
 showStamp();
 const splashR = def.splashR + 0.4 * (UL - 1);
 fallStrike(tx, tz, col, true, () => {
@@ -6137,7 +6170,7 @@ return;
 }
 cinematic();
 consumeUlt();
-showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
+skillSfx(def, 1); showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
 showStamp();
 hitStop = Math.max(hitStop, 0.08);
 spawnDome(player.x, player.z, col, 6);
