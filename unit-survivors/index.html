@@ -5316,7 +5316,6 @@ rings.push({ mesh:m, life:0.32, max:0.32, maxR});
 // ---------- 効果音（WebAudioで合成） ----------
 let AC = null;
 let muted = false;
-try { muted = localStorage.getItem("us_muted") === "1";} catch(e){}
 function resumeAudio(){
 if(muted) return;
 try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== "running") AC.resume(); }catch(e){}
@@ -5416,6 +5415,7 @@ const BGM_BASS = [73.42, 73.42, 146.83, 73.42, 73.42, 73.42, 146.83, 73.42, 87.3
 const BGM_ARP = [293.66, 349.23, 440, 349.23, 293.66, 349.23, 440, 587.33];
 function bgmTone(freq, dur, type, vol, slideTo){
 if(muted || !AC) return;
+if(AC.state !== "running") AC.resume();
 try{
 const t = AC.currentTime;
 const o = AC.createOscillator(), g = AC.createGain();
@@ -6178,7 +6178,7 @@ flashFx(player.attrCss);
 function punchHit(e){
 const wasCrit = damageEnemy(e, player.dmg);
 burst(e.x, e.z, player.attrColor); spawnRing(e.x, e.z, player.attrColor, 1.3); if(wasCrit){ spawnKokusen(e.x, e.z); hitStop = Math.max(hitStop, 0.05); shake = Math.max(shake, 0.3); } else if(e.hp <= 0){ hitStop = Math.max(hitStop, 0.02); shake = Math.max(shake, 0.1); }
-if(!e.isBoss && e.hp > 0){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d > 0.01){ e.x += (e.x - player.x) / d * (wasCrit? 1.3: 0.55); e.z += (e.z - player.z) / d * (wasCrit? 1.3: 0.55); e.mesh.group.position.set(e.x, 0, e.z); } }
+if(!e.isBoss && e.hp > 0){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d > 0.01){ e.x += (e.x - player.x) / d * (wasCrit? 1.3: 0); e.z += (e.z - player.z) / d * (wasCrit? 1.3: 0); e.mesh.group.position.set(e.x, 0, e.z); } }
 if(player.spec === "aoe"){ for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) < 2.0) damageEnemy(e2, player.dmg * 0.5); } }
 if(player.pen >= 5){ spawnRing(e.x, e.z, player.attrColor, 2.3); for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) <= 2.3) damageEnemy(e2, player.dmg * 0.4); } }
 sfxPunch(wasCrit);
@@ -8754,6 +8754,7 @@ const t = e.target && e.target.closest? e.target.closest("button, .pill, .card")
 if(!t) return;
 if(t.id === "charge-btn" || t.id === "mute-btn" || t.id === "mid-btn" || t.id === "ult-btn" || t.id === "zone-btn") return;
 resumeAudio();
+if(state === "playing" && !muted){ if(bosses.length){ if(!bossBgmTimer) startBossBgm(); } else if(!bgmTimer) startBgm(); }
 uiBlip(t.classList && t.classList.contains("ghost"));
 }, true);
 function updateDiagPreview(){
