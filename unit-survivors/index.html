@@ -350,6 +350,7 @@ WASD / 矢印キー / スマホはドラッグ<br>
 <div id="reg-type-line" style="text-align:left; font-size:13.5px; margin-top:10px; line-height:1.85;"></div>
 <button class="btn" id="reg-next-btn" style="margin-top:14px;">ここに入学する</button>
 <div class="pillrow"><a class="pill hidden" id="reg-share-btn" href="#" target="_blank" rel="noopener" style="color:#42506e; border-color:#9fb2cc; text-decoration:none;">𝕏に合格報告</a><button class="pill" id="reg-cancel-btn" style="color:#42506e; border-color:#9fb2cc;">浪人して進路を変える</button></div>
+<button class="pill" id="reg-back-btn" style="color:#42506e; border-color:#9fb2cc; margin-top:10px;">← タイトルへもどる</button>
 </div>
 </div>
 <div id="reg2-screen" class="overlay hidden">
@@ -8539,6 +8540,7 @@ chargeBtnEl.addEventListener("contextmenu", (e) => e.preventDefault());
 $("charge-back-btn").onclick = () => { endChargeTimer(); chargeVal = 0; showcase = false; document.body.classList.remove("charge-open"); if(player){ player.x = 0; player.z = 0; } $("charge-screen").classList.add("hidden"); $("title-screen").classList.remove("hidden"); };
 $("reg-next-btn").onclick = () => { $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.remove("hidden"); };
 $("reg2-back-btn").onclick = () => { $("reg2-screen").classList.add("hidden"); $("reg-screen").classList.remove("hidden"); };
+$("reg-back-btn").onclick = () => { $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.add("hidden"); $("ronin-screen").classList.add("hidden"); roninPick = null; $("title-screen").classList.remove("hidden"); };
 $("reg-start-btn").onclick = () => { $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.add("hidden"); $("title-screen").classList.add("hidden"); startGame(); };
 $("reg-cancel-btn").onclick = () => { openRonin(); };
 $("ronin-cancel-btn").onclick = () => { $("ronin-screen").classList.add("hidden"); };
