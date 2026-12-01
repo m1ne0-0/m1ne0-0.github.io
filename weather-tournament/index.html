@@ -19,22 +19,23 @@
   .statusrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
   #dataStatus{font-size:11px;color:var(--sun);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .legend{font-size:9.5px;color:var(--mut);white-space:nowrap}
-  .rchips{display:flex;gap:5px;overflow-x:auto;padding:1px 0;scrollbar-width:none;flex:none}
-  .rchips::-webkit-scrollbar{display:none}
-  .rchipbtn{flex:0 0 auto;background:rgba(20,44,80,.4);color:#cfeaff;border:1.5px solid rgba(126,196,255,.45);border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
-  .rchipbtn.on{background:linear-gradient(180deg,#4fc3ff,#2196e8);color:#fff;border-color:transparent}
-  #japanMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:clamp(21px,3dvh,26px);gap:2px;flex:none}
-  .mtile{position:relative;border:1px solid rgba(255,255,255,.28);border-radius:5px;color:#07263f;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:0;transition:opacity .12s,filter .12s,box-shadow .12s}
-  .mtile:active{transform:scale(.94)}
-  .mtile .tn{font-size:10px;font-weight:900;pointer-events:none}
-  .mtile .tt{font-size:8px;font-weight:700;opacity:.85;pointer-events:none}
-  .mtile .wx{position:absolute;top:0;right:1px;font-size:7px;pointer-events:none}
-  .mtile.dim{opacity:.22;filter:saturate(.35)}
-  .mtile.sel{box-shadow:0 0 0 2px #fff,0 0 14px rgba(95,212,255,.8);z-index:2}
-  .region-list{display:flex;gap:5px;overflow-x:auto;padding:1px 0;scrollbar-width:none;flex:none}
-  .region-list::-webkit-scrollbar{display:none}
-  .rpref{flex:0 0 auto;background:rgba(16,34,64,.65);color:var(--ink);border:1px solid rgba(126,196,255,.3);border-left:5px solid var(--acc);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
-  .rpref.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 10px rgba(95,212,255,.4)}
+  #regionMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:clamp(23px,3.3dvh,31px);gap:3px;flex:none}
+  .rblock{border:1.5px solid rgba(255,255,255,.4);border-radius:10px;color:#07263f;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:2px;box-shadow:0 3px 10px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .08s,box-shadow .12s,filter .12s}
+  .rblock:hover{filter:brightness(1.08)}
+  .rblock:active{transform:scale(.96)}
+  .rblock .rn{font-size:clamp(12px,3.6vw,17px);font-weight:900;pointer-events:none;letter-spacing:.02em}
+  .rblock .rt{font-size:clamp(9px,2.6vw,11px);font-weight:700;opacity:.85;pointer-events:none}
+  .rblock.sel{box-shadow:0 0 0 2px #fff,0 0 16px rgba(95,212,255,.85)}
+  .popwrap{position:fixed;inset:0;z-index:50;background:rgba(2,8,20,.62);display:flex;align-items:flex-end;justify-content:center}
+  .popsheet{width:min(860px,100%);max-height:72dvh;overflow-y:auto;background:linear-gradient(180deg,rgba(21,42,76,.97),rgba(10,24,48,.98));border:1px solid rgba(126,196,255,.4);border-bottom:none;border-radius:18px 18px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 34px rgba(0,0,0,.55)}
+  .pophead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
+  #popTitle{font-size:16px;font-weight:900;color:#fff}
+  #popTitle small{color:var(--mut);font-size:11px;font-weight:700;margin-left:6px}
+  .popgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:7px}
+  .ppref{background:rgba(16,34,64,.7);color:var(--ink);border:1px solid rgba(126,196,255,.3);border-left:6px solid var(--acc);border-radius:11px;padding:9px 11px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;text-align:left;line-height:1.35}
+  .ppref small{display:block;color:var(--mut);font-size:11px;font-weight:700}
+  .ppref:active{transform:scale(.97)}
+  .ppref.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 10px rgba(95,212,255,.4)}
   .mystat-head{font-size:12px;line-height:1.5;color:#c3d5ef}
   .mystat-head b{color:#fff;font-size:13.5px}
   .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
@@ -84,14 +85,12 @@
   <div id="homeHead">
     <div class="kicker">WEATHER TOURNAMENT</div>
     <h1 class="title">🌦️ 天気トーナメント</h1>
-    <div class="sub">今日の天気・気温で47県が自動バトル！地図から県を選んで観戦しよう</div>
+    <div class="sub">今日の天気・気温で47県が自動バトル！地図で地方を押して県を選ぼう</div>
   </div>
 
   <div class="panel" id="homePanel">
-    <div class="statusrow"><span id="dataStatus">天気データを取得中…</span><span class="legend">タイルの色＝気温（青:寒→赤:暖）</span></div>
-    <div class="rchips" id="regionChips"></div>
-    <div id="japanMap"></div>
-    <div id="regionList" class="region-list hidden"></div>
+    <div class="statusrow"><span id="dataStatus">天気データを取得中…</span><span class="legend">地方の色＝平均気温（青:寒→赤:暖）</span></div>
+    <div id="regionMap"></div>
     <div id="myStats"></div>
     <button class="main" id="startBtn" disabled>県を選んでください</button>
   </div>
@@ -124,6 +123,13 @@
     <textarea id="shareText" readonly></textarea>
     <button class="main" id="copyBtn">📋 X共有用テキストをコピー</button>
     <button class="sub2 ghost" id="againBtn">もう一度遊ぶ</button>
+  </div>
+
+  <div id="regionPop" class="popwrap hidden">
+    <div class="popsheet">
+      <div class="pophead"><span id="popTitle"></span><button class="sub2 ghost" id="popClose">✕ 閉じる</button></div>
+      <div class="popgrid" id="popGrid"></div>
+    </div>
   </div>
 
   <div class="credit">Weather data: Open-Meteo.com (CC BY 4.0) / 取得できない場合は季節標準値で遊べます</div>
@@ -397,12 +403,21 @@ function simMatch(awayName, homeName){
   return (pa>=ph? awayName: homeName);
 }
 
-/* ===== UI: 日本地図タイル＋地方選択 ===== */
-/* タイル配置 [列,行]（11列×14行の地理配置タイルマップ） */
-const TILE_POS={"北海道":[9,0],"青森":[9,1],"秋田":[8,2],"岩手":[10,2],"山形":[9,3],"宮城":[10,3],"福島":[9,4],"栃木":[10,4],"新潟":[8,4],"石川":[7,3],"富山":[7,4],"茨城":[10,5],"群馬":[9,5],"長野":[8,5],"岐阜":[7,5],"福井":[6,5],"埼玉":[9,6],"千葉":[10,6],"山梨":[8,6],"愛知":[7,6],"滋賀":[6,6],"京都":[5,6],"兵庫":[4,6],"鳥取":[3,6],"島根":[2,6],"東京":[9,7],"静岡":[8,7],"三重":[7,7],"奈良":[6,7],"大阪":[5,7],"岡山":[3,7],"広島":[2,7],"山口":[1,7],"神奈川":[9,8],"和歌山":[5,8],"徳島":[4,8],"香川":[3,8],"愛媛":[2,8],"福岡":[1,8],"高知":[3,9],"大分":[2,9],"熊本":[1,9],"佐賀":[0,9],"長崎":[0,10],"宮崎":[2,10],"鹿児島":[1,11],"沖縄":[0,13]};
+/* ===== UI: 地方ボタン地図＋地方ポップで県選択 ===== */
+/* 地方ブロック配置（grid-area: row-start / col-start / row-end / col-end、11列グリッドに日本列島の形で配置） */
+const REGION_POS={
+  "hokkaido":"1 / 9 / 3 / 12",
+  "tohoku":"3 / 9 / 6 / 12",
+  "kanto":"6 / 9 / 9 / 12",
+  "chubu":"4 / 7 / 8 / 9",
+  "kinki":"6 / 5 / 8 / 7",
+  "chugoku":"6 / 2 / 8 / 5",
+  "shikoku":"8 / 3 / 9 / 6",
+  "kyushu":"8 / 1 / 13 / 3"
+};
 const REGIONS=[
-  {id:"all",label:"全国",prefs:null},
-  {id:"ht",label:"北海道・東北",prefs:["北海道","青森","岩手","宮城","秋田","山形","福島"]},
+  {id:"hokkaido",label:"北海道",prefs:["北海道"]},
+  {id:"tohoku",label:"東北",prefs:["青森","岩手","宮城","秋田","山形","福島"]},
   {id:"kanto",label:"関東",prefs:["茨城","栃木","群馬","埼玉","千葉","東京","神奈川"]},
   {id:"chubu",label:"中部",prefs:["新潟","富山","石川","福井","山梨","長野","岐阜","静岡","愛知"]},
   {id:"kinki",label:"近畿",prefs:["三重","滋賀","京都","大阪","兵庫","奈良","和歌山"]},
@@ -410,52 +425,43 @@ const REGIONS=[
   {id:"shikoku",label:"四国",prefs:["徳島","香川","愛媛","高知"]},
   {id:"kyushu",label:"九州・沖縄",prefs:["福岡","佐賀","長崎","熊本","大分","宮崎","鹿児島","沖縄"]}
 ];
-const WXMARK={sunny:"☀",snow:"❄",rain:"🌧",thunder:"⚡",cloudy:""};
-let myPref=null, curRegion="all";
-function curRegionPrefs(){ const r=REGIONS.find(r=>r.id===curRegion); return r? r.prefs : null; }
-function shortName(n){ return n.length<=2? n : n.slice(0,2); }
-function renderRegionChips(){
-  const box=document.getElementById("regionChips"); box.innerHTML="";
+let myPref=null, popRegion=null;
+function regionOf(name){ return REGIONS.find(r=>r.prefs.indexOf(name)>=0); }
+function regionAvg(r){ return r.prefs.reduce((s,n)=>s+W[n].temp,0)/r.prefs.length; }
+function renderRegionMap(){
+  const map=document.getElementById("regionMap"); map.innerHTML="";
   REGIONS.forEach(r=>{
+    const avg=regionAvg(r);
     const b=document.createElement("button");
-    b.className="rchipbtn"+(curRegion===r.id?" on":"");
-    b.textContent=r.label;
-    b.onclick=()=>{ curRegion=r.id; renderRegionChips(); renderMap(); renderRegionList(); };
-    box.appendChild(b);
-  });
-}
-function renderMap(){
-  const map=document.getElementById("japanMap"); map.innerHTML="";
-  const rp=curRegionPrefs();
-  PREFS.forEach(p=>{
-    const name=p[0], w=W[name], pos=TILE_POS[name];
-    const b=document.createElement("button");
-    b.className="mtile"+(myPref===name?" sel":"")+((rp&&rp.indexOf(name)<0)?" dim":"");
-    b.style.gridColumn=(pos[0]+1)+"";
-    b.style.gridRow=(pos[1]+1)+"";
-    b.style.background=tempColor(w.temp);
-    b.title=name+" "+Math.round(w.temp)+"℃";
-    const wx=WXMARK[wKind(w.code)];
-    b.innerHTML=(wx?"<span class='wx'>"+wx+"</span>":"")+"<span class='tn'>"+shortName(name)+"</span><span class='tt'>"+Math.round(w.temp)+"℃</span>";
-    b.onclick=()=>selectPref(name);
+    b.className="rblock"+(myPref&&regionOf(myPref)===r?" sel":"");
+    b.style.gridArea=REGION_POS[r.id];
+    b.style.background=tempColor(avg);
+    b.title=r.label+"（平均 "+Math.round(avg)+"℃）";
+    b.innerHTML="<span class='rn'>"+r.label+"</span><span class='rt'>平均 "+Math.round(avg)+"℃ ・ "+r.prefs.length+"県 ›</span>";
+    b.onclick=()=>openRegionPop(r.id);
     map.appendChild(b);
   });
 }
-function renderRegionList(){
-  const box=document.getElementById("regionList");
-  const rp=curRegionPrefs();
-  if(!rp){ box.classList.add("hidden"); box.innerHTML=""; return; }
-  box.classList.remove("hidden"); box.innerHTML="";
-  rp.forEach(name=>{
+function openRegionPop(id){
+  popRegion=REGIONS.find(r=>r.id===id); if(!popRegion) return;
+  const avg=regionAvg(popRegion);
+  document.getElementById("popTitle").innerHTML=popRegion.label+"<small>平均 "+Math.round(avg)+"℃ ― 県を選んでください</small>";
+  const grid=document.getElementById("popGrid"); grid.innerHTML="";
+  popRegion.prefs.forEach(name=>{
     const w=W[name];
     const b=document.createElement("button");
-    b.className="rpref"+(myPref===name?" sel":"");
+    b.className="ppref"+(myPref===name?" sel":"");
     b.style.borderLeftColor=tempColor(w.temp);
-    b.textContent=name+" "+Math.round(w.temp)+"℃";
+    b.innerHTML=name+"<small>"+Math.round(w.temp)+"℃ ・ "+WLABEL[wKind(w.code)]+(w.fallback?"（標準値）":"")+"</small>";
     b.onclick=()=>selectPref(name);
-    box.appendChild(b);
+    grid.appendChild(b);
   });
+  document.getElementById("regionPop").classList.remove("hidden");
 }
+function closeRegionPop(){ document.getElementById("regionPop").classList.add("hidden"); }
+document.getElementById("popClose").onclick=closeRegionPop;
+document.getElementById("regionPop").addEventListener("click",(e)=>{ if(e.target.id==="regionPop") closeRegionPop(); });
+document.addEventListener("keydown",(e)=>{ if(e.key==="Escape") closeRegionPop(); });
 function updateStart(){
   const sb=document.getElementById("startBtn");
   sb.disabled=!myPref;
@@ -463,9 +469,14 @@ function updateStart(){
 }
 function selectPref(name){
   myPref=name;
-  renderMap(); renderRegionList(); showMyStats(); updateStart();
+  closeRegionPop();
+  renderRegionMap(); showMyStats(); updateStart();
 }
-function renderGrid(){ renderRegionChips(); renderMap(); renderRegionList(); updateStart(); }
+function renderGrid(){
+  renderRegionMap();
+  if(popRegion && !document.getElementById("regionPop").classList.contains("hidden")) openRegionPop(popRegion.id);
+  updateStart();
+}
 function showMyStats(){
   const s=baseStats(myPref), w=W[myPref];
   document.getElementById("myStats").innerHTML=
