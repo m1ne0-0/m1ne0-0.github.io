@@ -428,6 +428,16 @@ WASD / 矢印キー / スマホはドラッグ<br>
 </div>
 </div>
 
+<div id="confiscate-screen" class="overlay hidden">
+<div class="panel">
+<div style="display:inline-block; border:4px solid rgba(228,56,56,.92); border-radius:10px; color:#ff6b6b; font-weight:900; font-size:30px; letter-spacing:.2em; padding:6px 14px 6px 22px; transform:rotate(-4deg); margin-bottom:14px;">単位没収</div>
+<p class="sub" id="confiscate-msg">年次ボスに敗北…</p>
+<p class="sub" id="confiscate-detail" style="font-size:13px; color:#9aa3c7;"></p>
+<button class="btn" id="confiscate-continue-btn">留年して続ける</button>
+<button class="btn ghost" id="confiscate-quit-btn">自主退学する</button>
+</div>
+</div>
+
 <div id="advance-screen" class="overlay hidden"><div class="panel">
 <h2 id="advance-title">卒業！</h2>
 <p id="advance-text" style="line-height:1.8;"></p>
@@ -6238,6 +6248,7 @@ function failYearBoss(){
 yearBoss = false;
 player.bossFails = (player.bossFails || 0) + 1;
 const base = player.year > 0? player.yearCum[player.year - 1]: (player.stage === 0? 0: player.gradBase + (player.stage === 2? 24: 0));
+const lostCredits = Math.max(0, Math.floor(player.credF) - base);
 player.credF = base; player.credits = Math.floor(player.credF);
 for(const e of enemies){ if(e.mesh && e.mesh.group) scene.remove(e.mesh.group); }
 enemies.length = 0; bosses.length = 0;
@@ -6249,6 +6260,18 @@ showBigTech("💦 ボスに敗北…この年の単位は全没収", "#ff8080");
 flashFx("rgba(255,60,60,.25)");
 beep(196, 0.3, "sawtooth", 0.05);
 updateHud();
+showConfiscatePop(lostCredits);
+}
+// ---------- v296 単位没収ポップ：没収の瞬間にポーズして「留年して続ける / 自主退学する」の二択を出す ----------
+function showConfiscatePop(lost){
+const yn = player.stage === 0? (player.year + 1 + player.retained) + "回生": (player.stage === 1? "修士": "博士") + (player.year + 1 + player.retained) + "年";
+$("confiscate-msg").innerHTML = "年次ボスに敗北…<br>この1年で稼いだ単位は<b>全て没収</b>された。";
+$("confiscate-detail").textContent = "没収：" + lost + " 単位 ／ 現在：" + yn + "・取得 " + player.credits + " / " + player.gradReq + " 単位";
+state = "confiscated";
+const cb = $("confiscate-continue-btn"), qb = $("confiscate-quit-btn");
+cb.disabled = true; qb.disabled = true;
+$("confiscate-screen").classList.remove("hidden");
+setTimeout(() => { cb.disabled = false; qb.disabled = false; }, 800);
 }
 function checkYearTimer(dt){
 if(!player.yearCum || yearBoss) return;
@@ -9049,6 +9072,8 @@ $("pause-btn").addEventListener("pointerdown", (e) => { e.preventDefault(); paus
 $("pause-btn").addEventListener("touchstart", (e) => { e.preventDefault(); e.stopPropagation(); pauseGame(); }, { passive:false });
 $("resume-btn").onclick = () => resumeGame();
 $("pause-title-btn").onclick = () => { $("pause-screen").classList.add("hidden"); gameOver(true); };
+$("confiscate-continue-btn").onclick = () => { $("confiscate-screen").classList.add("hidden"); state = "playing"; resumeAudio(); hardAudioRevive(); stopBgm(); stopBossBgm(); startBgm(); };
+$("confiscate-quit-btn").onclick = () => { $("confiscate-screen").classList.add("hidden"); gameOver(true); };
 document.addEventListener("visibilitychange", () => { if(document.hidden){ pauseGame(); return; } resumeAudio(); if(muted || state === "paused" || state === "title" || state === "gameover") return; stopBgm(); stopBossBgm(); if(bosses.length) startBossBgm(); else startBgm(); });
 $("pid-text").textContent = getPid();
 $("pid-import-btn").onclick = () => {
