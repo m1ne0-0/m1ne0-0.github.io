@@ -1105,6 +1105,7 @@ let lookVibe = "smart";
 let player, enemies = [], shots = [], gems = [], parts = [], floats = [];
 let keys = {}, touchVec = null, touchId = null, touchStart = null;
 let elapsed = 0, spawnTimer = 0, bossTimer = 0, bosses = [], bossWave = 0, lastTime = 0, bossWarned = false;
+let bossAddTimer = 0;
 let yearBoss = false;
 let bonusTimer = 65;
 const ARENA = 88;
@@ -5216,7 +5217,7 @@ function healCard(){
 return { icon:"💪", name:"学食大盛りランチ", buildName:"学食大盛りランチ", cat:"アイテム", color:"#5ad27a", desc:"HPを60回復", apply:()=>{ player.hp = Math.min(player.maxhp, player.hp + 60); } };
 }
 const SKILL_CAP = 6;
-const YEAR_LIMIT = 150;
+const YEAR_LIMIT = 120;
 const SKILL_LINES = ["回る教科書", "追尾するレジュメ", "パシリ後輩", "回収パシリ", "エナドリ常備", "単位の嗅覚", "キャンパス内ガチダッシュ", "マイクロスリープで回復", "ヤマカン的中", "友達にもらった出席コード", "楽単ゲッター", "一夜漬けモード"];
 const TECH_LINES = ["回る教科書", "追尾するレジュメ", "パシリ後輩", "回収パシリ"];
 const KISO2_LINES = ["友達にもらった出席コード", "一夜漬けモード"];
@@ -5298,7 +5299,7 @@ return out;
 }
 
 // ---------- v287 演出基盤：全キャラ・全技共通のド派手化（ティアで段階スケール／基盤だけ強化し技データは不変） ----------
-function fxScale(){ const load = parts.length / 240 + enemies.length / 90; return load > 1.4? 0.4: load > 0.8? 0.65: 1; }
+function fxScale(){ const load = parts.length / 240 + enemies.length / 130; return load > 1.4? 0.4: load > 0.8? 0.65: 1; }
 function speedLines(css, op){ const el = $("speedlines"); if(!el) return; el.style.background = "repeating-conic-gradient(from 0deg at 50% 55%, transparent 0deg 5deg, " + css + " 5deg 6.2deg, transparent 6.2deg 11deg)"; el.style.opacity = String(op); }
 function critEdgeFlash(){ const el = $("crit-flash"); if(el) el.style.opacity = "0.6"; }
 function impactBurst(x, z, color, tier){
@@ -6676,8 +6677,10 @@ if(pm.ring){ const rp = 1 + Math.sin(elapsed*4)*0.07; pm.ring.scale.set(rp, rp, 
 warm.position.set(player.x, 6, player.z);
 
 spawnTimer -= dt;
-const spawnInterval = Math.max(0.1, 0.88 * Math.exp(-elapsed / 230));
-if(spawnTimer <= 0){ if(enemies.length < 140 && bosses.length === 0){ spawnEnemy(); if(elapsed > 200 && Math.random() < 0.45 && enemies.length < 140) spawnEnemy(); if(elapsed > 420 && Math.random() < 0.45 && enemies.length < 140) spawnEnemy(); } spawnTimer = spawnInterval; }
+const spawnInterval = Math.max(0.07, 0.7 * Math.exp(-elapsed / 200));
+if(spawnTimer <= 0){ if(enemies.length < 190 && bosses.length === 0){ spawnEnemy(); if(elapsed > 120 && Math.random() < 0.5 && enemies.length < 190) spawnEnemy(); if(elapsed > 300 && Math.random() < 0.5 && enemies.length < 190) spawnEnemy(); if(elapsed > 480 && Math.random() < 0.4 && enemies.length < 190) spawnEnemy(); } spawnTimer = spawnInterval; }
+bossAddTimer -= dt;
+if(bosses.length && bossAddTimer <= 0){ bossAddTimer = 2.2; if(enemies.length < 190 && enemies.filter(e => !e.isBoss).length < 18) spawnEnemy(); }
 bonusTimer -= dt;
 if(bonusTimer <= 0){ if(bosses.length === 0) spawnBonus(); bonusTimer = 90 + Math.random() * 70; }
 
@@ -8790,7 +8793,7 @@ player.xpMul += (bc.xp || 0) * 0.06 * bf;
 player.dmg = Math.round(player.dmg * (1 + ((bc.dmg || 0) * 0.04 + (bc.base || 0) * 0.02) * bf));
 }
 player.gradReq = currentDiag? gradReqOf(currentDiag.univ, currentDiag.fac, currentDiag.dep): 124; player.gradBase = player.gradReq;
-player.yearPlan = (currentDiag && currentDiag.plan? currentDiag.plan: [31, 31, 31, 31]).map(v => Math.round(v * 1.35));
+player.yearPlan = (currentDiag && currentDiag.plan? currentDiag.plan: [31, 31, 31, 31]);
 player.yearCum = []; { let acc = 0; for(const v of player.yearPlan){ acc += v; player.yearCum.push(acc); } }
 player.gradReq = player.yearCum[player.yearCum.length - 1]; player.gradBase = player.gradReq;
 player.year = 0;
