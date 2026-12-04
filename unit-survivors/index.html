@@ -5345,13 +5345,14 @@ skillSigFx(tier, x, z);
 }
 
 // ---------- v291 系統別シグネチャ演出＆特別技の専用演出（色だけでなく「形の言語」を変える） ----------
-function fxFloat(x, z, text, color, size, vy){
-floats.push({ x: x + (Math.random() - 0.5) * 1.6, y: 3.1 + Math.random() * 0.7, z: z + (Math.random() - 0.5) * 1.6, vy: vy || 2.3, life: 0.95, max: 0.95, text, color, size: size || 19 });
+function fxFloat(x, z, text, color, size, vy, dur){
+const lf = dur || 0.95;
+floats.push({ x: x + (Math.random() - 0.5) * 1.6, y: 3.1 + Math.random() * 0.7, z: z + (Math.random() - 0.5) * 1.6, vy: vy || 2.3, life: lf, max: lf, text, color, size: size || 19 });
 }
 const SYS_GLYPH = { "再生":["✚","✚"], "黄金":["¥","¥"], "秩序":["§"], "文華":["詩","文","書"], "言霊":["あ","語","ア"], "解析":["π","Σ","√"], "反応":["◯","◯"], "電磁":["⚡"], "豊穣":["✿","✿"], "指導":["✓","✓"], "色彩":["✦","✧"], "疾風":["➤"], "電脳":["01","10"], "創造":["⚙"] };
 function sysGlyphFloats(an, x, z, n, color){
 const gs = SYS_GLYPH[an]; if(!gs) return;
-for(let i = 0; i < n; i++) fxFloat(x, z, gs[Math.floor(Math.random() * gs.length)], color, 19);
+for(let i = 0; i < n; i++) fxFloat(x, z, gs[Math.floor(Math.random() * gs.length)], color, 21, 2.3, 1.15);
 }
 function sysCastFx(tier, x, z, an){
 const col = player.attrColor, css = player.attrCss, s = [0.85, 1.3, 1.75][tier] || 1;
@@ -5372,6 +5373,17 @@ else if(an === "創造"){ sysGlyphFloats(an, x, z, 2, "#ffc79a"); spawnDome(x, z
 }
 function sysImpactFx(tier, x, z, an){
 const col = player.attrColor;
+if(tier >= 1){
+if(an === "電磁"){ boltFx(x, z, x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6, col); boltFx(x, z, x + (Math.random() - 0.5) * 6, z + (Math.random() - 0.5) * 6, 0xffffff); sysGlyphFloats(an, x, z, 2, "#ffe14d"); }
+else if(an === "反応"){ burst(x, z, 0x51ff8a, 8, 1.2); after(0.1, () => burst(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, 0xb46bff, 7, 1.1)); after(0.2, () => burst(x + (Math.random() - 0.5) * 4, z + (Math.random() - 0.5) * 4, 0xff9a3c, 6, 1)); }
+else if(an === "色彩"){ for(let i = 0; i < 3; i++) burst(x, z, ART_PALETTE[Math.floor(Math.random() * ART_PALETTE.length)], 7, 1.15); }
+else if(an === "秩序"){ spawnBeamPillar(x, z, col, 1.9, 0.65); sysGlyphFloats(an, x, z, 2, "#e6dcff"); }
+else if(an === "黄金"){ sysGlyphFloats(an, x, z, 3, "#ffd94d"); burst(x, z, 0xffd94d, 7, 1.1); }
+else if(an === "再生"){ spawnRing(x, z, 0x57ffc7, 3.6); sysGlyphFloats(an, x, z, 3, "#baffd9"); }
+else if(an === "豊穣"){ burst(x, z, 0x37c978, 8, 1.15); sysGlyphFloats(an, x, z, 3, "#a8ffb0"); }
+else sysGlyphFloats(an, x, z, 3, player.attrCss);
+return;
+}
 if(an === "電磁"){ boltFx(x, z, x + (Math.random() - 0.5) * 4, z + (Math.random() - 0.5) * 4, col); boltFx(x, z, x + (Math.random() - 0.5) * 4, z + (Math.random() - 0.5) * 4, 0xffffff); }
 else if(an === "反応"){ burst(x, z, 0x51ff8a, 6, 1.1); after(0.12, () => burst(x + (Math.random() - 0.5) * 2.4, z + (Math.random() - 0.5) * 2.4, 0xb46bff, 5, 1)); }
 else if(an === "色彩"){ burst(x, z, ART_PALETTE[Math.floor(Math.random() * ART_PALETTE.length)], 7, 1.1); burst(x, z, ART_PALETTE[Math.floor(Math.random() * ART_PALETTE.length)], 5, 0.9); }
@@ -5380,30 +5392,94 @@ else if(an === "黄金"){ sysGlyphFloats(an, x, z, 2, "#ffd94d"); }
 else if(an === "再生"){ sysGlyphFloats(an, x, z, 2, "#baffd9"); spawnRing(x, z, 0x57ffc7, 2.6); }
 else sysGlyphFloats(an, x, z, 2, "#" + col.toString(16).padStart(6, "0"));
 }
-// 特別技の生成プロファイル：キャラ名ハッシュから固有の2色＋モチーフ＋パターンを決める（全員分・決定論的）
-const SP_MOTIFS = [ { g:"★", c:0xffd94d }, { g:"☽", c:0xa8c8ff }, { g:"❄", c:0xbdf3ff }, { g:"⚡", c:0xffe14d }, { g:"❀", c:0xffa8c8 }, { g:"♪", c:0xc8a8ff }, { g:"◆", c:0x8affd1 }, { g:"✦", c:0xffffff }, { g:"◎", c:0xff9a5a }, { g:"✧", c:0xfff2a8 } ];
+// ---------- v299 系統別大技シグネチャ：大技専用に形・動きを作り込む（中技の sysCastFx とは別系統） ----------
+function ultGlyphs(x, z, glyphs, color, n, size){
+const cnt = Math.max(2, Math.round(n * fxScale()));
+for(let i = 0; i < cnt; i++) after(0.07 * i, () => fxFloat(x, z, glyphs[Math.floor(Math.random() * glyphs.length)], color, size || 26, 2.1, 1.45));
+}
+function sysUltFx(x, z, an){
+const col = player.attrColor, css = player.attrCss;
+if(an === "再生"){ spawnDome(x, z, 0x57ffc7, 7); spawnRing(x, z, 0xffffff, 5); after(0.15, () => spawnRing(x, z, 0x57ffc7, 6.2)); spawnGlow(x, 2, z, 0x57ffc7, 9, 0.45, fxTex("star")); ultGlyphs(x, z, ["✚"], "#baffd9", 6, 27); }
+else if(an === "黄金"){ spawnBeamPillar(x, z, 0xffd94d, 2.6, 0.9); burst(x, z, 0xffd94d, 14, 1.4); after(0.2, () => burst(x + (Math.random() - 0.5) * 3, z + (Math.random() - 0.5) * 3, 0xffd94d, 8, 1.1)); ultGlyphs(x, z, ["¥"], "#ffd94d", 6, 27); }
+else if(an === "秩序"){ spawnBeamPillar(x, z, col, 3.2, 1.0); spawnRing(x, z, 0xffffff, 4.5); after(0.14, () => spawnRing(x, z, 0xffffff, 5.8)); after(0.28, () => spawnRing(x, z, col, 7)); ultGlyphs(x, z, ["§"], "#e6dcff", 4, 29); }
+else if(an === "文華"){ ultGlyphs(x, z, ["詩", "文", "書", "歌"], "#ffd7de", 8, 26); spawnDisc(x, z, col, 5.5, 0.7); burst(x, z, 0xffffff, 8, 1); after(0.2, () => burst(x, z, col, 8, 1.1)); }
+else if(an === "言霊"){ ultGlyphs(x, z, ["あ", "語", "ア", "言"], "#ffc7fa", 8, 26); spawnRing(x, z, col, 6); after(0.16, () => spawnRing(x, z, col, 4.6)); spawnGlow(x, 2, z, col, 8, 0.4, fxTex("star")); }
+else if(an === "解析"){ ultGlyphs(x, z, ["π", "Σ", "√", "∞"], "#a8ccff", 6, 27); spawnDisc(x, z, col, 6, 0.6); spawnBeamPillar(x, z, col, 1.6, 0.8); after(0.15, () => spawnRing(x, z, col, 5)); }
+else if(an === "反応"){ const cols = [0x51ff8a, 0xb46bff, 0xff9a3c, 0x51ff8a, 0xb46bff]; cols.forEach((c, i) => after(0.09 * i, () => { const a = i * 1.35, rr = 1 + i * 1.25; burst(x + Math.cos(a) * rr, z + Math.sin(a) * rr, c, 10, 1.25); })); ultGlyphs(x, z, ["◯"], "#b8ffce", 3, 24); }
+else if(an === "電磁"){ for(let i = 0; i < 6; i++){ const a = i / 6 * Math.PI * 2 + Math.random() * 0.4; boltFx(x, z, x + Math.cos(a) * 5.5, z + Math.sin(a) * 5.5, col); } burst(x, z, 0xffffff, 8, 1.1); ultGlyphs(x, z, ["⚡"], "#ffe14d", 3, 26); }
+else if(an === "豊穣"){ for(let i = 0; i < 6; i++) after(0.08 * i, () => { const a = i / 6 * Math.PI * 2 + 0.4; const sx = x + Math.cos(a) * 2.8, sz = z + Math.sin(a) * 2.8; burst(sx, sz, 0x37c978, 6, 1.2); spawnGlow(sx, 1.2, sz, 0x7dff9a, 4, 0.35, fxTex("star")); }); spawnDisc(x, z, 0x37c978, 6, 0.9); ultGlyphs(x, z, ["✿"], "#a8ffb0", 6, 26); }
+else if(an === "指導"){ spawnRing(x, z, 0xff5a5a, 6.5); after(0.12, () => spawnRing(x, z, 0xff5a5a, 5)); spawnBeamPillar(x, z, 0xff5a5a, 1.4, 0.7); ultGlyphs(x, z, ["✓"], "#ffb3b3", 5, 27); }
+else if(an === "色彩"){ ART_PALETTE.forEach((c, i) => after(0.07 * i, () => burst(x, z, c, 9, 1.25))); spawnConfetti(x, z, 18); ultGlyphs(x, z, ["✦", "✧"], "#ffffff", 4, 25); }
+else if(an === "疾風"){ speedLines(css, 0.9); for(let i = 0; i < 5; i++){ const a = player.faceAng + (i - 2) * 0.42; beamFx(x, z, x + Math.sin(a) * 9, z + Math.cos(a) * 9, col, 0.16); } spawnRing(x, z, col, 7); ultGlyphs(x, z, ["➤"], css, 3, 25); }
+else if(an === "電脳"){ burst(x, z, 0x38f0ff, 10, 1.2); after(0.07, () => burst(x + 0.8, z, 0xff5ad2, 8, 1.05)); after(0.14, () => burst(x - 0.8, z, 0x38f0ff, 8, 1.05)); spawnDome(x, z, col, 5.5); ultGlyphs(x, z, ["01", "10"], "#a5f7ff", 6, 24); }
+else if(an === "創造"){ ultGlyphs(x, z, ["⚙"], "#ffc79a", 4, 27); spawnDome(x, z, col, 6); spawnBeamPillar(x, z, col, 2, 0.8); burst(x, z, col, 10, 1.2); }
+else { spawnRing(x, z, col, 6); burst(x, z, col, 12, 1.3); }
+}
+// ---------- v299 特別技エフェクト仕様の個別生成：各キャラの技テーマ（主題語・技名・kind）から仕様を作り、同一仕様の重複を機械的に解消する ----------
+function spHashStr(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function spHexToHsl(hex){ const r = ((hex >> 16) & 255) / 255, g = ((hex >> 8) & 255) / 255, b = (hex & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2; if(mx !== mn){ const d = mx - mn; s = l > 0.5? d / (2 - mx - mn): d / (mx + mn); if(mx === r) h = (g - b) / d + (g < b? 6: 0); else if(mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+function spHslToHex(h, s, l){ const f = (p, q, t) => { if(t < 0) t += 1; if(t > 1) t -= 1; if(t < 1 / 6) return p + (q - p) * 6 * t; if(t < 1 / 2) return q; if(t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; }; let r, g, b; if(s === 0){ r = g = b = l; } else { const q = l < 0.5? l * (1 + s): l + s - l * s; const p = 2 * l - q; r = f(p, q, h + 1 / 3); g = f(p, q, h); b = f(p, q, h - 1 / 3); } return (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255); }
+const SP_GLYPH_RULES = [ ["炎", "炎"], ["火", "炎"], ["爆", "炎"], ["雷", "雷"], ["電", "雷"], ["氷", "氷"], ["雪", "氷"], ["水", "水"], ["海", "水"], ["波", "水"], ["渦", "水"], ["風", "風"], ["嵐", "風"], ["光", "光"], ["聖", "光"], ["闇", "影"], ["影", "影"], ["黒", "影"], ["星", "星"], ["夢", "星"], ["月", "月"], ["花", "花"], ["華", "花"], ["桜", "花"], ["剣", "剣"], ["刃", "剣"], ["斬", "剣"], ["音", "音"], ["歌", "音"], ["詩", "音"], ["心", "心"], ["魂", "心"], ["龍", "龍"], ["竜", "龍"], ["金", "金"] ];
+const SP_GLYPH_FALLBACK = ["✦", "◆", "◎", "✧", "★", "☽", "❀", "♪", "⬟", "⬢"];
+function spGlyphFor(theme, name, h){ const src = theme + name; for(const rule of SP_GLYPH_RULES){ if(src.includes(rule[0])) return rule[1]; } return SP_GLYPH_FALLBACK[h % SP_GLYPH_FALLBACK.length]; }
+function buildSpFxSpecs(skills){
+const specs = {}; const used = new Set(); let dup = 0, bumps = 0;
+for(const key of Object.keys(skills)){
+const rec = skills[key]; if(typeof rec === "string" || !rec.u) continue;
+const h = spHashStr(key + "|" + rec.u.name);
+const c1 = parseInt(String(rec.c || "#ffffff").slice(1), 16);
+let hueIdx = h % 10;
+let glyph = spGlyphFor(rec.a || "", rec.u.name || "", h);
+let pattern = (h >>> 4) % 6;
+const kind = rec.u.kind || "";
+let specKey = [c1, hueIdx, glyph, kind, pattern].join("|");
+if(used.has(specKey)) dup++;
+let guard = 0;
+while(used.has(specKey) && guard++ < 60){
+pattern = (pattern + 1) % 6; bumps++; specKey = [c1, hueIdx, glyph, kind, pattern].join("|");
+if(!used.has(specKey)) break;
+hueIdx = (hueIdx + 1) % 10; bumps++; specKey = [c1, hueIdx, glyph, kind, pattern].join("|");
+if(!used.has(specKey)) break;
+glyph = SP_GLYPH_FALLBACK[(SP_GLYPH_FALLBACK.indexOf(glyph) + 1 + guard) % SP_GLYPH_FALLBACK.length]; bumps++; specKey = [c1, hueIdx, glyph, kind, pattern].join("|");
+}
+used.add(specKey);
+const hsl = spHexToHsl(c1);
+const c2 = spHslToHex((hsl[0] + (hueIdx + 2) / 12) % 1, Math.min(1, Math.max(0.35, hsl[1])), Math.min(0.75, Math.max(0.3, hsl[2])));
+specs[key] = { c1, c2, glyph, pattern, kind, hueIdx };
+}
+buildSpFxSpecs.stats = { total: Object.keys(specs).length, dup, bumps };
+return specs;
+}
+const SP_FX2 = buildSpFxSpecs(SP_SKILLS);
 function spProfile(){
 const d = currentDiag; if(!d || !d.spKey) return null;
-let h = 0; const key = d.spKey; for(let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
-const cc = new THREE.Color(player.attrColor); cc.offsetHSL(0.09 + (h % 5) * 0.045, 0, 0.02);
-return { h, motif: SP_MOTIFS[h % SP_MOTIFS.length], pattern: (h >> 3) % 4, c1: player.attrColor, c2: cc.getHex(), css1: player.attrCss, css2: "#" + cc.getHexString() };
+const spec = SP_FX2[d.spKey]; if(!spec) return null;
+return { spec, c1: spec.c1, c2: spec.c2, glyph: spec.glyph, pattern: spec.pattern, kind: spec.kind, css1: "#" + spec.c1.toString(16).padStart(6, "0"), css2: "#" + spec.c2.toString(16).padStart(6, "0") };
 }
 function spSkillFx(tier, x, z){
 const p = spProfile(); if(!p) return;
 if(tier >= 1 && HAND_SP_FX[currentDiag.spKey]){ HAND_SP_FX[currentDiag.spKey](x, z, p); return; }
 const s = [0.85, 1.3, 1.75][tier] || 1;
-spawnRing(x, z, p.c1, 3.4 * s); after(0.1, () => spawnRing(x, z, p.c2, 2.5 * s));
-burst(x, z, p.c1, Math.round(8 * s), 1.15); burst(x, z, p.c2, Math.round(6 * s), 0.95);
-for(let i = 0; i < 3; i++) fxFloat(x, z, p.motif.g, p.css1, 20);
-if(p.pattern === 1){ for(let i = 0; i < 5; i++) after(0.06 * i, () => { const a = i / 5 * Math.PI * 2 + p.h; burst(x + Math.cos(a) * 2.6, z + Math.sin(a) * 2.6, i % 2? p.c1: p.c2, 3, 0.8); }); }
-else if(p.pattern === 2){ spawnBeamPillar(x, z, p.c2, 1.8, 0.65); }
-else if(p.pattern === 3){ spawnConfetti(x, z, Math.round(10 * s)); spawnDome(x, z, p.c1, 4.4 * s); }
-else { spawnGlow(x, 1.8, z, p.motif.c, 6.5 * s, 0.36, fxTex("star")); }
+spawnRing(x, z, p.c1, 3.6 * s); after(0.1, () => spawnRing(x, z, p.c2, 2.7 * s));
+burst(x, z, p.c1, Math.round(9 * s), 1.2); burst(x, z, p.c2, Math.round(7 * s), 1.0);
+for(let i = 0; i < 4; i++) after(0.06 * i, () => fxFloat(x, z, p.glyph, p.css1, 25, 2.1, 1.4));
+if(p.pattern === 0){ for(let i = 0; i < 6; i++) after(0.05 * i, () => { const a = i / 6 * Math.PI * 2; burst(x + Math.cos(a) * 3, z + Math.sin(a) * 3, i % 2? p.c1: p.c2, 4, 0.9); }); }
+else if(p.pattern === 1){ for(let i = 0; i < 4; i++) after(0.06 * i, () => { const a = i * Math.PI / 2 + 0.4; burst(x + Math.cos(a) * 3.4, z + Math.sin(a) * 3.4, p.c2, 5, 0.95); }); }
+else if(p.pattern === 2){ for(let i = 0; i < 5; i++) after(0.06 * i, () => { const a = i * 1.15, rr = 1 + i * 0.8; burst(x + Math.cos(a) * rr, z + Math.sin(a) * rr, i % 2? p.c2: p.c1, 4, 0.9); }); }
+else if(p.pattern === 3){ for(let i = 0; i < 3; i++) after(0.09 * i, () => spawnGlow(x, 1.8 + i * 0.5, z, i % 2? p.c2: p.c1, 6 * s, 0.4, fxTex("star"))); }
+else if(p.pattern === 4){ spawnBeamPillar(x, z, p.c2, 2.2, 0.8); spawnDome(x, z, p.c1, 5 * s); }
+else { spawnConfetti(x, z, Math.round(12 * s)); after(0.12, () => spawnRing(x, z, p.c2, 4.4 * s)); }
+if(p.kind === "single" || p.kind === "proof"){ const t = pickStrongestIn(30); if(t) boltFx(x, z, t.x, t.z, p.c2); }
+else if(p.kind === "grandDome" || p.kind === "buffGuard" || p.kind === "icu"){ spawnDome(x, z, p.c2, 5.6 * s); }
+else if(p.kind === "rush" || p.kind === "barrage"){ for(let i = 0; i < 3; i++){ const a = player.faceAng + (i - 1) * 0.45; beamFx(x, z, x + Math.sin(a) * 7, z + Math.cos(a) * 7, p.c1, 0.14); } }
+else if(p.kind === "control" || p.kind === "slow"){ spawnDisc(x, z, p.c2, 5 * s, 0.7); }
 }
 function spSkillImpactFx(tier, x, z){
 const p = spProfile(); if(!p) return;
-burst(x, z, p.c2, 7, 1.1); spawnRing(x, z, p.c1, 2.8);
-fxFloat(x, z, p.motif.g, p.css2, 20);
+burst(x, z, p.c2, 8, 1.15); spawnRing(x, z, p.c1, 3);
+fxFloat(x, z, p.glyph, p.css2, 24, 2.1, 1.25);
+if(p.pattern === 4) spawnBeamPillar(x, z, p.c2, 1.5, 0.55);
+else if(p.pattern === 3) spawnGlow(x, 1.6, z, p.c1, 5.5, 0.35, fxTex("star"));
 }
 // 手作り寄りの専用演出（名称・意匠は色とモチーフによるオリジナル表現のみ）
 const HAND_SP_FX = {
@@ -5415,12 +5491,25 @@ const HAND_SP_FX = {
 "ピカチュウ": (x, z, p) => { for(let i = 0; i < 4; i++){ const a = Math.random() * Math.PI * 2, rr = 3 + Math.random() * 3; boltFx(x, z, x + Math.cos(a) * rr, z + Math.sin(a) * rr, 0xffe14d); } burst(x, z, 0xffe14d, 9, 1.2); },
 "うずまきナルト": (x, z, p) => { for(let i = 0; i < 3; i++) after(0.09 * i, () => spawnRing(x + (i - 1) * 0.7, z, 0xf39c12, 2.4 + i * 1.1)); burst(x, z, 0x57b6ff, 8, 1.1); },
 "煉獄杏寿郎": (x, z, p) => { burst(x, z, 0xff6b1a, 12, 1.35); burst(x, z, 0xffd94d, 7, 1.1); fxFloat(x, z, "炎", "#ff9a5a", 22); spawnScorch(x, z, 2.6, 0x2a1408); },
-"フリーレン": (x, z, p) => { spawnDome(x, z, 0xa8c4b8, 5.2); sysGlyphFloats("言霊", x, z, 3, "#dff5e9"); spawnGlow(x, 2, z, 0xa8c4b8, 7, 0.4, fxTex("star")); }
+"フリーレン": (x, z, p) => { spawnDome(x, z, 0xa8c4b8, 5.2); sysGlyphFloats("言霊", x, z, 3, "#dff5e9"); spawnGlow(x, 2, z, 0xa8c4b8, 7, 0.4, fxTex("star")); },
+"虎杖悠仁": (x, z, p) => { spawnRing(x, z, 0x8c1428, 4.6); burst(x, z, 0xff2a3c, 11, 1.3); boltFx(x, z, x + (Math.random() - 0.5) * 7, z + (Math.random() - 0.5) * 7, 0xff2a3c); fxFloat(x, z, "閃", "#ff5a6a", 25, 2.1, 1.3); },
+"両面宿儺": (x, z, p) => { for(let i = 0; i < 4; i++){ const a = i * Math.PI / 4 + 0.2; beamFx(x - Math.cos(a) * 5, z - Math.sin(a) * 5, x + Math.cos(a) * 5, z + Math.sin(a) * 5, 0xff4757, 0.18); } spawnRing(x, z, 0xff4757, 4.2); },
+"我妻善逸": (x, z, p) => { let px = x, pz = z; for(let i = 0; i < 3; i++){ const nx = x + (Math.random() - 0.5) * 9, nz = z + (Math.random() - 0.5) * 9; boltFx(px, pz, nx, nz, 0xffe14d); px = nx; pz = nz; } burst(x, z, 0xffe14d, 10, 1.25); },
+"竈門禰豆子": (x, z, p) => { burst(x, z, 0xff5a7a, 12, 1.3); after(0.12, () => burst(x, z, 0xffa8c0, 8, 1.1)); spawnRing(x, z, 0xff5a7a, 4.6); spawnGlow(x, 1.8, z, 0xff5a7a, 7, 0.4, fxTex("star")); },
+"胡蝶しのぶ": (x, z, p) => { for(let i = 0; i < 3; i++) after(0.09 * i, () => fxFloat(x, z, "蝶", "#d8b4fe", 24, 2.2, 1.4)); burst(x, z, 0xb388ff, 9, 1.15); spawnRing(x, z, 0xb388ff, 4); },
+"リヴァイ": (x, z, p) => { for(let i = 0; i < 4; i++) after(0.06 * i, () => { const a = i * 1.1 + 0.3; beamFx(x - Math.sin(a) * 5.5, z - Math.cos(a) * 5.5, x + Math.sin(a) * 5.5, z + Math.cos(a) * 5.5, 0xe8f4ff, 0.13); }); spawnRing(x, z, 0xbfd9ea, 4.4); },
+"エレン・イェーガー": (x, z, p) => { spawnBeamPillar(x, z, 0x7dff6a, 2.6, 0.85); boltFx(x, z, x + 4, z + 3, 0x7dff6a); boltFx(x, z, x - 4, z - 2, 0x7dff6a); burst(x, z, 0x7dff6a, 10, 1.25); },
+"ロロノア・ゾロ": (x, z, p) => { for(let i = 0; i < 3; i++){ const a = player.faceAng + (i - 1) * 0.55; beamFx(x, z, x + Math.sin(a) * 8.5, z + Math.cos(a) * 8.5, 0x3ddc84, 0.2); } spawnRing(x, z, 0x3ddc84, 4.2); },
+"サンジ": (x, z, p) => { burst(x, z, 0xff7b2e, 11, 1.3); for(let i = 0; i < 2; i++){ const a = player.faceAng + (i? 0.5: -0.5); beamFx(x, z, x + Math.sin(a) * 7, z + Math.cos(a) * 7, 0xff9a3c, 0.16); } spawnScorch(x, z, 2.2, 0x2a1408); },
+"ベジータ": (x, z, p) => { spawnBeamPillar(x, z, 0x7ec8ff, 2.7, 0.9); burst(x, z, 0xe8f4ff, 9, 1.2); burst(x, z, 0x7ec8ff, 9, 1.25); spawnRing(x, z, 0x7ec8ff, 5); },
+"爆豪勝己": (x, z, p) => { burst(x, z, 0xff8c1a, 10, 1.3); after(0.1, () => burst(x + 1.5, z, 0xffb62e, 9, 1.35)); after(0.2, () => { burst(x - 1.5, z + 1, 0xff6b1a, 11, 1.4); spawnScorch(x, z, 2.8, 0x2a1408); }); },
+"轟焦凍": (x, z, p) => { burst(x - 2.2, z, 0xbdf3ff, 9, 1.2); burst(x + 2.2, z, 0xff7b2e, 9, 1.2); spawnRing(x, z, 0xbdf3ff, 4.6); after(0.12, () => spawnRing(x, z, 0xff7b2e, 4.6)); fxFloat(x, z, "氷", "#bdf3ff", 23, 2.1, 1.3); fxFloat(x, z, "炎", "#ff9a5a", 23, 2.1, 1.3); }
 };
 function skillSigFx(tier, x, z){
 if(!currentDiag || !player) return;
 if(tier === 1 && currentDiag.spKey){ spSkillFx(1, x, z); return; }
 const an = tier === 0? (currentDiag.facAttrName || player.attrName): player.attrName;
+if(tier === 1 && SYS_GLYPH[an]){ sysUltFx(x, z, an); return; }
 if(SYS_GLYPH[an]) sysCastFx(tier, x, z, an);
 else if(currentDiag.spKey) spSkillFx(Math.max(1, tier), x, z);
 }
