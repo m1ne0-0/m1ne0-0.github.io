@@ -1116,17 +1116,17 @@ mesh.group.add(ring);
 mesh.ring = ring;
 scene.add(mesh.group);
 return {
-x:0, z:0, r:1.0, hp:125, maxhp:125, speed:11.5, dmg:12, fireRate:2.5, lastShot:0,
+x:0, z:0, r:1.0, hp:125, maxhp:125, speed:13.2, dmg:12, fireRate:2.5, lastShot:0,
 projSpeed:34, projCount:1, punchT:0, punchArm:0, magnet:3.2, magnetLv:0, gaugeLv:0, gaugeMul:1, hpUpLv:0, speedBase:1, spdLv:0, regenLv:0, critLv:0, reachLv:0, xpLv:0, ultPow:0, ultPowLv:0, gradReq:124, graduated:false, lv:1, xp:0, xpNext:5, kills:0, credits:0,
 pen:1, evolved:false, skill:{ mid:0, ult:0, zone:0 }, baseDmg:13, baseFire:2.2, build:[], mesh, faceAng:0, walkPh:0, shotStyle:"binary", spec:"balance", crit:0.12, gauge:0, stock:0, zoneT:0, zoneTick:0, credF:0, stage:0, clearedStage:-1, year:0, yearPlan:null, yearCum:null, retained:0, yearT:120, orbit:0, kouhai:0, fusen:0, collector:0, zoneX:0, zoneZ:0, gradBase:124, hurtCd:0, regen:0.6, xpMul:1, ultMul:1, armor:0, fireBuff:0, speedBuff:0, speedMul:1, attrColor:0xffd94d, attrCss:"#ffd94d", attrName:"黄金", attrMat:null
 };
 }
 
 const ENEMY_TYPES = [
-{ kind:"report", hp:12, speed:3.4, r:1.0, xp:1, dmg:5, weight:40},
-{ kind:"attend", hp:8, speed:5.8, r:0.8, xp:1, dmg:4, weight:30},
-{ kind:"books", hp:30, speed:2.3, r:1.3, xp:2, dmg:8, weight:20},
-{ kind:"ghost", hp:52, speed:3.0, r:1.1, xp:3, dmg:11, weight:10}
+{ kind:"report", hp:12, speed:3.9, r:1.0, xp:1, dmg:5, weight:40},
+{ kind:"attend", hp:8, speed:6.7, r:0.8, xp:1, dmg:4, weight:30},
+{ kind:"books", hp:30, speed:2.6, r:1.3, xp:2, dmg:8, weight:20},
+{ kind:"ghost", hp:52, speed:3.5, r:1.1, xp:3, dmg:11, weight:10}
 ];
 function pickEnemyType(){
 const ws = [40, 30, 20 + Math.min(35, elapsed / 8), 10 + Math.min(40, elapsed / 7)];
@@ -1150,7 +1150,7 @@ const dist = 40 + Math.random() * 5;
 const bx = player.x + Math.cos(ang) * dist, bz = player.z + Math.sin(ang) * dist;
 const mesh = buildEnemyMesh("boss");
 scene.add(mesh.group);
-const b = { x:bx, z:bz, r:2.8, hp:hpEach, maxhp:hpEach, speed:2.0, xp:30, dmg:Math.round(20 * enemyDmgMul()), isBoss:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
+const b = { x:bx, z:bz, r:2.8, hp:hpEach, maxhp:hpEach, speed:2.2, xp:30, dmg:Math.round(20 * enemyDmgMul()), isBoss:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
 enemies.push(b);
 bosses.push(b);
 spawnBeamPillar(b.x, b.z, 0xff5a5a, 2.2, 0.9); spawnDome(b.x, b.z, 0xff5a5a, 6); spawnGlow(b.x, 2, b.z, 0xff5a5a, 9, 0.5);
@@ -1177,7 +1177,7 @@ const x = player.x + Math.cos(ang) * dist, z = player.z + Math.sin(ang) * dist;
 const mesh = buildBonusMesh();
 scene.add(mesh.group);
 const hp = Math.round(30 * enemyHpMul());
-enemies.push({ x, z, r:1.1, hp, maxhp: hp, speed:13.4, kind:"bonus", xp:10, dmg:0, isBonus:true, life:25, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 });
+enemies.push({ x, z, r:1.1, hp, maxhp: hp, speed:15.0, kind:"bonus", xp:10, dmg:0, isBonus:true, life:25, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 });
 floats.push({ x, y:3.8, z, vy:1.6, life:1.2, max:1.2, text:"✨ 激レアボーナス敵！", color:"#ffd94d", size:20 });
 spawnRing(x, z, 0xffd94d, 5);
 }
@@ -5199,7 +5199,7 @@ $("ult-btn").classList.toggle("hidden", player.skill.ult < 1);
 $("mid-btn").querySelector(".ult-name").textContent = player.skill.mid > 0? "中技 Lv." + player.skill.mid: "中技";
 $("ult-btn").querySelector(".ult-name").textContent = player.skill.ult > 0? "大技 Lv." + player.skill.ult: "大技";
 $("zone-btn").classList.toggle("hidden", player.skill.zone < 1);
-$("stockbar").classList.toggle("hidden", player.skill.zone < 1);
+$("stockbar").classList.toggle("hidden", !(player.skill.zone >= 1 || (player.stage === 0 && player.year >= 2)));
 $("zone-btn").querySelector(".ult-name").textContent = player.skill.zone > 0? "卒論 Lv." + player.skill.zone: "卒論";
 $("zone-btn").querySelector(".ult-sub").textContent = zoneName();
 }
@@ -5211,7 +5211,7 @@ function healCard(){
 return { icon:"💪", name:"学食大盛りランチ", buildName:"学食大盛りランチ", cat:"アイテム", color:"#5ad27a", desc:"HPを60回復", apply:()=>{ player.hp = Math.min(player.maxhp, player.hp + 60); } };
 }
 const SKILL_CAP = 6;
-const YEAR_LIMIT = 120;
+const YEAR_LIMIT = 150;
 const SKILL_LINES = ["回る教科書", "追尾するレジュメ", "パシリ後輩", "回収パシリ", "エナドリ常備", "単位の嗅覚", "キャンパス内ガチダッシュ", "マイクロスリープで回復", "ヤマカン的中", "友達にもらった出席コード", "楽単ゲッター", "一夜漬けモード"];
 const TECH_LINES = ["回る教科書", "追尾するレジュメ", "パシリ後輩", "回収パシリ"];
 const KISO2_LINES = ["友達にもらった出席コード", "一夜漬けモード"];
@@ -5241,8 +5241,8 @@ const ultDef = currentDiag? currentDiag.ultDef: SPEC_ULTS.balance;
 const cand = [];
 if(player.skill.mid === 0) cand.push({ icon:"⚡", name:"中技：" + midDef.name, buildName:"中技：" + midDef.name, cat:"基礎", color:"#7ec8ff", desc: midDef.desc? "中技「" + midDef.name + "」：" + midDef.desc + "（ゲージ半分で発動）": "中技「" + midDef.name + "」が使えるようになる（ゲージ半分で発動）", apply:()=>{ player.skill.mid = 1; syncSkillUI(); showBigTech("中技：" + midDef.name, player.attrCss); } });
 else if(player.skill.mid < 5) cand.push({ icon:"⚡", name:"必殺技の反復練習 Lv." + (player.skill.mid + 1), buildName:"中技：" + midDef.name, cat:"基礎", color:"#7ec8ff", desc:"中技「" + midDef.name + "」の威力・効果アップ", apply:()=>{ player.skill.mid++; syncSkillUI(); } });
-if(player.skill.mid >= 1 && player.skill.ult === 0) cand.push({ icon:"💥", name:"大技：" + ultDef.name, buildName:"大技：" + ultDef.name, cat:"基礎", color:"#ffd94d", desc: ultDef.desc? "大技「" + ultDef.name + "」：" + ultDef.desc + "（ゲージフルで発動）": "大技「" + ultDef.name + "」が使えるようになる（ゲージフルで発動）", apply:()=>{ player.skill.ult = 1; syncSkillUI(); showBigTech("大技：" + ultDef.name, player.attrCss); } });
-if(player.skill.ult >= 1 && player.lv >= 8 && player.skill.zone === 0 && (player.stage > 0 || player.year >= 1)) cand.push({ icon:"🎓", name:zoneName(), buildName:"卒論発表", cat:"基礎", color:"#ff8a5a", desc:"第3の技「" + zoneName() + "」が使えるようになる(ゲージ2本分で発動、押した位置を中心に広い発表領域を展開し、範囲内の敵を停止させ削り続ける(領域は移動しない))" + (zoneIsPrep()? "。準備段階ではダメージが半分。4回生になると「卒業論文」になり、本来のダメージになる": ""), apply:()=>{ player.skill.zone = 1; syncSkillUI(); showBigTech(zoneSpaced(), "#ffd94d"); } });
+if(player.skill.mid >= 1 && player.skill.ult === 0 && (player.stage > 0 || player.year >= 1)) cand.push({ icon:"💥", name:"大技：" + ultDef.name, buildName:"大技：" + ultDef.name, cat:"基礎", color:"#ffd94d", desc: ultDef.desc? "大技「" + ultDef.name + "」：" + ultDef.desc + "（ゲージフルで発動）": "大技「" + ultDef.name + "」が使えるようになる（ゲージフルで発動）", apply:()=>{ player.skill.ult = 1; syncSkillUI(); showBigTech("大技：" + ultDef.name, player.attrCss); } });
+if(player.skill.ult >= 1 && player.lv >= 8 && player.skill.zone === 0 && (player.stage > 0 || player.year >= 2)) cand.push({ icon:"🎓", name:zoneName(), buildName:"卒論発表", cat:"基礎", color:"#ff8a5a", desc:"第3の技「" + zoneName() + "」が使えるようになる(ゲージ2本分で発動、押した位置を中心に広い発表領域を展開し、範囲内の敵を停止させ削り続ける(領域は移動しない))" + (zoneIsPrep()? "。準備段階ではダメージが半分。4回生になると「卒業論文」になり、本来のダメージになる": ""), apply:()=>{ player.skill.zone = 1; syncSkillUI(); showBigTech(zoneSpaced(), "#ffd94d"); } });
 else if(player.skill.zone >= 1 && player.skill.zone < 3) cand.push({ icon:"🎓", name:"卒論の研究テーマを練る Lv." + (player.skill.zone + 1), buildName:"卒論発表", cat:"基礎", color:"#ff8a5a", desc:zoneName() + "の範囲と持続時間が伸び、ダメージも上がる", apply:()=>{ player.skill.zone++; syncSkillUI(); } });
 if(player.lv >= 3 && player.orbit === 0) cand.push({ icon:"📖", name:"回る教科書", buildName:"回る教科書", cat:"技", color:"#4da3ff", desc:"教科書2冊が自分の周りを回り続け、触れた敵にダメージを与え続ける", apply:()=>{ player.orbit = 1; showBigTech("回る教科書", "#4da3ff"); } });
 else if(player.orbit >= 1 && player.orbit < 3) cand.push({ icon:"📖", name:"回る教科書 Lv." + (player.orbit + 1), buildName:"回る教科書", cat:"技", color:"#4da3ff", desc:"回る教科書が1冊増えて、ダメージも上がる", apply:()=>{ player.orbit++; } });
@@ -5269,6 +5269,17 @@ if(heldIn(KISO2_PICK) >= KISO2_CAP){ for(let i = cand.length - 1; i >= 0; i--){ 
 if(player.skill.mid >= 1 && player.skill.ult >= 1 && heldIn(TECH_LINES) >= TECH_CAP && heldIn(ABIL_LINES) >= ABIL_CAP && heldIn(KISO2_PICK) >= KISO2_CAP) cand.push({ icon:"🔄", name:"リセット", buildName:"__remove__", cat:"削除", color:"#f7efdb", desc:"持っている技・能力・基礎強化を1つ削除して枠を空ける（このレベルアップは削除に使う）", removeCard:true, apply:()=>{} });
 for(const c of cand) if(c.w == null) c.w = c.cat === "解放"? 10: c.cat === "回収"? 1.5: 3;
 const out = [];
+if(!player._pity) player._pity = { mid:0, ult:0, zone:0 };
+const pityDefs = [
+{ key:"mid", open:true, owned:player.skill.mid >= 1, bn:"中技：" + midDef.name },
+{ key:"ult", open:(player.stage > 0 || player.year >= 1), owned:player.skill.ult >= 1, bn:"大技：" + ultDef.name },
+{ key:"zone", open:(player.stage > 0 || player.year >= 2) && player.lv >= 8, owned:player.skill.zone >= 1, bn:"卒論発表" }
+];
+for(const pd of pityDefs){
+if(pd.owned || !pd.open || !cand.some(c => c.buildName === pd.bn)){ player._pity[pd.key] = 0; continue; }
+player._pity[pd.key]++;
+if(player._pity[pd.key] >= 3){ const ix = cand.findIndex(c => c.buildName === pd.bn); if(ix >= 0 && out.length < 3){ out.push(cand.splice(ix, 1)[0]); player._pity[pd.key] = 0; } }
+}
 while(out.length < 3 && cand.length){ let tot = 0; for(const c of cand) tot += c.w; let r = Math.random() * tot, i = 0; for(; i < cand.length - 1; i++){ r -= cand[i].w; if(r <= 0) break; } out.push(cand.splice(i, 1)[0]); }
 const fillers = [
 { icon:"🔥", name:"エナドリ一気飲み", buildName:"エナドリ一気飲み", cat:"アイテム", color:"#ffd94d", desc:"技ゲージ +50（半分）", apply:()=>{ player.gauge = Math.min(100, player.gauge + 50); updateUltBtn(); } },
@@ -5317,7 +5328,7 @@ if(e.markT > 0) dmg *= 1.35;
 const crit = Math.random() < (player.crit || 0.12);
 const val = crit? Math.round(dmg*2): Math.round(dmg);
 e.hp -= val;
-if(e.hp <= 0 && !e._kb){ e._kb = true; const kr = e.r || 1; burst(e.x, e.z, player.attrColor || 0xffffff, Math.round(9 + kr * 5), 1 + kr * 0.22); burst(e.x, e.z, 0xffffff, Math.round(3 + kr * 1.5), 0.8); spawnRing(e.x, e.z, player.attrColor || 0xffffff, 1.3 + kr * 0.75); if(kr >= 1.6) after(0.1, () => spawnRing(e.x, e.z, player.attrColor || 0xffffff, 0.9 + kr * 0.5)); if(!e.isBoss){ player._chain = (elapsed - (player._chainT || -9) < 1.2)? (player._chain || 0) + 1: 1; player._chainT = elapsed; if(player._chain === 10 || player._chain === 25 || player._chain === 50 || (player._chain > 50 && player._chain % 50 === 0)) floats.push({ x:player.x, y:4.6, z:player.z, vy:2.4, life:1, max:1, text:player._chain + "連続撃破！", color:"#ffd94d", size:20 }); } }
+if(e.hp <= 0 && !e._kb){ e._kb = true; const kr = e.r || 1; burst(e.x, e.z, player.attrColor || 0xffffff, Math.round(9 + kr * 5), 1 + kr * 0.22); burst(e.x, e.z, 0xffffff, Math.round(3 + kr * 1.5), 0.8); spawnRing(e.x, e.z, player.attrColor || 0xffffff, 1.3 + kr * 0.75); player.gauge = Math.min(100, player.gauge + (e.isBoss? 15: 0.6)); if(kr >= 1.6) after(0.1, () => spawnRing(e.x, e.z, player.attrColor || 0xffffff, 0.9 + kr * 0.5)); if(!e.isBoss){ player._chain = (elapsed - (player._chainT || -9) < 1.2)? (player._chain || 0) + 1: 1; player._chainT = elapsed; if(player._chain === 10 || player._chain === 25 || player._chain === 50 || (player._chain > 50 && player._chain % 50 === 0)) floats.push({ x:player.x, y:4.6, z:player.z, vy:2.4, life:1, max:1, text:player._chain + "連続撃破！", color:"#ffd94d", size:20 }); } }
 e.squash = 1;
 const tier = crit? 2: val >= 250? 3: val >= 100? 1: val >= 50? 4: elapsed <= skillFloatUntil? 4: 0;
 if(crit || e.isBoss || val >= 50 || elapsed <= skillFloatUntil) floats.push({ x:e.x + (Math.random() - 0.5) * 0.8, y:2.6 + e.r, z:e.z, vy:2.6, life: tier === 4? 0.85: 0.55, max: tier === 4? 0.85: 0.55, text:(crit? "会心 ": "") + val, color: tier === 3? "#ffb03a": crit? "#ffd94d": (tier === 1 || tier === 4)? "#ffe9a8": "#ffffff", size: tier === 3? 23: crit? 21: tier === 1? 17: tier === 4? 18: 14});
@@ -5681,7 +5692,7 @@ if(gs0) gs0.style.background = g >= 50? "linear-gradient(90deg,#57b6ff,#a8dcff)"
 if(gs1) gs1.style.background = g >= 100? "linear-gradient(90deg,#ffb62e,#ffe066)": "";
 $("ult-btn").classList.toggle("ready", g >= 100);
 $("mid-btn").classList.toggle("ready", g >= 50);
-$("zone-btn").classList.toggle("ready", g >= 100 && player.stock >= 60);
+$("zone-btn").classList.toggle("ready", g >= 100 && player.stock >= 60 && (player.stage > 0 || player.year >= 3));
 const sf = $("stockfill"); if(sf) sf.style.width = player.stock + "%";
 }
 function consumeUlt(){ player.gauge -= 100; updateUltBtn(); }
@@ -5902,7 +5913,7 @@ zoneRingM.rotation.x = -Math.PI / 2; zoneRingM.visible = false; scene.add(zoneRi
 let cineTimer = null;
 function cinematic(){ document.body.classList.add("cine"); clearTimeout(cineTimer); cineTimer = setTimeout(() => document.body.classList.remove("cine"), 950); }
 function fireZone(aim){
-if(player.skill.zone < 1 || player.zoneT > 0) return; if(player.gauge < 100 || player.stock < 60){ gaugeShortFx("zone"); return; }
+if(player.skill.zone < 1 || player.zoneT > 0) return; if(player.stage === 0 && player.year < 3){ floats.push({ x:player.x, y:4.4, z:player.z, vy:2.2, life:0.9, max:0.9, text:"🔒 卒論は4年次で解放", color:"#ff9a9a", size:16 }); return; } if(player.gauge < 100 || player.stock < 60){ gaugeShortFx("zone"); return; }
 player.gauge = 0; player.stock = Math.max(0, player.stock - 60); updateUltBtn();
 skillFloatUntil = elapsed + 1.5; player.zoneT = zoneDuration(); player.zoneTick = 0;
 player.zoneX = aim? aim.x: player.x; player.zoneZ = aim? aim.z: player.z;
@@ -6062,7 +6073,7 @@ const dist = 38 + Math.random() * 5;
 const bx = player.x + Math.cos(ang) * dist, bz = player.z + Math.sin(ang) * dist;
 const mesh = buildEnemyMesh("boss");
 scene.add(mesh.group);
-const b = { x:bx, z:bz, r:2.8, hp:hpEach, maxhp:hpEach, speed:2.0, xp:30, dmg:Math.round(22 * enemyDmgMul() * blmY.dmg), isBoss:true, isYearBoss:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
+const b = { x:bx, z:bz, r:2.8, hp:hpEach, maxhp:hpEach, speed:2.2, xp:30, dmg:Math.round(22 * enemyDmgMul() * blmY.dmg), isBoss:true, isYearBoss:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
 enemies.push(b); bosses.push(b);
 spawnBeamPillar(b.x, b.z, 0xff5a5a, 2.2, 0.9); spawnDome(b.x, b.z, 0xff5a5a, 6); spawnGlow(b.x, 2, b.z, 0xff5a5a, 9, 0.5);
 }
@@ -6072,7 +6083,7 @@ startBossBgm(); flashFx("#ff5a5a"); sfxBoom();
 }
 function winYearBoss(){
 yearBoss = false;
-player.year++; player.yearT = YEAR_LIMIT;
+player.year++; player.yearT = YEAR_LIMIT; syncSkillUI();
 const yn = player.year + 1 + player.retained;
 showBigTech("🎉 " + (player.stage === 0? yn + "回生": (player.stage === 1? "修士": "博士") + yn + "年") + "に進級！", "#ffd94d"); spawnConfetti(player.x, player.z, 18); beep(660, 0.15, "sine", 0.05, 220);
 if(!player.graduated && player.credits >= player.gradReq) graduate();
@@ -6364,7 +6375,7 @@ else if(def.kind === "buffGuard"){ if(def.dmg){ spawnRing(player.x, player.z, co
 }
 let aimState = null, aimRingM = null, aimLineM = null;
 function ensureAimMeshes(){ if(aimRingM) return; aimRingM = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40), new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.9, side:THREE.DoubleSide })); aimRingM.rotation.x = -Math.PI/2; aimRingM.position.y = 0.07; aimRingM.visible = false; scene.add(aimRingM); aimLineM = new THREE.Mesh(M.box(0.16, 0.05, 1), new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.45 })); aimLineM.visible = false; scene.add(aimLineM); }
-function skillReady(skill){ if(!player) return false; if(skill === "mid") return player.skill.mid >= 1 && player.gauge >= 50; if(skill === "ult") return player.skill.ult >= 1 && player.gauge >= 100; return player.skill.zone >= 1 && player.gauge >= 100 && player.stock >= 60 && player.zoneT <= 0; }
+function skillReady(skill){ if(!player) return false; if(skill === "mid") return player.skill.mid >= 1 && player.gauge >= 50; if(skill === "ult") return player.skill.ult >= 1 && player.gauge >= 100; return player.skill.zone >= 1 && player.gauge >= 100 && player.stock >= 60 && player.zoneT <= 0 && (player.stage > 0 || player.year >= 3); }
 function skillAimable(skill){ if(skill === "zone") return true; if(skill === "mid"){ const d = currentDiag && currentDiag.midDef; return !!d && (d.kind === "single" || d.kind === "bomb" || d.kind === "proof" || d.kind === "flask"); } const d = currentDiag && currentDiag.ultDef? currentDiag.ultDef: (player? SPEC_ULTS[player.spec]: null); return !!d && (d.kind === "single" || d.kind === "bigFlask" || d.kind === "grandDome"); }
 function aimPoint(){ if(!aimState || aimState.len < 14) return null; const maxR = aimState.skill === "zone"? 12: 17; const dist = Math.min(maxR, Math.max(2.5, aimState.len / 8)); const ux = aimState.dx / aimState.len, uy = aimState.dy / aimState.len; return { x: player.x + ux * dist, z: player.z + uy * dist, dist, ux, uy }; }
 function updateAim(){ ensureAimMeshes(); const p = aimState && state === "playing"? aimPoint(): null; if(!p){ aimRingM.visible = false; aimLineM.visible = false; return; } const R = aimState.skill === "zone"? zoneRadius(): 2.3; aimRingM.visible = true; aimLineM.visible = true; aimRingM.material.color.setHex(player.attrColor); aimLineM.material.color.setHex(player.attrColor); aimRingM.position.set(p.x, 0.07, p.z); aimRingM.scale.set(R, R, 1); aimLineM.position.set(player.x + p.ux * p.dist / 2, 0.06, player.z + p.uy * p.dist / 2); aimLineM.scale.set(1, 1, p.dist); aimLineM.rotation.y = Math.atan2(p.ux, p.uy); }
@@ -6372,7 +6383,8 @@ let lastShortFxT = -9;
 function gaugeShortFx(skill){
 if(elapsed - lastShortFxT < 0.8) return; lastShortFxT = elapsed;
 const zoneStock = skill === "zone" && player.gauge >= 100;
-floats.push({ x:player.x, y:4.4, z:player.z, vy:2.2, life:0.8, max:0.8, text: zoneStock? "ストック不足": "ゲージ不足", color:"#ff9a9a", size:16 });
+const zoneLocked = skill === "zone" && player.stage === 0 && player.year < 3 && player.skill.zone >= 1;
+floats.push({ x:player.x, y:4.4, z:player.z, vy:2.2, life:0.8, max:0.8, text: zoneLocked? "🔒 卒論は4年次で解放": zoneStock? "ストック不足": "ゲージ不足", color:"#ff9a9a", size:16 });
 const el = $(skill + "-btn"); if(el){ el.classList.remove("shortshake"); void el.offsetWidth; el.classList.add("shortshake"); setTimeout(() => el.classList.remove("shortshake"), 380); }
 }
 let skillFloatUntil = 0;
@@ -6480,9 +6492,10 @@ if(!g.vac && Math.hypot(g.x - player.x, g.z - player.z) > 100){ scene.remove(g.m
 }
 }
 gemPull = Math.max(0, gemPull - dt);
-const gain = 4.2 * player.ultMul * player.gaugeMul * dt;
-if(player.gauge < 100){ const add = Math.min(gain, 100 - player.gauge); player.gauge += add; if(player.skill.zone > 0) player.stock = Math.min(100, player.stock + (gain - add) * 1.5); }
-else if(player.skill.zone > 0){ player.stock = Math.min(100, player.stock + gain * 1.5); }
+const gain = 7.0 * player.ultMul * player.gaugeMul * dt;
+const stockOn = player.skill.zone > 0 || (player.stage === 0 && player.year >= 2);
+if(player.gauge < 100){ const add = Math.min(gain, 100 - player.gauge); player.gauge += add; if(stockOn) player.stock = Math.min(100, player.stock + (gain - add) * 1.5); }
+else if(stockOn){ player.stock = Math.min(100, player.stock + gain * 1.5); }
 if(Math.floor(player.gauge) !== player._gShown){ player._gShown = Math.floor(player.gauge); updateUltBtn(); }
 player.icuT = Math.max(0, (player.icuT || 0) - dt); if(player.icuT > 0) player.hp = Math.min(player.maxhp, player.hp + 14 * dt);
 player.fireBuff = Math.max(0, player.fireBuff - dt);
@@ -6516,8 +6529,8 @@ if(pm.ring){ const rp = 1 + Math.sin(elapsed*4)*0.07; pm.ring.scale.set(rp, rp, 
 warm.position.set(player.x, 6, player.z);
 
 spawnTimer -= dt;
-const spawnInterval = Math.max(0.15, 0.52 * Math.exp(-elapsed / 300));
-if(spawnTimer <= 0){ if(enemies.length < 140 && bosses.length === 0) spawnEnemy(); spawnTimer = spawnInterval; }
+const spawnInterval = Math.max(0.1, 0.88 * Math.exp(-elapsed / 230));
+if(spawnTimer <= 0){ if(enemies.length < 140 && bosses.length === 0){ spawnEnemy(); if(elapsed > 200 && Math.random() < 0.45 && enemies.length < 140) spawnEnemy(); if(elapsed > 420 && Math.random() < 0.45 && enemies.length < 140) spawnEnemy(); } spawnTimer = spawnInterval; }
 bonusTimer -= dt;
 if(bonusTimer <= 0){ if(bosses.length === 0) spawnBonus(); bonusTimer = 90 + Math.random() * 70; }
 
@@ -6852,7 +6865,7 @@ const bx = player.x + Math.cos(ang) * dist, bz = player.z + Math.sin(ang) * dist
 const mesh = buildEnemyMesh("boss");
 mesh.group.scale.setScalar(1.35);
 scene.add(mesh.group);
-const b = { x:bx, z:bz, r:3.2, hp, maxhp:hp, speed:2.1, xp:30, dmg:Math.round(26 * enemyDmgMul() * blmF.dmg), isBoss:true, isFinale:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
+const b = { x:bx, z:bz, r:3.2, hp, maxhp:hp, speed:2.3, xp:30, dmg:Math.round(26 * enemyDmgMul() * blmF.dmg), isBoss:true, isFinale:true, touchCd:0, mesh, ph:Math.random()*6, squash:0, orbCd:0 };
 enemies.push(b); bosses.push(b);
 spawnBeamPillar(b.x, b.z, 0xff5a5a, 2.6, 0.9); spawnDome(b.x, b.z, 0xff5a5a, 7); spawnGlow(b.x, 2, b.z, 0xff5a5a, 10, 0.5);
 bossbar.classList.remove("hidden");
@@ -8621,8 +8634,9 @@ player.xpMul += (bc.xp || 0) * 0.06 * bf;
 player.dmg = Math.round(player.dmg * (1 + ((bc.dmg || 0) * 0.04 + (bc.base || 0) * 0.02) * bf));
 }
 player.gradReq = currentDiag? gradReqOf(currentDiag.univ, currentDiag.fac, currentDiag.dep): 124; player.gradBase = player.gradReq;
-player.yearPlan = currentDiag && currentDiag.plan? currentDiag.plan: [31, 31, 31, 31];
+player.yearPlan = (currentDiag && currentDiag.plan? currentDiag.plan: [31, 31, 31, 31]).map(v => Math.round(v * 1.35));
 player.yearCum = []; { let acc = 0; for(const v of player.yearPlan){ acc += v; player.yearCum.push(acc); } }
+player.gradReq = player.yearCum[player.yearCum.length - 1]; player.gradBase = player.gradReq;
 player.year = 0;
 player.retained = 0; player.yearT = YEAR_LIMIT;
 player.graduated = false; player.finale = false; player.stage = 0; player.clearedStage = -1;
