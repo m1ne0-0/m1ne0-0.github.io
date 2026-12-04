@@ -164,6 +164,7 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 #gameover-screen .bigscore { margin:2px 0; }
 #gameover-screen #result-courses span { font-size:10.5px; padding:0 6px; margin:1px; }
 #gameover-screen #result-meta { line-height:1.55 !important; margin-bottom:8px; font-size:12px; }
+#gameover-screen #result-gpa { margin:2px 0 4px; font-size:17px; font-weight:700; color:#fff; line-height:1.35; }
 #gameover-screen .btn { padding:11px 8px; font-size:14.5px; margin:0; width:100%; max-width:none; }
 #gameover-screen .btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
 .title { animation:titleGlow 3.2s ease-in-out infinite;}
@@ -403,6 +404,7 @@ WASD / 矢印キー / スマホはドラッグ<br>
 <div class="panel">
 <div class="kicker" id="result-kicker" style="color:#ff8080;">落 単</div>
 <div class="bigscore serif"><span id="result-credits">0</span> <small>単位</small></div>
+<div id="result-gpa"></div>
 <div class="stats" id="result-stats"></div>
 <div class="build" id="result-build"></div>
 <div id="result-courses"></div>
@@ -1118,7 +1120,7 @@ scene.add(mesh.group);
 return {
 x:0, z:0, r:1.0, hp:125, maxhp:125, speed:12.0, dmg:12, fireRate:2.5, lastShot:0,
 projSpeed:34, projCount:1, punchT:0, punchArm:0, magnet:3.2, magnetLv:0, gaugeLv:0, gaugeMul:1, hpUpLv:0, speedBase:1, spdLv:0, regenLv:0, critLv:0, reachLv:0, xpLv:0, ultPow:0, ultPowLv:0, gradReq:124, graduated:false, lv:1, xp:0, xpNext:5, kills:0, credits:0,
-pen:1, evolved:false, skill:{ mid:0, ult:0, zone:0 }, baseDmg:13, baseFire:2.2, build:[], mesh, faceAng:0, walkPh:0, shotStyle:"binary", spec:"balance", crit:0.12, gauge:0, stock:0, zoneT:0, zoneTick:0, credF:0, stage:0, clearedStage:-1, year:0, yearPlan:null, yearCum:null, retained:0, yearT:120, orbit:0, kouhai:0, fusen:0, collector:0, zoneX:0, zoneZ:0, gradBase:124, hurtCd:0, regen:0.6, xpMul:1, ultMul:1, armor:0, fireBuff:0, speedBuff:0, speedMul:1, attrColor:0xffd94d, attrCss:"#ffd94d", attrName:"黄金", attrMat:null
+pen:1, evolved:false, skill:{ mid:0, ult:0, zone:0 }, baseDmg:13, baseFire:2.2, build:[], mesh, faceAng:0, walkPh:0, shotStyle:"binary", spec:"balance", crit:0.12, gauge:0, stock:0, zoneT:0, zoneTick:0, credF:0, stage:0, clearedStage:-1, year:0, yearPlan:null, yearCum:null, retained:0, bossFails:0, totalRetained:0, yearT:120, orbit:0, kouhai:0, fusen:0, collector:0, zoneX:0, zoneZ:0, gradBase:124, hurtCd:0, regen:0.6, xpMul:1, ultMul:1, armor:0, fireBuff:0, speedBuff:0, speedMul:1, attrColor:0xffd94d, attrCss:"#ffd94d", attrName:"黄金", attrMat:null
 };
 }
 
@@ -6090,6 +6092,7 @@ if(!player.graduated && player.credits >= player.gradReq) graduate();
 }
 function failYearBoss(){
 yearBoss = false;
+player.bossFails = (player.bossFails || 0) + 1;
 const base = player.year > 0? player.yearCum[player.year - 1]: (player.stage === 0? 0: player.gradBase + (player.stage === 2? 30: 0));
 player.credF = base; player.credits = Math.floor(player.credF);
 for(const e of enemies){ if(e.mesh && e.mesh.group) scene.remove(e.mesh.group); }
@@ -6106,7 +6109,7 @@ updateHud();
 function checkYearTimer(dt){
 if(!player.yearCum || yearBoss) return;
 player.yearT -= dt;
-if(player.yearT <= 0){ player.retained++; player.yearT = YEAR_LIMIT; showBigTech("💦 留 年 …", "#ff8080"); flashFx("rgba(255,60,60,.25)"); beep(196, 0.3, "sawtooth", 0.05); }
+if(player.yearT <= 0){ player.retained++; player.totalRetained = (player.totalRetained || 0) + 1; player.yearT = YEAR_LIMIT; showBigTech("💦 留 年 …", "#ff8080"); flashFx("rgba(255,60,60,.25)"); beep(196, 0.3, "sawtooth", 0.05); }
 }
 function updateKouhai(dt){
 const n = player.kouhai;
@@ -6911,6 +6914,15 @@ if(voluntary && player.clearedStage >= 0){ $("result-kicker").innerHTML = "自 �
 else if(!voluntary && player.stage >= 1 && player.clearedStage < player.stage){ $("result-kicker").innerHTML = "退 学<small style=\"font-size:15px; color:#9aa3c7;\">（" + ["学士", "修士"][player.clearedStage] + "は取得済み）</small>"; $("result-kicker").style.color = "#ff9a5a"; }
 else { $("result-kicker").textContent = stageLabel || (voluntary? "自 主 退 学": "落 単"); $("result-kicker").style.color = stageLabel? "#7dff9a": voluntary? "#ffd94d": "#ff8080"; }
 $("result-credits").textContent = player.credits;
+const gpaTotalReq = stageReq(2);
+const gpaAch = Math.max(player.credits, player.clearedStage >= 0? stageReq(player.clearedStage): 0);
+const gpaRatio = Math.min(1, gpaTotalReq > 0? gpaAch / gpaTotalReq: 0);
+const gpaBase = 4 * gpaRatio;
+const gpaPen = 0.3 * ((player.totalRetained || 0) + (player.bossFails || 0));
+const gpaBonus = gpaRatio * 0.3 * Math.max(0, 1 - elapsed / 1500);
+const gpa = Math.max(0, Math.min(4, gpaBase + gpaBonus - gpaPen));
+const gpaRank = gpa >= 3.7? "首席クラス": gpa >= 3.0? "優等生": gpa >= 2.0? "普通の学生": gpa >= 1.0? "ギリギリ進級体質": "落単寸前";
+$("result-gpa").innerHTML = "GPA <b style=\"font-size:32px; color:#ffd94d;\">" + gpa.toFixed(2) + "</b> <span class=\"bchip\">" + gpaRank + "</span><div style=\"font-size:11px; color:#9aa3c7; font-weight:400;\">達成度 " + gpaBase.toFixed(2) + " / 留年・没収 -" + gpaPen.toFixed(2) + " / 時間ボーナス +" + gpaBonus.toFixed(2) + "</div>";
 $("result-stats").innerHTML =
 "生存時間 <b>" + timeStr + "</b>　レベル <b>" + player.lv + "</b>　撃破 <b>" + player.kills + "</b>" +
 (currentDiag? "<br>" + currentDiag.univ + " " + currentDiag.fac + (currentDiag.dep ? " " + currentDiag.dep : "") + "<div style=\"margin-top:3px;\"><span class=\"bchip\">" + (MOT_TYPES[currentDiag.spec].name === SPEC_LABEL[currentDiag.spec]? SPEC_LABEL[currentDiag.spec]: MOT_TYPES[currentDiag.spec].name + "（" + SPEC_LABEL[currentDiag.spec] + "）") + "</span> <span class=\"bchip\">" + currentDiag.attr.name + "属性</span></div>": "") + (player.clearedStage >= 0? "<br>🎓 " + ["学士", "学士・修士", "学士・修士・博士"][player.clearedStage] + "取得！（目標 " + stageReq(player.clearedStage) + " 単位クリア）": "");
@@ -8638,7 +8650,7 @@ player.yearPlan = (currentDiag && currentDiag.plan? currentDiag.plan: [31, 31, 3
 player.yearCum = []; { let acc = 0; for(const v of player.yearPlan){ acc += v; player.yearCum.push(acc); } }
 player.gradReq = player.yearCum[player.yearCum.length - 1]; player.gradBase = player.gradReq;
 player.year = 0;
-player.retained = 0; player.yearT = YEAR_LIMIT;
+player.retained = 0; player.bossFails = 0; player.totalRetained = 0; player.yearT = YEAR_LIMIT;
 player.graduated = false; player.finale = false; player.stage = 0; player.clearedStage = -1;
 if(currentDiag){ const hf = henFactor(diagEffH(currentDiag)); player.henF = hf; player.dmg = Math.round(player.dmg * hf); player.maxhp = Math.round(player.maxhp * (1 + (hf - 1) * 0.6)); player.hp = player.maxhp; }
 player.baseDmg = player.dmg; player.baseFire = player.fireRate; applyTechStats();
