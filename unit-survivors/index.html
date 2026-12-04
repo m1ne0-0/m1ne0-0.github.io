@@ -185,6 +185,8 @@ html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 @keyframes midtechAnim { 0% { opacity:0; transform:scale(1.3);} 16% { opacity:1; transform:scale(1);} 70% { opacity:1;} 100% { opacity:0; transform:scale(0.97);} }
 #dmg-flash { position:absolute; inset:0; z-index:5; pointer-events:none; background:radial-gradient(ellipse at center, transparent 52%, rgba(255,40,40,.55) 100%); opacity:0;}
 #skill-flash { position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0;}
+#speedlines { position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; -webkit-mask-image:radial-gradient(ellipse at 50% 55%, transparent 50%, black 82%); mask-image:radial-gradient(ellipse at 50% 55%, transparent 50%, black 82%); }
+#crit-flash { position:absolute; inset:0; z-index:5; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center, transparent 52%, rgba(140,0,0,.5) 86%, rgba(30,0,0,.8) 100%); }
 #quit-btn { opacity:.55;}
 #quit-btn:hover { opacity:1;}
 #zone-btn { position:absolute; right:17px; bottom:calc(98px + env(safe-area-inset-bottom, 0px)); z-index:6; width:84px; height:84px; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; padding:0; border-radius:50%; border:2px solid rgba(255,138,90,.6); color:var(--cream); cursor:pointer; background:rgba(10,14,34,.72); font-family:inherit;}
@@ -276,6 +278,8 @@ body.cine #lb-top, body.cine #lb-bottom { height:7vh; }
 <div id="stamp">認</div>
 <div id="dmg-flash"></div>
 <div id="skill-flash"></div>
+<div id="speedlines"></div>
+<div id="crit-flash"></div>
 <div id="boss-arrows"></div>
 
 <div id="title-screen" class="overlay">
@@ -5277,6 +5281,35 @@ if(player.hp / player.maxhp < 0.45 && !out.some(u => u.buildName === "学食大�
 return out;
 }
 
+// ---------- v287 演出基盤：全キャラ・全技共通のド派手化（ティアで段階スケール／基盤だけ強化し技データは不変） ----------
+function fxScale(){ const load = parts.length / 240 + enemies.length / 90; return load > 1.4? 0.4: load > 0.8? 0.65: 1; }
+function speedLines(css, op){ const el = $("speedlines"); if(!el) return; el.style.background = "repeating-conic-gradient(from 0deg at 50% 55%, transparent 0deg 5deg, " + css + " 5deg 6.2deg, transparent 6.2deg 11deg)"; el.style.opacity = String(op); }
+function critEdgeFlash(){ const el = $("crit-flash"); if(el) el.style.opacity = "0.6"; }
+function impactBurst(x, z, color, tier){
+const s = [0.75, 1.15, 1.6][tier] || 1;
+spawnRing(x, z, color, 3.4 * s);
+after(0.09, () => spawnRing(x, z, color, 2.4 * s));
+if(tier >= 1) after(0.18, () => spawnRing(x, z, 0xffffff, 1.6 * s));
+burst(x, z, color, Math.round(10 * s) + 4, 1.15 + 0.3 * tier);
+burst(x, z, 0xffffff, 4 + tier * 2, 0.85);
+spawnGlow(x, 1.5, z, color, 5.5 * s, 0.34, fxTex("star"));
+spawnDisc(x, z, color, 3.6 * s, 0.55);
+if(tier >= 1) spawnScorch(x, z, 1.7 * s, 0x14141c);
+}
+function castBurst(tier, cx, cz){
+const x = cx !== undefined? cx: player.x, z = cz !== undefined? cz: player.z, color = player.attrColor;
+const s = [0.8, 1.25, 1.7][tier] || 1;
+spawnRing(x, z, color, 3.2 * s);
+after(0.09, () => spawnRing(x, z, color, 2.3 * s));
+if(tier >= 1) after(0.19, () => spawnRing(x, z, color, 1.5 * s));
+burst(x, z, color, Math.round(9 * s) + 4, 1.3 + 0.35 * tier);
+burst(x, z, 0xffffff, 3 + tier * 2, 0.8);
+spawnGlow(x, 1.6, z, color, 6 * s, 0.36, fxTex("star"));
+spawnDisc(x, z, color, 4 * s, 0.5);
+if(tier >= 2) spawnScorch(x, z, 2.4, 0x14141c);
+speedLines(player.attrCss, [0.28, 0.45, 0.6][tier] || 0.3);
+}
+
 // ---------- 更新 ----------
 function damageEnemy(e, dmg){
 if(player.spec === "single" && e.isBoss) dmg *= 1.6;
@@ -5284,12 +5317,13 @@ if(e.markT > 0) dmg *= 1.35;
 const crit = Math.random() < (player.crit || 0.12);
 const val = crit? Math.round(dmg*2): Math.round(dmg);
 e.hp -= val;
-if(e.hp <= 0 && !e._kb){ e._kb = true; burst(e.x, e.z, player.attrColor || 0xffffff, 11, 1.25); spawnRing(e.x, e.z, player.attrColor || 0xffffff, 2.0); if(!e.isBoss){ player._chain = (elapsed - (player._chainT || -9) < 1.2)? (player._chain || 0) + 1: 1; player._chainT = elapsed; if(player._chain === 10 || player._chain === 25 || player._chain === 50 || (player._chain > 50 && player._chain % 50 === 0)) floats.push({ x:player.x, y:4.6, z:player.z, vy:2.4, life:1, max:1, text:player._chain + "連続撃破！", color:"#ffd94d", size:20 }); } }
+if(e.hp <= 0 && !e._kb){ e._kb = true; const kr = e.r || 1; burst(e.x, e.z, player.attrColor || 0xffffff, Math.round(9 + kr * 5), 1 + kr * 0.22); burst(e.x, e.z, 0xffffff, Math.round(3 + kr * 1.5), 0.8); spawnRing(e.x, e.z, player.attrColor || 0xffffff, 1.3 + kr * 0.75); if(kr >= 1.6) after(0.1, () => spawnRing(e.x, e.z, player.attrColor || 0xffffff, 0.9 + kr * 0.5)); if(!e.isBoss){ player._chain = (elapsed - (player._chainT || -9) < 1.2)? (player._chain || 0) + 1: 1; player._chainT = elapsed; if(player._chain === 10 || player._chain === 25 || player._chain === 50 || (player._chain > 50 && player._chain % 50 === 0)) floats.push({ x:player.x, y:4.6, z:player.z, vy:2.4, life:1, max:1, text:player._chain + "連続撃破！", color:"#ffd94d", size:20 }); } }
 e.squash = 1;
 const tier = crit? 2: val >= 250? 3: val >= 100? 1: val >= 50? 4: elapsed <= skillFloatUntil? 4: 0;
 if(crit || e.isBoss || val >= 50 || elapsed <= skillFloatUntil) floats.push({ x:e.x + (Math.random() - 0.5) * 0.8, y:2.6 + e.r, z:e.z, vy:2.6, life: tier === 4? 0.85: 0.55, max: tier === 4? 0.85: 0.55, text:(crit? "会心 ": "") + val, color: tier === 3? "#ffb03a": crit? "#ffd94d": (tier === 1 || tier === 4)? "#ffe9a8": "#ffffff", size: tier === 3? 23: crit? 21: tier === 1? 17: tier === 4? 18: 14});
 if(player.shotStyle && shotMats[player.shotStyle]){
-for(let i = 0; i < (crit? 5: 2); i++){
+const sparkN = Math.round((crit? 7: 3) * fxScale());
+for(let i = 0; i < sparkN; i++){
 const pm = new THREE.Mesh(partGeo, player.attrMat || shotMats[player.shotStyle]);
 pm.position.set(e.x, 1.4, e.z);
 scene.add(pm);
@@ -5300,6 +5334,8 @@ return crit;
 }
 
 function burst(x, z, color, n = 7, pw = 1){
+n = Math.max(1, Math.round(n * fxScale()));
+if(parts.length > 320) n = Math.min(n, 2);
 for(let i = 0; i < n; i++){
 const mesh = new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({ color}));
 mesh.position.set(x, 1.2, z);
@@ -5313,6 +5349,7 @@ spawnGlow(x, 1.3, z, color, 2.6, 0.28, fxTex("spark"));
 const rings = [];
 const ringGeo = new THREE.RingGeometry(0.86, 1, 40);
 function spawnRing(x, z, color, maxR){
+if(rings.length >= 44){ const o = rings.shift(); scene.remove(o.mesh); o.mesh.material.dispose(); }
 const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent:true, opacity:0.85, side:THREE.DoubleSide, depthWrite:false}));
 m.rotation.x = -Math.PI/2;
 m.position.set(x, 0.12, z);
@@ -5631,6 +5668,7 @@ showMidTech(def.name || "", player.attrCss);
 hitStop = Math.max(hitStop, 0.03);
 shake = Math.max(shake, 0.12);
 spawnRing(player.x, player.z, player.attrColor, 2.4);
+castBurst(0);
 }
 function updateUltBtn(){
 const g = player.gauge;
@@ -5768,6 +5806,7 @@ return _glowTex;
 }
 const glows = [], discs = [];
 function spawnGlow(x, y, z, color, size, dur, tex){
+if(glows.length >= 64) return;
 const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex || glowTexture(), color, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false }));
 m.position.set(x, y, z);
 m.scale.set(size * 0.4, size * 0.4, 1);
@@ -5776,6 +5815,7 @@ glows.push({ mesh:m, t:0, dur, size });
 }
 let _discGeo = null;
 function spawnDisc(x, z, color, maxR, dur, tex, normal){
+if(discs.length >= 42) return;
 if(!_discGeo) _discGeo = new THREE.PlaneGeometry(1, 1);
 const m = new THREE.Mesh(_discGeo, new THREE.MeshBasicMaterial({ map: tex || glowTexture(), color, transparent:true, opacity:0.55, blending: normal? THREE.NormalBlending: THREE.AdditiveBlending, depthWrite:false }));
 m.rotation.x = -Math.PI / 2;
@@ -5785,6 +5825,7 @@ discs.push({ mesh:m, t:0, dur: dur || 0.5, maxR });
 }
 let _domeGeo = null, _scorchGeo = null;
 function spawnDome(x, z, color, maxR){
+if(domes.length >= 26) return;
 if(!_domeGeo) _domeGeo = new THREE.SphereGeometry(1, 20, 12);
 const m = new THREE.Mesh(_domeGeo, new THREE.MeshBasicMaterial({ color, transparent:true, opacity:0.34, depthWrite:false, side:THREE.DoubleSide }));
 m.position.set(x, 0.4, z);
@@ -5806,6 +5847,7 @@ const papers = [], pillars2 = [];
 const PAPER_COLORS = [0xff6b81, 0xffd94d, 0x4da3ff, 0x8dff57, 0xf78bff, 0xffffff];
 let _paperGeo = null;
 function spawnConfetti(x, z, n){
+if(papers.length >= 140) n = Math.min(n, 6);
 if(!_paperGeo) _paperGeo = new THREE.PlaneGeometry(0.34, 0.5);
 for(let i = 0; i < n; i++){
 const m = new THREE.Mesh(_paperGeo, new THREE.MeshBasicMaterial({ color: PAPER_COLORS[i % PAPER_COLORS.length], side:THREE.DoubleSide, transparent:true }));
@@ -5871,7 +5913,7 @@ showBigTech(zoneSpaced(), "#ffd94d");
 skillSfx({ name: zoneName(), kind: "zone" }, 2);
 cinematic();
 flashFx("#ffd94d"); shake = 0.5; hitStop = 0.08;
-spawnConfetti(player.zoneX, player.zoneZ, 26); spawnBeamPillar(player.zoneX, player.zoneZ, 0xffd94d, 3, 0.9);
+spawnConfetti(player.zoneX, player.zoneZ, 26); spawnBeamPillar(player.zoneX, player.zoneZ, 0xffd94d, 3, 0.9); castBurst(2, player.zoneX, player.zoneZ);
 sfxBoom();
 }
 function updateZone(dt){
@@ -6148,6 +6190,8 @@ for(let i = delayed.length - 1; i >= 0; i--){ delayed[i].t -= dt; if(delayed[i].
 const sf = $("skill-flash");
 const cur = parseFloat(sf.style.opacity || 0);
 if(cur > 0) sf.style.opacity = String(Math.max(0, cur - dt * 0.85));
+const slEl = $("speedlines"); if(slEl){ const so = parseFloat(slEl.style.opacity || 0); if(so > 0) slEl.style.opacity = String(Math.max(0, so - dt * 1.15)); }
+const cfEl = $("crit-flash"); if(cfEl){ const co = parseFloat(cfEl.style.opacity || 0); if(co > 0) cfEl.style.opacity = String(Math.max(0, co - dt * 3.4)); }
 if(player && (player.speedBuff > 0 || player.fireBuff > 0) && state === "playing"){
 trailT -= dt;
 if(trailT <= 0){
@@ -6163,11 +6207,11 @@ function angDiff(a, b){ let d = a - b; while(d > Math.PI) d -= Math.PI * 2; whil
 let _boltGeo = null;
 function spawnKokusen(x, z){
 if(!_boltGeo) _boltGeo = new THREE.BoxGeometry(1, 1, 1);
-const NB = 7;
+const NB = 9;
 for(let i = 0; i < NB; i++){
 const a = (i / NB) * Math.PI * 2 + Math.random() * 0.5;
 const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
-const len = 2.3 + Math.random() * 1.3;
+const len = 2.7 + Math.random() * 1.5;
 const pts = [[x, z]];
 const steps = 3;
 for(let s = 1; s <= steps; s++){
@@ -6178,7 +6222,7 @@ pts.push([x + dx * len * t + px * off, z + dz * len * t + pz * off]);
 for(let s = 0; s < steps; s++){
 const x1 = pts[s][0], z1 = pts[s][1], x2 = pts[s + 1][0], z2 = pts[s + 1][1];
 const sl = Math.hypot(x2 - x1, z2 - z1), rot = -Math.atan2(z2 - z1, x2 - x1);
-const layers = [[0.17, player.attrColor, 0.9], [0.09, 0x0a0a10, 0.95]];
+const layers = [[0.3, 0x7d0d0d, 0.5], [0.17, 0xff2d16, 0.9], [0.09, 0x05050a, 0.95]];
 for(const lay of layers){
 const m = new THREE.Mesh(_boltGeo, new THREE.MeshBasicMaterial({ color:lay[1], transparent:true, opacity:lay[2], depthWrite:false }));
 m.scale.set(sl + 0.08, 0.1, lay[0]);
@@ -6187,13 +6231,14 @@ m.position.set((x1 + x2) / 2, 1.3, (z1 + z2) / 2); m.rotation.y = rot; scene.add
 }
 }
 spawnDisc(x, z, 0x30060a, 3.6, 0.3);
-spawnGlow(x, 1.4, z, player.attrColor, 6.5, 0.3, fxTex("spark"));
-spawnRing(x, z, player.attrColor, 2.7);
-flashFx(player.attrCss);
+spawnGlow(x, 1.4, z, 0xff2d16, 7.5, 0.3, fxTex("spark"));
+spawnRing(x, z, 0xff2d16, 2.9);
+spawnRing(x, z, player.attrColor, 2.2);
+critEdgeFlash();
 }
 function punchHit(e){
 const wasCrit = damageEnemy(e, player.dmg);
-burst(e.x, e.z, player.attrColor); spawnRing(e.x, e.z, player.attrColor, 1.3); if(wasCrit){ spawnKokusen(e.x, e.z); hitStop = Math.max(hitStop, 0.05); shake = Math.max(shake, 0.3); } else if(e.hp <= 0){ hitStop = Math.max(hitStop, 0.02); shake = Math.max(shake, 0.1); }
+burst(e.x, e.z, player.attrColor, wasCrit? 11: 7, wasCrit? 1.5: 1.12); burst(e.x, e.z, 0xffffff, wasCrit? 4: 2, 0.7); spawnGlow(e.x, 1.5, e.z, 0xffffff, 2.3, 0.16, fxTex("spark")); spawnRing(e.x, e.z, player.attrColor, 1.3); if(wasCrit){ spawnKokusen(e.x, e.z); hitStop = Math.max(hitStop, 0.06); shake = Math.max(shake, 0.32); } else if(e.hp <= 0){ hitStop = Math.max(hitStop, 0.02); shake = Math.max(shake, 0.1); }
 if(!e.isBoss && e.hp > 0){ const d = Math.hypot(e.x - player.x, e.z - player.z); if(d > 0.01){ e.x += (e.x - player.x) / d * (wasCrit? 1.3: 0); e.z += (e.z - player.z) / d * (wasCrit? 1.3: 0); e.mesh.group.position.set(e.x, 0, e.z); } }
 if(player.spec === "aoe"){ for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) < 2.0) damageEnemy(e2, player.dmg * 0.5); } }
 if(player.pen >= 5){ spawnRing(e.x, e.z, player.attrColor, 2.3); for(const e2 of [...enemies]){ if(e2 !== e && e2.hp > 0 && Math.hypot(e2.x - e.x, e2.z - e.z) <= 2.3) damageEnemy(e2, player.dmg * 0.4); } }
@@ -6206,7 +6251,7 @@ after(0.16, () => {
 spawnBeamPillar(x, z, col, Math.max(1.4, r * 0.55), 0.45);
 spawnDome(x, z, col, r);
 spawnGlow(x, 1.2, z, col, r * 2, 0.3, fxTex("circle"));
-burst(x, z, col, 9, 1.2);
+burst(x, z, col, 9, 1.2); impactBurst(x, z, col, 0);
 shake = Math.max(shake, 0.18);
 for(const e of [...enemies]){ if(Math.hypot(e.x - x, e.z - z) <= r) damageEnemy(e, dmg); }
 });
@@ -6225,11 +6270,11 @@ if(aim){ tx = aim.x; tz = aim.z; }
 else { const target = pickStrongest(); if(!target) return; tx = target.x; tz = target.z; }
 cinematic();
 consumeUlt();
-skillSfx(def, 1); showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
+skillSfx(def, 1); showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5); castBurst(1);
 showStamp();
 const splashR = def.splashR + 0.4 * (UL - 1);
 fallStrike(tx, tz, col, true, () => {
-flashFx(css);
+flashFx(css); impactBurst(tx, tz, col, 1);
 let mainHit = false;
 for(const e of [...enemies]){
 const d = Math.hypot(e.x - tx, e.z - tz);
@@ -6242,7 +6287,7 @@ return;
 }
 cinematic();
 consumeUlt();
-skillSfx(def, 1); showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5);
+skillSfx(def, 1); showBigTech(ultBanner, css); shake = Math.max(shake, 0.45); hitStop = Math.max(hitStop, 0.1); flashFx(css); spawnRing(player.x, player.z, col, 6.5); castBurst(1);
 showStamp();
 hitStop = Math.max(hitStop, 0.08);
 spawnDome(player.x, player.z, col, 6);
@@ -6523,7 +6568,7 @@ player.kills++;
 if(!e.isBoss) spawnGlow(e.x, 1.4, e.z, player.attrColor, 3.4, 0.22, fxTex("star"));
 if(player.kills % 100 === 0) showBigTech(player.kills + " 体 撃 破 ！", "#ffffff");
 
-burst(e.x, e.z, 0x8dff6a);
+burst(e.x, e.z, player.attrColor, Math.round(6 + (e.r || 1) * 4), 1 + (e.r || 1) * 0.25);
 for(let pi = 0; pi < 3; pi++){
 const pm = new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({ color:0xe6e0ff }));
 pm.position.set(e.x, 1.5, e.z);
@@ -6540,7 +6585,7 @@ mesh.position.set(e.x, 1.5, e.z);
 scene.add(mesh);
 gems.push({ x:e.x, z:e.z, fx:e.x, fz:e.z, tx:e.x + Math.cos(ang) * rad, tz:e.z + Math.sin(ang) * rad, fly:0, born:elapsed, mesh, ph:Math.random()*6 });
 }
-if(e.isBoss){ meta.boss++; saveMeta(); if(e.isFinale) after(1.0, () => { if(state === "playing") graduate(); }); bosses = bosses.filter(b => b !== e); if(e.isYearBoss){ if(!bosses.length) dropCrown(e.x, e.z); } else dropCrown(e.x, e.z); spawnRing(e.x, e.z, 0xffd94d, 9); spawnDome(e.x, e.z, 0xffd94d, 8); spawnGlow(e.x, 2, e.z, 0xffd94d, 11, 0.5, fxTex("star")); spawnDisc(e.x, e.z, 0xffd94d, 8, 0.6, fxTex("flame")); burst(e.x, e.z, 0xffd94d, 20, 1.8); sfxBoom(); if(yearBoss && !bosses.length) winYearBoss();
+if(e.isBoss){ meta.boss++; saveMeta(); if(e.isFinale) after(1.0, () => { if(state === "playing") graduate(); }); bosses = bosses.filter(b => b !== e); if(e.isYearBoss){ if(!bosses.length) dropCrown(e.x, e.z); } else dropCrown(e.x, e.z); spawnRing(e.x, e.z, 0xffd94d, 9); spawnDome(e.x, e.z, 0xffd94d, 8); spawnGlow(e.x, 2, e.z, 0xffd94d, 11, 0.5, fxTex("star")); spawnDisc(e.x, e.z, 0xffd94d, 8, 0.6, fxTex("flame")); burst(e.x, e.z, 0xffd94d, 20, 1.8); burst(e.x, e.z, player.attrColor, 16, 1.7); spawnConfetti(e.x, e.z, 16); after(0.12, () => spawnRing(e.x, e.z, player.attrColor, 6.5)); after(0.24, () => spawnRing(e.x, e.z, 0xffd94d, 4.5)); sfxBoom(); if(yearBoss && !bosses.length) winYearBoss();
 if(!bosses.length){ bossbar.classList.add("hidden"); stopBossBgm(); } }
 scene.remove(e.mesh.group);
 enemies.splice(i,1);
@@ -7039,7 +7084,7 @@ const p = project(f.x, f.y, f.z);
 if(!p) continue;
 fctx.globalAlpha = Math.max(0, f.life / f.max);
 const fage = 1 - f.life / f.max;
-const fpop = fage < 0.16 ? 0.55 + (fage / 0.16) * 0.6 : 1.15 - Math.min(0.15, (fage - 0.16) * 0.25);
+const fpop = fage < 0.12 ? 0.5 + (fage / 0.12) * 0.85 : fage < 0.32 ? 1.35 - (fage - 0.12) / 0.2 * 0.35 : 1;
 fctx.font = "700 " + Math.max(9, Math.round(f.size * fpop)) + "px 'Zen Kaku Gothic New', sans-serif";
 fctx.lineWidth = 4; fctx.strokeStyle = "rgba(10,10,25,0.85)";
 fctx.strokeText(f.text, p.x, p.y);
