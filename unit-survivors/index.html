@@ -1198,6 +1198,11 @@ enemies.push({ x, z, r:t.r, hp:Math.round(t.hp*scale), maxhp:Math.round(t.hp*sca
 
 const gemGeo = new THREE.OctahedronGeometry(0.42);
 const gemMat = new THREE.MeshBasicMaterial({ color:0x53e9ff});
+// ---------- v294 経験値キューブの価値制：学年が進むほど1killの総価値が増え、額面（5/3/2/1）で落とす。単位は1個0.3で据え置き、XPだけ価値分入る ----------
+function xpYearMul(){ return player.stage === 0? player.year + 1: player.stage === 1? 5: 6; }
+const gemMats = { 1: gemMat, 2: new THREE.MeshBasicMaterial({ color:0x3bffb0 }), 3: new THREE.MeshBasicMaterial({ color:0xffe74d }), 5: new THREE.MeshBasicMaterial({ color:0xff9f2e }) };
+function gemMatFor(v){ return gemMats[v] || gemMat; }
+function gemScaleFor(v){ return v >= 5? 1.65: v === 3? 1.4: v === 2? 1.2: 1; }
 // ---------- 攻撃スタイルと名前診断 ----------
 const SHOT_STYLES = {
 coin: { name:"コインパンチ", color:0xffc93c, shape:"coin"},
@@ -6158,7 +6163,7 @@ while(collectorUnits.length > player.collector){ const u = collectorUnits.pop();
 function collectGemAt(g, gi){
 gems.splice(gi, 1);
 scene.remove(g.mesh);
-player.xp += player.xpMul * metaXpMul();
+player.xp += (g.v || 1) * player.xpMul * metaXpMul();
 player.credF += 0.3; player.credits = Math.floor(player.credF);
 burst(g.x, g.z, 0x7ef0ff, 3, 0.7);
 if(!player.graduated && player.credits >= player.gradReq){ player.graduated = true; graduate(); }
@@ -6194,7 +6199,7 @@ gems.length = 0;
 }
 function bossExpectedLv(){
 let xp = (player.credits || 0) * 4.5, lv = 1;
-while(lv < 60){ const need = 3 + Math.floor(lv * 2.0 + lv * lv * 0.25); if(xp < need) break; xp -= need; lv++; }
+while(lv < 60){ const need = 3 + Math.floor(lv * 2.0 + lv * lv * 0.22); if(xp < need) break; xp -= need; lv++; }
 return lv;
 }
 function bossLvMul(){
@@ -6495,7 +6500,7 @@ spawnRing(player.x, player.z, col, R);
 spawnDome(player.x, player.z, col, R * 0.8);
 shake = 0.5;
 for(const e of [...enemies]){ if(Math.hypot(e.x - player.x, e.z - player.z) <= R) damageEnemy(e, def.dmg * U); }
-for(let i = gems.length - 1; i >= 0; i--){ const g = gems[i]; scene.remove(g.mesh); gems.splice(i, 1); player.xp += player.xpMul * metaXpMul(); player.credF += 0.3; player.credits = Math.floor(player.credF); }
+for(let i = gems.length - 1; i >= 0; i--){ const g = gems[i]; scene.remove(g.mesh); gems.splice(i, 1); player.xp += (g.v || 1) * player.xpMul * metaXpMul(); player.credF += 0.3; player.credits = Math.floor(player.credF); }
 if(!player.graduated && player.credits >= player.gradReq){ player.graduated = true; graduate(); }
 updateUltBtn();
 }
@@ -6740,13 +6745,17 @@ parts.push({ mesh: pm, vx:(Math.random()-0.5)*4, vy:1.5+Math.random()*2, vz:(Mat
 }
 
 if(e.isBonus) dropMagnet(e.x, e.z);
-for(let g = 0; g < (e.isBoss? 0: e.xp); g++){
-const mesh = new THREE.Mesh(gemGeo, gemMat);
-const ang = (g / Math.max(1, e.xp)) * Math.PI * 2 + Math.random() * 0.7;
-const rad = e.xp > 1? 1.15: 0.35;
+const dropTotal = e.isBoss? 0: e.xp * xpYearMul();
+const denoms = []; { let rest = dropTotal; for(const d of [5, 3, 2, 1]){ while(rest >= d){ denoms.push(d); rest -= d; } } }
+for(let g = 0; g < denoms.length; g++){
+const gv = denoms[g];
+const mesh = new THREE.Mesh(gemGeo, gemMatFor(gv));
+mesh.scale.setScalar(gemScaleFor(gv));
+const ang = (g / Math.max(1, denoms.length)) * Math.PI * 2 + Math.random() * 0.7;
+const rad = dropTotal > 1? 1.15: 0.35;
 mesh.position.set(e.x, 1.5, e.z);
 scene.add(mesh);
-gems.push({ x:e.x, z:e.z, fx:e.x, fz:e.z, tx:e.x + Math.cos(ang) * rad, tz:e.z + Math.sin(ang) * rad, fly:0, born:elapsed, mesh, ph:Math.random()*6 });
+gems.push({ x:e.x, z:e.z, fx:e.x, fz:e.z, tx:e.x + Math.cos(ang) * rad, tz:e.z + Math.sin(ang) * rad, fly:0, born:elapsed, mesh, ph:Math.random()*6, v:gv });
 }
 if(e.isBoss){ meta.boss++; saveMeta(); if(e.isFinale) after(1.0, () => { if(state === "playing") graduate(); }); bosses = bosses.filter(b => b !== e); if(e.isYearBoss){ if(!bosses.length) dropCrown(e.x, e.z); } else dropCrown(e.x, e.z); spawnRing(e.x, e.z, 0xffd94d, 9); spawnDome(e.x, e.z, 0xffd94d, 8); spawnGlow(e.x, 2, e.z, 0xffd94d, 11, 0.5, fxTex("star")); spawnDisc(e.x, e.z, 0xffd94d, 8, 0.6, fxTex("flame")); burst(e.x, e.z, 0xffd94d, 20, 1.8); burst(e.x, e.z, player.attrColor, 16, 1.7); spawnConfetti(e.x, e.z, 16); after(0.12, () => spawnRing(e.x, e.z, player.attrColor, 6.5)); after(0.24, () => spawnRing(e.x, e.z, 0xffd94d, 4.5)); sfxBoom(); if(yearBoss && !bosses.length) winYearBoss();
 if(!bosses.length){ bossbar.classList.add("hidden"); stopBossBgm(); } }
@@ -6818,7 +6827,7 @@ g.mesh.rotation.y += dt*3;
 if(d < player.r + 1.25){
 scene.remove(g.mesh);
 gems.splice(i,1);
-player.xp += player.xpMul * metaXpMul(); player.credF += 0.3; player.credits = Math.floor(player.credF);
+player.xp += (g.v || 1) * player.xpMul * metaXpMul(); player.credF += 0.3; player.credits = Math.floor(player.credF);
 if(!player.graduated && player.credits >= player.gradReq){ player.graduated = true; graduate(); return; }
 if(player.xp >= player.xpNext){ levelUp(); return;}
 }
@@ -6962,7 +6971,7 @@ const buildChipsHTML = (skillOnly) => { const c = {}; for(const n of player.buil
 function levelUp(){
 player.lv++;
 player.xp -= player.xpNext;
-player.xpNext = 3 + Math.floor(player.lv * 2.0 + player.lv * player.lv * 0.25);
+player.xpNext = 3 + Math.floor(player.lv * 2.0 + player.lv * player.lv * 0.22);
 state = "levelup";
 $("lv-head").textContent = "レベル " + player.lv;
 sfxLevel();
