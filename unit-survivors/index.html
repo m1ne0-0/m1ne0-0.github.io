@@ -5686,8 +5686,76 @@ setTimeout(() => beep(880, 0.14, "sine", 0.018), 60);
 setTimeout(() => beep(1320, 0.22, "sine", 0.016), 130);
 }
 function skillTone(f, d, type, v, slide, delay){ setTimeout(() => beep(f, d, type, v, slide), (delay || 0) * 1000); }
+// ---------- v300 技サウンドの個性化：系統ごとの音色ファミリー＋特別技の固有モチーフ（生成・重複解消） ----------
+const SYS_SFX = {
+"電脳": { wave:"square", base:520, steps:[0, 12, 0, 12, 7], dur:0.05, gap:0.055 },
+"色彩": { wave:"sine", base:392, steps:[0, 4, 7, 11], dur:0.16, gap:0.07 },
+"疾風": { wave:"square", base:330, steps:[0, 3, 7, 12], dur:0.06, gap:0.045, sweep:1.6 },
+"秩序": { wave:"square", base:196, steps:[0, 0, 7], dur:0.17, gap:0.13 },
+"再生": { wave:"sine", base:330, steps:[0, 7, 12], dur:0.15, gap:0.1 },
+"黄金": { wave:"triangle", base:523, steps:[12, 16, 19, 24], dur:0.09, gap:0.06 },
+"文華": { wave:"triangle", base:349, steps:[0, 7, 12, 16], dur:0.13, gap:0.085 },
+"言霊": { wave:"sine", base:440, steps:[0, 5, 12, 17], dur:0.12, gap:0.08, sweep:1.12 },
+"解析": { wave:"square", base:440, steps:[0, 3, 7, 10, 12], dur:0.07, gap:0.065 },
+"反応": { wave:"sawtooth", base:262, steps:[0, 2, 5, 3, 7], dur:0.07, gap:0.06 },
+"電磁": { wave:"sawtooth", base:587, steps:[12, 0, 12, 19], dur:0.055, gap:0.05 },
+"豊穣": { wave:"triangle", base:294, steps:[0, 5, 9, 12], dur:0.12, gap:0.08 },
+"指導": { wave:"triangle", base:262, steps:[0, 12, 12], dur:0.1, gap:0.09 },
+"創造": { wave:"triangle", base:311, steps:[0, 7, 10, 12], dur:0.1, gap:0.07 }
+};
+const SP_SFX_WAVE = { "炎":"sawtooth", "雷":"sawtooth", "水":"sine", "氷":"sine", "月":"sine", "星":"triangle", "光":"triangle", "花":"triangle", "音":"triangle", "風":"square", "影":"square", "剣":"square", "心":"sine", "龍":"sawtooth", "金":"triangle" };
+function buildSpSfxSpecs(skills, fxSpecs){
+const specs = {}; const used = new Set(); let dup = 0, bumps = 0;
+const GAPS = [0.07, 0.09, 0.11, 0.13];
+for(const key of Object.keys(skills)){
+const rec = skills[key]; if(typeof rec === "string" || !rec.u) continue;
+const h = spHashStr(key + "|sfx|" + rec.u.name);
+let baseIdx = h % 12;
+let seq = [(h >>> 3) % 5, (h >>> 6) % 5, (h >>> 9) % 5, (h >>> 12) % 5];
+let rhythm = (h >>> 15) % 4;
+const glyph = fxSpecs && fxSpecs[key]? fxSpecs[key].glyph: "";
+const wave = SP_SFX_WAVE[glyph] || ["square", "sawtooth", "triangle", "sine"][h % 4];
+let mkey = [baseIdx, seq.join(","), rhythm, wave].join("|");
+if(used.has(mkey)) dup++;
+let guard = 0;
+while(used.has(mkey) && guard++ < 60){
+seq = [seq[0], seq[1], seq[2], (seq[3] + 1) % 5]; bumps++; mkey = [baseIdx, seq.join(","), rhythm, wave].join("|");
+if(!used.has(mkey)) break;
+rhythm = (rhythm + 1) % 4; bumps++; mkey = [baseIdx, seq.join(","), rhythm, wave].join("|");
+if(!used.has(mkey)) break;
+baseIdx = (baseIdx + 1) % 12; bumps++; mkey = [baseIdx, seq.join(","), rhythm, wave].join("|");
+}
+used.add(mkey);
+specs[key] = { baseIdx, seq, rhythm, wave, gap: GAPS[rhythm] };
+}
+buildSpSfxSpecs.stats = { total: Object.keys(specs).length, dup, bumps };
+return specs;
+}
+const SP_SFX2 = buildSpSfxSpecs(SP_SKILLS, SP_FX2);
+function playSpMotif(tier){
+const d = currentDiag; if(!d || !d.spKey) return false;
+const m = SP_SFX2[d.spKey]; if(!m) return false;
+const base = 196 * Math.pow(2, m.baseIdx / 12);
+const PENT = [0, 2, 4, 7, 9];
+const n = tier >= 1? 4: 2;
+for(let i = 0; i < n; i++) skillTone(base * Math.pow(2, PENT[m.seq[i]] / 12), tier >= 1? 0.13: 0.1, m.wave, tier >= 1? 0.032: 0.024, null, i * m.gap);
+if(tier >= 1){ skillTone(82, 0.32, "triangle", 0.045, 40, 0); skillTone(base * 2, 0.22, "sine", 0.02, null, n * m.gap + 0.03); }
+if(tier >= 2){ skillTone(base * 3, 0.3, m.wave, 0.018, null, n * m.gap + 0.12); }
+return true;
+}
+function playSysSfx(an, tier){
+const fam = SYS_SFX[an]; if(!fam) return false;
+const steps = tier >= 1? fam.steps: fam.steps.slice(0, Math.min(3, fam.steps.length));
+steps.forEach((st, i) => { const f = fam.base * Math.pow(2, st / 12); skillTone(f, fam.dur, fam.wave, tier >= 1? 0.03: 0.022, fam.sweep? f * fam.sweep: null, i * fam.gap); });
+if(tier >= 1){ skillTone(90, 0.3, "triangle", 0.045, 42, 0); skillTone(fam.base * 2, 0.16, fam.wave, 0.024, null, steps.length * fam.gap + 0.02); }
+if(tier >= 2){ steps.forEach((st, i) => skillTone(fam.base * 2 * Math.pow(2, st / 12), 0.12, fam.wave, 0.016, null, 0.1 + i * fam.gap)); }
+return true;
+}
 function skillSfx(def, tier){
 if(!def) return;
+if(currentDiag && currentDiag.spKey && tier >= 1 && (tier >= 2 || def === currentDiag.ultDef)){ if(playSpMotif(tier)) return; }
+const an = tier === 0? ((currentDiag && currentDiag.facAttrName) || (player? player.attrName: "")): (player? player.attrName: "");
+if(playSysSfx(an, tier)) return;
 const h = hashStr(String(def.name || "技"));
 const base = 300 + (h % 360);
 const wave = ["square", "sawtooth", "triangle"][(h >> 4) % 3];
