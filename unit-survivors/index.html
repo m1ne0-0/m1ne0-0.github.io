@@ -6255,6 +6255,57 @@ if(!player.yearCum || yearBoss) return;
 player.yearT -= dt;
 if(player.yearT <= 0){ player.retained++; player.totalRetained = (player.totalRetained || 0) + 1; player.yearT = YEAR_LIMIT; showBigTech("💦 留 年 …", "#ff8080"); flashFx("rgba(255,60,60,.25)"); beep(196, 0.3, "sawtooth", 0.05); }
 }
+// ---------- v295 ボス詠唱：画面内にいる間だけタイマーが進む。停止して黄色く詠唱（1.2秒）→ 雑魚召喚 / 黄色い予告円AoE魔法 を交互に ----------
+function bossOnScreen(b){ const pr = project(b.x, 1.5, b.z); return !!pr && pr.x > -50 && pr.x < W + 50 && pr.y > -50 && pr.y < H + 50; }
+function spawnMinionAt(x, z){
+const t = pickEnemyType(); const scale = enemyHpMul(); const wlNow = worldLevel();
+const mesh = buildEnemyMesh(t.kind); scene.add(mesh.group); mesh.group.position.set(x, 0, z);
+enemies.push({ x, z, r:t.r, hp:Math.round(t.hp * scale), maxhp:Math.round(t.hp * scale), speed:t.speed * (0.9 + Math.random() * 0.25) * (1 + Math.min(0.25, (wlNow - 1) * 0.02)), kind:t.kind, xp:t.xp, dmg:Math.round(t.dmg * enemyDmgMul()), touchCd:0, mesh, ph:Math.random() * 6, squash:0, orbCd:0 });
+spawnRing(x, z, 0xffd94d, 2.0); spawnGlow(x, 1.2, z, 0xffd94d, 3.5, 0.3, fxTex("star"));
+}
+function bossCastSummon(b){
+const want = b.isFinale? 7 + Math.floor(Math.random() * 3): 4 + Math.floor(Math.random() * 4);
+const nonBoss = enemies.filter(e => !e.isBoss).length;
+const n = Math.max(0, Math.min(want, 190 - enemies.length, 60 - nonBoss));
+spawnRing(b.x, b.z, 0xffd94d, 5.5); spawnGlow(b.x, 2, b.z, 0xffd94d, 8, 0.4, fxTex("star"));
+for(let i = 0; i < n; i++){ const a = i / Math.max(1, n) * Math.PI * 2 + Math.random() * 0.5; const rr = (b.r || 2.8) + 2.2; spawnMinionAt(b.x + Math.cos(a) * rr, b.z + Math.sin(a) * rr); }
+if(n) beep(520, 0.15, "triangle", 0.04, 780);
+}
+function bossCastMagic(b){
+const tx = player.x, tz = player.z, R = 5.5;
+spawnDisc(tx, tz, 0xffd94d, R, 0.95, null, true);
+spawnRing(tx, tz, 0xffd94d, R);
+beep(980, 0.25, "sine", 0.035, 620);
+after(0.95, () => {
+spawnRing(tx, tz, 0xffd94d, R + 1); spawnDome(tx, tz, 0xffd94d, R); burst(tx, tz, 0xffd94d, 18, 1.7); sfxBoom();
+if(state !== "playing" || player.hp <= 0) return;
+if(Math.hypot(player.x - tx, player.z - tz) < R + player.r * 0.5 && player.hurtCd <= 0){
+const dealt = Math.max(1, Math.round(b.dmg * 1.3 * (1 - player.armor) * (player.icuT > 0? 0.5: 1)));
+player.hp -= dealt; player.hurtCd = 0.6; dmgFlash(); sfxHurt();
+floats.push({ x:player.x, y:3.4, z:player.z, vy:2.4, life:0.7, max:0.7, text:"-" + dealt, color:"#ffe74d", size:16 });
+if(player.hp <= 0){ if(yearBoss) failYearBoss(); else gameOver(false); }
+}
+});
+}
+function updateBossCasting(dt){
+for(const b of bosses){
+if(b.hp <= 0) continue;
+if(b.castCd === undefined){ b.castCd = 3 + Math.random() * 3; b.casting = 0; b.castAlt = Math.random() < 0.5; b.castFxT = 0; }
+if(!bossOnScreen(b)) continue;
+if(b.casting > 0){
+b.casting -= dt; b.castFxT -= dt;
+if(b.castFxT <= 0){ b.castFxT = 0.25; spawnRing(b.x, b.z, 0xffd94d, 3.2); spawnGlow(b.x, 1.6, b.z, 0xffd94d, 4.5, 0.28, fxTex("star")); }
+if(b.casting <= 0){
+if(b.castAlt) bossCastMagic(b); else bossCastSummon(b);
+b.castAlt = !b.castAlt;
+b.castCd = b.isFinale? 5.5 + Math.random() * 1.5: 6 + Math.random() * 3;
+}
+} else {
+b.castCd -= dt;
+if(b.castCd <= 0){ b.casting = 1.2; b.castFxT = 0; spawnRing(b.x, b.z, 0xffd94d, 4.5); floats.push({ x:b.x, y:4.6, z:b.z, vy:1.4, life:0.9, max:0.9, text:"詠唱中…", color:"#ffd94d", size:18 }); beep(740, 0.3, "sine", 0.03, 1180); }
+}
+}
+}
 function updateKouhai(dt){
 const n = player.kouhai;
 while(kouhaiUnits.length < n){ const g = makeKouhaiMesh(kouhaiUnits.length); kouhaiUnits.push({ g, x: player.x, z: player.z, atkCd: 0 }); }
@@ -6620,6 +6671,7 @@ updateFusen(dt);
 updateCollectors(dt);
 checkYearAdvance();
 checkYearTimer(dt);
+updateBossCasting(dt);
 slowTimer = Math.max(0, slowTimer - dt);
 stunTimer = Math.max(0, stunTimer - dt);
 cleanupTimer -= dt;
@@ -6768,7 +6820,7 @@ const inZone = player.zoneT > 0 && Math.hypot(player.zoneX - e.x, player.zoneZ -
 const spd = e.speed * (stunTimer > 0 || inZone? 0: slowTimer > 0? 0.35: 1);
 if(e.isBonus){ e.life -= dt; if(e.life <= 0){ scene.remove(e.mesh.group); enemies.splice(i, 1); continue; } }
 if(e.isBonus){ if(d < 20){ e.x -= dx/d * spd * dt; e.z -= dz/d * spd * dt; } }
-else if(d > (e.r + player.r) * 0.85){
+else if(d > (e.r + player.r) * 0.85 && !(e.casting > 0)){
 e.x += dx/d * spd * dt;
 e.z += dz/d * spd * dt;
 }
