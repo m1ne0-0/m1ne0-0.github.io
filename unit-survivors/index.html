@@ -1212,6 +1212,7 @@ const gemMat = new THREE.MeshBasicMaterial({ color:0x53e9ff});
 function xpYearMul(){ return player.stage === 0? player.year + 1: player.stage === 1? 5: 6; }
 const gemMats = { 1: gemMat, 2: new THREE.MeshBasicMaterial({ color:0x3bffb0 }), 3: new THREE.MeshBasicMaterial({ color:0xffe74d }), 5: new THREE.MeshBasicMaterial({ color:0xff9f2e }) };
 function gemMatFor(v){ return gemMats[v] || gemMat; }
+function gemBurstColor(v){ return v >= 5? 0xff9f2e: v === 3? 0xffe74d: v === 2? 0x3bffb0: 0x7ef0ff; }
 function gemScaleFor(v){ return v >= 5? 1.65: v === 3? 1.4: v === 2? 1.2: 1; }
 // ---------- 攻撃スタイルと名前診断 ----------
 const SHOT_STYLES = {
@@ -5510,6 +5511,7 @@ if(!currentDiag || !player) return;
 if(tier === 1 && currentDiag.spKey){ spSkillFx(1, x, z); return; }
 const an = tier === 0? (currentDiag.facAttrName || player.attrName): player.attrName;
 if(tier === 1 && SYS_GLYPH[an]){ sysUltFx(x, z, an); return; }
+if(tier === 2 && SYS_GLYPH[an]){ sysCastFx(2, x, z, an); ultGlyphs(x, z, SYS_GLYPH[an], player.attrCss, 6, 27); return; }
 if(SYS_GLYPH[an]) sysCastFx(tier, x, z, an);
 else if(currentDiag.spKey) spSkillFx(Math.max(1, tier), x, z);
 }
@@ -6332,7 +6334,7 @@ gems.splice(gi, 1);
 scene.remove(g.mesh);
 player.xp += (g.v || 1) * player.xpMul * metaXpMul();
 player.credF += 0.3; player.credits = Math.floor(player.credF);
-burst(g.x, g.z, 0x7ef0ff, 3, 0.7);
+burst(g.x, g.z, gemBurstColor(g.v || 1), 3, 0.7);
 if(!player.graduated && player.credits >= player.gradReq){ player.graduated = true; graduate(); }
 }
 function updateCollectors(dt){
@@ -6474,7 +6476,7 @@ if(b.castCd === undefined){ b.castCd = 3 + Math.random() * 3; b.casting = 0; b.c
 if(!bossOnScreen(b)) continue;
 if(b.casting > 0){
 b.casting -= dt; b.castFxT -= dt;
-if(b.castFxT <= 0){ b.castFxT = 0.25; spawnRing(b.x, b.z, 0xffd94d, 3.2); spawnGlow(b.x, 1.6, b.z, 0xffd94d, 4.5, 0.28, fxTex("star")); }
+if(b.castFxT <= 0){ b.castFxT = 0.25; spawnRing(b.x, b.z, 0xffd94d, 3.2); spawnDisc(b.x, b.z, 0xffd94d, 3.4, 0.3, null, true); spawnGlow(b.x, 1.6, b.z, 0xffd94d, 4.5, 0.28, fxTex("star")); }
 if(b.casting <= 0){
 if(b.castAlt) bossCastMagic(b); else bossCastSummon(b);
 b.castAlt = !b.castAlt;
