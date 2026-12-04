@@ -5115,7 +5115,7 @@ html += '<div class="cell ' + (purple? "p": "f") + '">' + c.name + '</div>';
 $("reg-tt").innerHTML = html;
 }
 function openReg(){
-const name = ($("name-input").value || "").trim() || "ゲスト";
+const name = ensureName();
 if(!examInfo) examInfo = resolveExam(name);
 currentDiag = examInfo.diag;
 buildReg(currentDiag);
@@ -9008,7 +9008,7 @@ pSpark = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.34, map: new THR
 pScene.add(pSpark);
 }
 function openCharge(){
-const name = ($("name-input").value || "").trim() || "ゲスト";
+const name = ensureName();
 examInfo = resolveExam(name);
 const d = examInfo.first;
 playerGender = guessGender(name);
@@ -9121,7 +9121,18 @@ $("diag-preview").innerHTML = "→ <b>" + info[0] + d.track + (info[1]? " " + in
 $("name-input").addEventListener("input", updateDiagPreview);
 const RANDOM_SURNAMES = ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田", "佐々木", "山口", "松本", "井上", "木村", "林", "清水", "森"];
 const RANDOM_GIVEN = ["太郎", "花子", "健", "翔太", "葵", "凛", "悠真", "陽菜", "結衣", "蓮", "颯", "美咲", "大翔", "心春", "湊", "杏", "律", "栞", "蒼", "ひなた"];
-$("random-name-btn").onclick = () => { $("name-input").value = RANDOM_SURNAMES[Math.floor(Math.random() * RANDOM_SURNAMES.length)] + RANDOM_GIVEN[Math.floor(Math.random() * RANDOM_GIVEN.length)]; updateDiagPreview(); };
+// ---------- v297 ランダム名前：🎲ボタンと空欄開始で共通。二段抽選（25%で特別名プール646件、75%で通常の姓+名） ----------
+const SP_NAME_POOL = Object.keys(SP_SKILLS).filter(k => typeof SP_SKILLS[k] !== "string");
+function pickRandomName(){
+if(SP_NAME_POOL.length && Math.random() < 0.25) return SP_NAME_POOL[Math.floor(Math.random() * SP_NAME_POOL.length)];
+return RANDOM_SURNAMES[Math.floor(Math.random() * RANDOM_SURNAMES.length)] + RANDOM_GIVEN[Math.floor(Math.random() * RANDOM_GIVEN.length)];
+}
+function ensureName(){
+let name = ($("name-input").value || "").trim();
+if(!name){ name = pickRandomName(); $("name-input").value = name; }
+return name;
+}
+$("random-name-btn").onclick = () => { $("name-input").value = pickRandomName(); updateDiagPreview(); };
 updateDiagPreview();
 $("univ-count-line").innerHTML = "診断データ：全国の有名大学 " + UNIV_DATA.length + " 学部・学科<br>公式カリキュラムの実在科目で診断";
 $("retry-btn").onclick = () => { $("gameover-screen").classList.add("hidden"); examInfo = { diag: currentDiag, failed: false, first: currentDiag, male: guessGender(currentDiag.name || "ゲスト") === "m" }; buildReg(currentDiag); $("reg-screen").classList.add("hidden"); $("reg2-screen").classList.remove("hidden"); };
