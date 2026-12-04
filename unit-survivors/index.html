@@ -1120,8 +1120,8 @@ mesh.ring = ring;
 scene.add(mesh.group);
 return {
 x:0, z:0, r:1.0, hp:125, maxhp:125, speed:12.0, dmg:12, fireRate:2.5, lastShot:0,
-projSpeed:34, projCount:1, punchT:0, punchArm:0, magnet:3.2, magnetLv:0, gaugeLv:0, gaugeMul:1, hpUpLv:0, speedBase:1, spdLv:0, regenLv:0, critLv:0, reachLv:0, xpLv:0, ultPow:0, ultPowLv:0, gradReq:124, graduated:false, lv:1, xp:0, xpNext:5, kills:0, credits:0,
-pen:1, evolved:false, skill:{ mid:0, ult:0, zone:0 }, baseDmg:13, baseFire:2.2, build:[], mesh, faceAng:0, walkPh:0, shotStyle:"binary", spec:"balance", crit:0.12, gauge:0, stock:0, zoneT:0, zoneTick:0, credF:0, stage:0, clearedStage:-1, year:0, yearPlan:null, yearCum:null, retained:0, bossFails:0, totalRetained:0, yearT:120, orbit:0, kouhai:0, fusen:0, collector:0, zoneX:0, zoneZ:0, gradBase:124, hurtCd:0, regen:0.6, xpMul:1, ultMul:1, armor:0, fireBuff:0, speedBuff:0, speedMul:1, attrColor:0xffd94d, attrCss:"#ffd94d", attrName:"黄金", attrMat:null
+projSpeed:34, projCount:1, punchT:0, punchArm:0, magnet:3.2, magnetLv:0, gaugeLv:0, gaugeMul:1, hpUpLv:0, speedBase:1, spdLv:0, regenLv:0, critLv:0, reachLv:0, xpLv:0, ultPow:0, ultPowLv:0, gradReq:100, graduated:false, lv:1, xp:0, xpNext:5, kills:0, credits:0,
+pen:1, evolved:false, skill:{ mid:0, ult:0, zone:0 }, baseDmg:13, baseFire:2.2, build:[], mesh, faceAng:0, walkPh:0, shotStyle:"binary", spec:"balance", crit:0.12, gauge:0, stock:0, zoneT:0, zoneTick:0, credF:0, stage:0, clearedStage:-1, year:0, yearPlan:null, yearCum:null, retained:0, bossFails:0, totalRetained:0, yearT:120, orbit:0, kouhai:0, fusen:0, collector:0, zoneX:0, zoneZ:0, gradBase:100, hurtCd:0, regen:0.6, xpMul:1, ultMul:1, armor:0, fireBuff:0, speedBuff:0, speedMul:1, attrColor:0xffd94d, attrCss:"#ffd94d", attrName:"黄金", attrMat:null
 };
 }
 
@@ -5068,7 +5068,7 @@ const facAttrName = attr.name;
 let spKey = null;
 if(spRec){ spKey = typeof SP_SKILLS[spName] === "string"? SP_SKILLS[spName].slice(1): spName; attrKey = "sp"; attr = { name: spRec.a, color: parseInt(spRec.c.slice(1), 16), css: spRec.c }; ultDef = spRec.u; }
 const totalC = gradReqOf(d.univ, d.fac, d.dep);
-const yrs = totalC >= 180? 6: 4;
+const yrs = totalC >= 150? 6: 4;
 const baseC = Math.floor(totalC / yrs); let remC = totalC - baseC * yrs;
 const plan = [];
 for(let yi = 0; yi < yrs; yi++){ const v = baseC + (yi < remC? 1: 0) + Math.floor(rand() * 11) - 5; plan.push(Math.max(18, v)); }
@@ -6232,7 +6232,7 @@ if(!player.graduated && player.credits >= player.gradReq) graduate();
 function failYearBoss(){
 yearBoss = false;
 player.bossFails = (player.bossFails || 0) + 1;
-const base = player.year > 0? player.yearCum[player.year - 1]: (player.stage === 0? 0: player.gradBase + (player.stage === 2? 30: 0));
+const base = player.year > 0? player.yearCum[player.year - 1]: (player.stage === 0? 0: player.gradBase + (player.stage === 2? 24: 0));
 player.credF = base; player.credits = Math.floor(player.credF);
 for(const e of enemies){ if(e.mesh && e.mesh.group) scene.remove(e.mesh.group); }
 enemies.length = 0; bosses.length = 0;
@@ -6876,7 +6876,7 @@ updateHud();
 function updateHud(){
 const yearName = player.yearPlan? (player.stage === 0? (player.year + 1 + player.retained) + "回生": (player.stage === 1? "修士": "博士") + (player.year + 1 + player.retained) + "年"): ["学部", "修士課程", "博士課程"][player.stage];
 hudLv.innerHTML = "レベル " + player.lv + "<small>" + yearName + "</small>";
-if(player.yearPlan){ hudProg.textContent = (player.credits - (player.year > 0? player.yearCum[player.year - 1]: player.stage === 0? 0: player.gradBase + (player.stage === 2? 30: 0))) + " / " + player.yearPlan[player.year] + " 単位（計" + player.credits + "）"; const yt = Math.max(0, Math.ceil(player.yearT)); hudTimer.textContent = "⌛ " + Math.floor(yt / 60) + ":" + String(yt % 60).padStart(2, "0"); hudTimer.classList.toggle("danger", player.yearT < 20); if(yearBoss){ hudTimer.textContent = "⚔ ボス戦"; hudTimer.classList.add("danger"); } }
+if(player.yearPlan){ hudProg.textContent = (player.credits - (player.year > 0? player.yearCum[player.year - 1]: player.stage === 0? 0: player.gradBase + (player.stage === 2? 24: 0))) + " / " + player.yearPlan[player.year] + " 単位（計" + player.credits + "）"; const yt = Math.max(0, Math.ceil(player.yearT)); hudTimer.textContent = "⌛ " + Math.floor(yt / 60) + ":" + String(yt % 60).padStart(2, "0"); hudTimer.classList.toggle("danger", player.yearT < 20); if(yearBoss){ hudTimer.textContent = "⚔ ボス戦"; hudTimer.classList.add("danger"); } }
 else { hudProg.textContent = player.credits + " / " + player.gradReq + " 単位"; hudTimer.textContent = ""; }
 const m = Math.floor(elapsed/60), s = Math.floor(elapsed%60);
 hudTime.textContent = m + ":" + String(s).padStart(2,"0");
@@ -6972,7 +6972,7 @@ rerollsLeft = 1; updateRerollBtn();
 $("levelup-screen").classList.remove("hidden");
 }
 
-function stageReq(st){ const b = player.gradBase || 124; return st === 0? b: st === 1? b + 30: b + 60; }
+function stageReq(st){ const b = player.gradBase || 100; return st === 0? b: st === 1? b + 24: b + 48; }
 function openAdvance(){
 state = "advance";
 const next = ["修士課程", "博士課程"][player.stage];
@@ -6988,8 +6988,8 @@ refreshPlayerLook();
 player.gradReq = stageReq(player.stage);
 player.graduated = false;
 player.finale = false;
-if(player.stage === 1){ player.yearPlan = [15, 15]; player.yearCum = [player.gradBase + 15, player.gradBase + 30]; }
-else { player.yearPlan = [10, 10, 10]; player.yearCum = [player.gradBase + 40, player.gradBase + 50, player.gradBase + 60]; }
+if(player.stage === 1){ player.yearPlan = [12, 12]; player.yearCum = [player.gradBase + 12, player.gradBase + 24]; }
+else { player.yearPlan = [8, 8, 8]; player.yearCum = [player.gradBase + 32, player.gradBase + 40, player.gradBase + 48]; }
 player.year = 0; player.retained = 0; player.yearT = YEAR_LIMIT;
 player.hp = player.maxhp;
 player.ultPow += 0.12;
@@ -8770,7 +8770,8 @@ const REQ_MAP = {
 "国際信州学院大学|国際観光学部|日本観光学科": 124,
 "国際信州学院大学|国際観光学部|観光地理学科": 124
 };
-function gradReqOf(univ, fac, dep){ const k = univ + "|" + fac + "|" + dep; if(REQ_MAP[k]) return REQ_MAP[k]; const fd = fac + dep; if(/看護|保健学科|栄養|リハビリ|放射線|検査/.test(dep)) return 130; if(/医学|歯学|薬学|獣医/.test(fd)) return 200; if(/教育/.test(fd)) return 124; if(/理学|工学|情報|農学|水産|海洋|理工/.test(fd)) return 128; return 124; }
+// ---------- v293 1プレイ短縮：卒業要件・年次単位目標を×0.8に（gradReqOfで一括スケール、プラン/卒業要件/表示はすべて連動） ----------
+function gradReqOf(univ, fac, dep){ const k = univ + "|" + fac + "|" + dep; const fd = fac + dep; let r; if(REQ_MAP[k]) r = REQ_MAP[k]; else if(/看護|保健学科|栄養|リハビリ|放射線|検査/.test(dep)) r = 130; else if(/医学|歯学|薬学|獣医/.test(fd)) r = 200; else if(/教育/.test(fd)) r = 124; else if(/理学|工学|情報|農学|水産|海洋|理工/.test(fd)) r = 128; else r = 124; return Math.max(60, Math.ceil(r * 0.8)); }
 function diagEffH(d){ return d && d.sp? effH(d) + 30: effH(d); }
 function applyDiag(){
 if(currentDiag){
@@ -8792,8 +8793,8 @@ player.regen += (bc.regen || 0) * 0.12 * bf;
 player.xpMul += (bc.xp || 0) * 0.06 * bf;
 player.dmg = Math.round(player.dmg * (1 + ((bc.dmg || 0) * 0.04 + (bc.base || 0) * 0.02) * bf));
 }
-player.gradReq = currentDiag? gradReqOf(currentDiag.univ, currentDiag.fac, currentDiag.dep): 124; player.gradBase = player.gradReq;
-player.yearPlan = (currentDiag && currentDiag.plan? currentDiag.plan: [31, 31, 31, 31]);
+player.gradReq = currentDiag? gradReqOf(currentDiag.univ, currentDiag.fac, currentDiag.dep): 100; player.gradBase = player.gradReq;
+player.yearPlan = (currentDiag && currentDiag.plan? currentDiag.plan: [25, 25, 25, 25]);
 player.yearCum = []; { let acc = 0; for(const v of player.yearPlan){ acc += v; player.yearCum.push(acc); } }
 player.gradReq = player.yearCum[player.yearCum.length - 1]; player.gradBase = player.gradReq;
 player.year = 0;
