@@ -15,11 +15,13 @@
   .kicker{color:var(--acc);letter-spacing:.45em;font-size:9px;text-align:center;text-indent:.45em;font-weight:700}
   h1.title{font-size:clamp(20px,6vw,30px);font-weight:900;line-height:1.15;text-align:center;letter-spacing:.03em;background:linear-gradient(180deg,#fff 25%,#7fdcff 95%);-webkit-background-clip:text;background-clip:text;color:transparent;margin:1px 0 2px}
   .sub{color:#c3d5ef;font-size:11px;line-height:1.45;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .panel{background:linear-gradient(180deg,rgba(21,42,76,.88),rgba(10,24,48,.92));border:1px solid rgba(126,196,255,.28);border-radius:14px;padding:10px;box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:6px;min-height:0}
+  .panel{background:linear-gradient(180deg,rgba(21,42,76,.88),rgba(10,24,48,.92));border:1px solid rgba(126,196,255,.28);border-radius:14px;padding:10px;box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:6px;min-height:0;flex:1}
   .statusrow{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
   #dataStatus{font-size:11px;color:var(--sun);font-weight:700;line-height:1.4}
   .legend{font-size:9.5px;color:var(--mut);line-height:1.4}
-  #regionMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:clamp(27px,3.7dvh,38px);gap:3px;flex:none}
+  #regionMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:minmax(27px,1fr);gap:3px;flex:1}
+  #homePanel>*{flex:none}
+  #homePanel>#regionMap{flex:1}
   .todaybox{font-size:10px;color:var(--mut);line-height:1.55;font-weight:700;background:rgba(16,34,64,.45);border:1px solid rgba(126,196,255,.18);border-radius:9px;padding:4px 8px}
   .todaybox b{color:var(--ink)}
   .titem{display:inline-block;white-space:nowrap;margin-right:10px}
@@ -61,10 +63,16 @@
   .hpbar{height:13px;background:rgba(0,0,0,.55);border:1px solid rgba(234,244,255,.3);border-radius:999px;overflow:hidden;margin-top:4px}
   .hpfill{height:100%;background:linear-gradient(90deg,#2bb673,var(--good));transition:width .15s}
   .hpfill.low{background:linear-gradient(90deg,#e0483e,var(--bad))}
-  .hpnum{font-size:10.5px;color:var(--ink);font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hpnum{font-size:10px;color:var(--ink);font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .loglabel{font-size:10.5px;color:var(--mut);font-weight:700;letter-spacing:.1em}
-  #log{background:rgba(4,10,24,.65);border:1px solid rgba(126,196,255,.18);border-radius:10px;padding:6px 9px;height:64px;overflow-y:auto;font-size:11.5px;line-height:1.55;white-space:pre-wrap}
-  .controls{display:flex;gap:6px;flex-wrap:nowrap}
+  #log{background:rgba(4,10,24,.65);border:1px solid rgba(126,196,255,.18);border-radius:10px;padding:6px 9px;flex:1 1 auto;min-height:48px;overflow-y:auto;font-size:11.5px;line-height:1.55;white-space:pre-wrap}
+  #battlePanel>*{flex:none}
+  #battlePanel>#log{flex:1 1 auto}
+  .controls{display:flex;gap:6px;flex-wrap:wrap}
+  #battlePanel .controls button.sub2{white-space:nowrap;flex:1}
+  #battlePanel .cheerhint{flex:1 1 100%;margin-left:0}
+  #resultPanel .controls button.sub2{white-space:nowrap;font-size:11px;padding:6px 8px}
+  #resultPanel #copyBtn{margin-top:auto}
   #skillBanner{text-align:center;font-size:clamp(16px,4.6vw,22px);font-weight:900;letter-spacing:.02em;color:#aee6ff;text-shadow:0 0 16px rgba(95,212,255,.65),0 2px 6px #000;min-height:26px;opacity:0;transform:scale(.92);transition:opacity .12s,transform .12s}
   #skillBanner.show{opacity:1;transform:scale(1)}
   #roundTitle{display:block;width:fit-content;max-width:100%;margin:0 auto;background:rgba(10,24,48,.92);border:1px solid rgba(95,212,255,.5);border-radius:999px;padding:4px 14px;font-size:13px;font-weight:900;color:var(--ink);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -76,7 +84,7 @@
   #resultPanel .big{font-size:clamp(26px,7.6vw,44px);font-weight:900;line-height:1.2;letter-spacing:.02em;background:linear-gradient(180deg,#fff 20%,#7fdcff 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
   .skyline{height:3px;background:linear-gradient(90deg,transparent,var(--acc),transparent);border-radius:2px}
   .summarybox{border:1px solid rgba(126,196,255,.28);border-radius:10px;padding:8px 12px;background:rgba(16,34,64,.5);text-align:left;line-height:1.65;font-size:12px;color:#c3d5ef;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
-  #shareText{width:100%;background:rgba(4,10,24,.65);color:var(--ink);border:1px solid rgba(126,196,255,.25);border-radius:10px;padding:8px;font-size:12px;height:52px;font-family:inherit;resize:none}
+  #shareText{width:100%;background:rgba(4,10,24,.65);color:var(--ink);border:1px solid rgba(126,196,255,.25);border-radius:10px;padding:8px;font-size:12px;line-height:1.5;height:72px;font-family:inherit;resize:none}
   .credit{text-align:right;color:var(--mut);font-size:9px;line-height:1.4;flex:none}
   /* 音ボタンとタイトルが絶対に重ならないよう、キッカーとタイトルだけボタン幅を避ける（サブ文はボタンの下に来るので全幅） */
   .kicker,h1.title{margin-right:118px}
@@ -103,7 +111,7 @@
   #resultPanel{position:relative;overflow:hidden}
   #confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
   .confetti-pc{position:absolute;top:-14px;width:8px;height:13px;opacity:.95;animation:cfall linear forwards}
-  @keyframes cfall{to{transform:translateY(560px) rotate(720deg);opacity:.7}}
+  @keyframes cfall{to{transform:translateY(560px) rotate(720deg);opacity:0}}
   #vsOverlay{position:fixed;inset:0;z-index:55;background:rgba(2,8,20,.72);display:flex;align-items:center;justify-content:center;padding:12px}
   #vsOverlay.hidden{display:none}
   .vssheet{width:min(680px,100%);background:linear-gradient(180deg,rgba(21,42,76,.97),rgba(10,24,48,.98));border:1px solid rgba(126,196,255,.45);border-radius:16px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
@@ -135,6 +143,7 @@
   .bk-seg.bk-done{color:#3fe0a0;border-color:rgba(63,224,160,.55)}
   .bk-seg.bk-now{color:#ffd94d;border-color:rgba(255,217,77,.65)}
   .bk-sep{align-self:center;color:var(--mut);flex:none}
+  #bracketBox{display:block}
   #bracketBox .bk-seg{display:inline-block;margin:1px 0}
   #powerBox .pwme{color:#ffd94d;text-shadow:0 0 8px rgba(255,180,0,.5)}
   #bestLine{font-size:10.5px;color:var(--mut);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -217,7 +226,7 @@
     <p class="summarybox" id="highlightBox"></p>
     <textarea id="shareText" readonly></textarea>
     <button class="main" id="copyBtn">📋 X共有用テキストをコピー</button>
-    <div class="controls"><button class="sub2" id="cardBtn">🖼️ 結果カード画像を保存</button><button class="sub2" id="rematchBtn">🔁 同じ県でもう一度</button><button class="sub2 ghost" id="againBtn">もう一度遊ぶ</button></div>
+    <div class="controls"><button class="sub2" id="cardBtn">🖼️ 結果カードを保存</button><button class="sub2" id="rematchBtn">🔁 同じ県でもう一度</button><button class="sub2 ghost" id="againBtn">もう一度遊ぶ</button></div>
   </div>
 
   <div id="vsOverlay" class="hidden">
@@ -1031,7 +1040,7 @@ function updateHp(){
   const set=(f,bar,num)=>{ const p=Math.max(0,Math.round(f.hp/f.maxHp*100));
     document.getElementById(bar).style.width=p+"%";
     document.getElementById(bar).className="hpfill"+(p<=30?" low":"");
-    document.getElementById(num).textContent="HP "+Math.max(0,Math.ceil(f.hp))+" / "+f.maxHp+"（攻"+f.atk+" 防"+f.def+" 速"+f.spd+"）"; };
+    document.getElementById(num).textContent="HP "+Math.max(0,Math.ceil(f.hp))+"/"+f.maxHp+" 攻"+f.atk+" 防"+f.def+" 速"+f.spd; };
   document.getElementById("nameA").textContent="🟦 "+b.me.name+"（自分）";
   document.getElementById("nameB").textContent="🟥 "+b.en.name+"（会場）";
   set(b.me,"hpA","hpNumA"); set(b.en,"hpB","hpNumB");
