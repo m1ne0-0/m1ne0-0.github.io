@@ -16,17 +16,19 @@
   h1.title{font-size:clamp(20px,6vw,30px);font-weight:900;line-height:1.15;text-align:center;letter-spacing:.03em;background:linear-gradient(180deg,#fff 25%,#7fdcff 95%);-webkit-background-clip:text;background-clip:text;color:transparent;margin:1px 0 2px}
   .sub{color:#c3d5ef;font-size:11px;line-height:1.45;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .panel{background:linear-gradient(180deg,rgba(21,42,76,.88),rgba(10,24,48,.92));border:1px solid rgba(126,196,255,.28);border-radius:14px;padding:10px;box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:6px;min-height:0}
-  .statusrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  #dataStatus{font-size:11px;color:var(--sun);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .legend{font-size:9.5px;color:var(--mut);white-space:nowrap}
-  #regionMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:clamp(20px,2.9dvh,28px);gap:3px;flex:none}
-  .todaybox{font-size:10px;color:var(--mut);line-height:1.5;font-weight:700;background:rgba(16,34,64,.45);border:1px solid rgba(126,196,255,.18);border-radius:9px;padding:4px 8px}
+  .statusrow{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+  #dataStatus{font-size:11px;color:var(--sun);font-weight:700;line-height:1.4}
+  .legend{font-size:9.5px;color:var(--mut);line-height:1.4}
+  #regionMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:clamp(27px,3.7dvh,38px);gap:3px;flex:none}
+  .todaybox{font-size:10px;color:var(--mut);line-height:1.55;font-weight:700;background:rgba(16,34,64,.45);border:1px solid rgba(126,196,255,.18);border-radius:9px;padding:4px 8px}
   .todaybox b{color:var(--ink)}
-  .rblock{border:1.5px solid rgba(255,255,255,.4);border-radius:10px;color:#07263f;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:2px;box-shadow:0 3px 10px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .08s,box-shadow .12s,filter .12s}
+  .titem{display:inline-block;white-space:nowrap;margin-right:10px}
+  .titem:last-child{margin-right:0}
+  .rblock{border:1.5px solid rgba(255,255,255,.4);border-radius:10px;color:#07263f;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:2px;overflow:hidden;min-width:0;box-shadow:0 3px 10px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .08s,box-shadow .12s,filter .12s}
   .rblock:hover{filter:brightness(1.08)}
   .rblock:active{transform:scale(.96)}
-  .rblock .rn{font-size:clamp(12px,3.6vw,17px);font-weight:900;pointer-events:none;letter-spacing:.02em}
-  .rblock .rt{font-size:clamp(9px,2.6vw,11px);font-weight:700;opacity:.85;pointer-events:none}
+  .rblock .rn{font-size:clamp(12px,3.4vw,17px);font-weight:900;pointer-events:none;letter-spacing:.02em;white-space:nowrap}
+  .rblock .rt{font-size:clamp(8.5px,2.3vw,10.5px);font-weight:700;opacity:.85;pointer-events:none;white-space:nowrap;letter-spacing:0}
   .rblock.sel{box-shadow:0 0 0 2px #fff,0 0 16px rgba(95,212,255,.85)}
   .popwrap{position:fixed;inset:0;z-index:50;background:rgba(2,8,20,.62);display:flex;align-items:flex-end;justify-content:center}
   .popsheet{width:min(860px,100%);max-height:72dvh;overflow-y:auto;background:linear-gradient(180deg,rgba(21,42,76,.97),rgba(10,24,48,.98));border:1px solid rgba(126,196,255,.4);border-bottom:none;border-radius:18px 18px 0 0;padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 34px rgba(0,0,0,.55)}
@@ -75,7 +77,14 @@
   .skyline{height:3px;background:linear-gradient(90deg,transparent,var(--acc),transparent);border-radius:2px}
   .summarybox{border:1px solid rgba(126,196,255,.28);border-radius:10px;padding:8px 12px;background:rgba(16,34,64,.5);text-align:left;line-height:1.65;font-size:12px;color:#c3d5ef;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
   #shareText{width:100%;background:rgba(4,10,24,.65);color:var(--ink);border:1px solid rgba(126,196,255,.25);border-radius:10px;padding:8px;font-size:12px;height:52px;font-family:inherit;resize:none}
-  .credit{text-align:right;color:var(--mut);font-size:9.5px;flex:none}
+  .credit{text-align:right;color:var(--mut);font-size:9px;line-height:1.4;flex:none}
+  /* 音ボタンとタイトルが絶対に重ならないよう、キッカーとタイトルだけボタン幅を避ける（サブ文はボタンの下に来るので全幅） */
+  .kicker,h1.title{margin-right:118px}
+  .rblock .rn-s{font-size:11px;letter-spacing:0}
+  #battlePanel,#resultPanel{margin-top:30px}
+  .vsbar{height:6px;background:rgba(0,0,0,.5);border-radius:99px;overflow:hidden;margin-top:11px}
+  #vsBarFill{height:100%;width:100%;background:linear-gradient(90deg,#5fd4ff,#ffd94d)}
+  #vsGoBtn{margin-top:10px;padding:9px 20px;font-size:14.5px}
   #telop{text-align:center;font-size:clamp(13px,3.8vw,17px);font-weight:900;color:#ffe9a8;text-shadow:0 0 12px rgba(255,196,107,.7),0 2px 4px #000;min-height:20px;opacity:0;transform:translateY(-3px);transition:opacity .15s,transform .15s}
   #telop.show{opacity:1;transform:none}
   .feverrow{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:900;color:var(--mut)}
@@ -219,7 +228,9 @@
         <div class="vscol" id="vsColB"></div>
       </div>
       <div class="vspred" id="vsPred"></div>
-      <div class="vstap">タップで即開始</div>
+      <div class="vsbar"><div id="vsBarFill"></div></div>
+      <button class="main" id="vsGoBtn">▶ タップでバトル開始</button>
+      <div class="vstap">約2.4秒で自動開始 ／ 長押し中はタイマーが止まります</div>
     </div>
   </div>
 
@@ -230,7 +241,7 @@
     </div>
   </div>
 
-  <div class="credit">Weather data: Open-Meteo.com (CC BY 4.0) / 取得できない場合は季節標準値で遊べます</div>
+  <div class="credit">Weather data: Open-Meteo.com (CC BY 4.0)／取得失敗時は季節標準値</div>
 </div>
 
 <script>
@@ -469,9 +480,9 @@ async function loadWeather(){
         min:d.daily.temperature_2m_min[0],code:d.current.weather_code,
         wind:d.current.wind_speed_10m,hum:d.current.relative_humidity_2m,fallback:false};
     });
-    st.textContent="✅ 今日の実データで対戦中（Open-Meteo）";
+    st.textContent="✅ 今日の実データで対戦中";
   }catch(e){
-    st.textContent="⚠️ 天気を取得できなかったため、季節標準値で対戦します";
+    st.textContent="⚠️ 天気を取得できず、季節標準値で対戦中";
   }
   renderGrid();
 }
@@ -556,13 +567,13 @@ function simMatch(awayName, homeName){
 /* 地方ブロック配置（grid-area: row-start / col-start / row-end / col-end、11列グリッドに日本列島の形で配置） */
 const REGION_POS={
   "hokkaido":"1 / 9 / 3 / 12",
-  "tohoku":"3 / 9 / 6 / 12",
-  "kanto":"6 / 9 / 9 / 12",
-  "chubu":"4 / 7 / 8 / 9",
-  "kinki":"6 / 5 / 8 / 7",
-  "chugoku":"6 / 2 / 8 / 5",
-  "shikoku":"8 / 3 / 9 / 6",
-  "kyushu":"8 / 1 / 13 / 3"
+  "tohoku":"3 / 9 / 5 / 12",
+  "kanto":"5 / 9 / 8 / 12",
+  "chubu":"3 / 6 / 7 / 9",
+  "kinki":"5 / 3 / 7 / 6",
+  "chugoku":"4 / 1 / 6 / 3",
+  "shikoku":"7 / 3 / 9 / 7",
+  "kyushu":"6 / 1 / 10 / 3"
 };
 const REGIONS=[
   {id:"hokkaido",label:"北海道",prefs:["北海道"]},
@@ -586,7 +597,10 @@ function renderRegionMap(){
     b.style.gridArea=REGION_POS[r.id];
     b.style.background=tempColor(avg);
     b.title=r.label+"（平均 "+Math.round(avg)+"℃）";
-    b.innerHTML="<span class='rn'>"+r.label+"</span><span class='rt'>平均 "+Math.round(avg)+"℃ ・ "+r.prefs.length+"県 ›</span>";
+    const posParts=REGION_POS[r.id].split("/");
+    const colsW=parseInt(posParts[3],10)-parseInt(posParts[1],10);
+    const rtTxt= colsW<=2 ? (Math.round(avg)+"℃・"+r.prefs.length+"県›") : ("平均"+Math.round(avg)+"℃・"+r.prefs.length+"県›");
+    b.innerHTML="<span class='rn"+(r.label.length>=5?" rn-s":"")+"'>"+r.label+"</span><span class='rt'>"+rtTxt+"</span>";
     b.onclick=()=>openRegionPop(r.id);
     map.appendChild(b);
   });
@@ -662,10 +676,10 @@ function renderToday(){
   });
   if(!hot) return;
   box.innerHTML=
-    "🔥 今日最も暑い県 <b>"+hot.name+" "+Math.round(hot.w.temp)+"℃</b>"+
-    "　❄️ 最も寒い県 <b>"+cold.name+" "+Math.round(cold.w.temp)+"℃</b><br>"+
-    "🌪️ 風が最強の県 <b>"+windy.name+" "+Math.round(windy.w.wind)+"km/h</b>"+
-    "　"+WLABEL[wKind(hot.w.code)]+"の"+hot.name+"／"+WLABEL[wKind(cold.w.code)]+"の"+cold.name+"に注目！";
+    "<span class='titem'>🔥 今日最も暑い県 <b>"+hot.name+" "+Math.round(hot.w.temp)+"℃</b></span>"+
+    "<span class='titem'>❄️ 最も寒い県 <b>"+cold.name+" "+Math.round(cold.w.temp)+"℃</b></span>"+
+    "<span class='titem'>🌪️ 風が最強の県 <b>"+windy.name+" "+Math.round(windy.w.wind)+"km/h</b></span>"+
+    "<span class='titem'>"+WLABEL[wKind(hot.w.code)]+"の"+hot.name+"／"+WLABEL[wKind(cold.w.code)]+"の"+cold.name+"に注目！</span>";
   renderPower();
   renderBestLine();
 }
@@ -674,7 +688,7 @@ function renderPower(){
   const box=document.getElementById("powerBox"); if(!box) return;
   const arr=PREFS.map(p=>({name:p[0], pw:power(baseStats(p[0]))})).sort((a,b)=>b.pw-a.pw).slice(0,5);
   const medals=["🥇","🥈","🥉","4.","5."];
-  box.innerHTML="💪 今日のパワーランキングTOP5<br>"+arr.map((r,i)=>"<span class='"+(r.name===myPref?"pwme":"")+"'>"+medals[i]+" <b>"+r.name+"</b> "+Math.round(r.pw)+"</span>").join("　");
+  box.innerHTML="<span class='titem'>💪 今日のパワーランキングTOP5</span><br>"+arr.map((r,i)=>"<span class='titem"+(r.name===myPref?" pwme":"")+"'>"+medals[i]+" <b>"+r.name+"</b> "+Math.round(r.pw)+"</span>").join("");
 }
 /* ===== 自己ベスト（localStorage・端末内のみ。スコア/グレード/県名/称号だけを保存し個人情報は保存しない） ===== */
 const BEST_KEY="weatherTournamentBestV1";
@@ -935,8 +949,9 @@ function vsColHtml(f, mine){
   rows.forEach(r=>{ h+="<div class='vsrow'><span class='vk2'>"+r[0]+"</span><span class='vbar'><div style='width:"+Math.min(100,Math.round(r[1]/r[2]*100))+"%;background:"+(mine?"#3fa9ff":"#ff5d73")+"'></div></span><span class='vv'>"+r[1]+"</span></div>"; });
   return h;
 }
-/* VS画面: 試合前に能力値比較＋勝率予測を一瞬見せる（タップで即開始） */
-let vsTimer=null;
+/* VS画面: 試合前に能力値比較＋勝率予測を見せる（約2.4秒で自動開始／タップ即開始／長押しで一時停止） */
+let vsTimer=null, vsProgTimer=null, vsRemain=2400, vsShownAt=0, vsHold=false, vsDownAt=0;
+const VS_DURATION=2400;
 function showVS(opp, onEnd){
   const F=buildFighters(opp);
   const pm=power(F.me), pe=power(F.en);
@@ -955,9 +970,29 @@ function showVS(opp, onEnd){
   const ov=document.getElementById("vsOverlay");
   ov.classList.remove("hidden");
   let started=false;
-  const go=()=>{ if(started) return; started=true; ov.classList.add("hidden"); if(vsTimer) clearTimeout(vsTimer); startBattle(opp, onEnd, F); };
-  ov.onclick=go;
-  vsTimer=setTimeout(go, 950);
+  const go=()=>{ if(started) return; started=true; ov.classList.add("hidden"); if(vsTimer) clearTimeout(vsTimer); if(vsProgTimer) clearInterval(vsProgTimer); startBattle(opp, onEnd, F); };
+  /* 残り時間プログレスバー付き自動開始（長押し中は止まる） */
+  if(vsProgTimer) clearInterval(vsProgTimer);
+  vsRemain=VS_DURATION; vsShownAt=Date.now(); vsHold=false; vsDownAt=0;
+  const fill=document.getElementById("vsBarFill");
+  if(fill) fill.style.width="100%";
+  vsProgTimer=setInterval(()=>{
+    if(started) return;
+    if(vsHold) return; // 長押し中はタイマー停止（vsShownAtは解放時に補正）
+    vsRemain=Math.max(0, VS_DURATION-(Date.now()-vsShownAt));
+    if(fill) fill.style.width=(vsRemain/VS_DURATION*100)+"%";
+    if(vsRemain<=0) go();
+  }, 50);
+  const release=()=>{ if(vsHold){ vsHold=false; vsShownAt=Date.now()-(VS_DURATION-vsRemain); } };
+  ov.onpointerdown=()=>{ vsHold=true; vsDownAt=Date.now(); };
+  ov.onpointerup=release;
+  ov.onpointercancel=release;
+  ov.onpointerleave=release;
+  ov.onclick=(e)=>{
+    if(e.target && e.target.closest && e.target.closest("#vsGoBtn")){ go(); return; }
+    if(vsDownAt && Date.now()-vsDownAt>350) return; // 長押しだった場合は開始しない（pointerdownを伴わないクリックは通常タップとして扱う）
+    go();
+  };
 }
 function startBattle(opp, onEnd, F){
   F=F||buildFighters(opp);
