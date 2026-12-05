@@ -93,6 +93,26 @@
   #confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
   .confetti-pc{position:absolute;top:-14px;width:8px;height:13px;opacity:.95;animation:cfall linear forwards}
   @keyframes cfall{to{transform:translateY(560px) rotate(720deg);opacity:.7}}
+  #vsOverlay{position:fixed;inset:0;z-index:55;background:rgba(2,8,20,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+  #vsOverlay.hidden{display:none}
+  .vssheet{width:min(680px,100%);background:linear-gradient(180deg,rgba(21,42,76,.97),rgba(10,24,48,.98));border:1px solid rgba(126,196,255,.45);border-radius:16px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+  .vstitle{text-align:center;font-size:clamp(18px,5.4vw,26px);font-weight:900;color:#fff;letter-spacing:.06em}
+  .vscols{display:flex;gap:10px;margin-top:10px}
+  .vscol{flex:1;background:rgba(16,34,64,.65);border:1px solid rgba(126,196,255,.25);border-radius:12px;padding:9px 10px;min-width:0}
+  .vscol .vn{font-size:16px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vscol .vt{font-size:11px;color:var(--mut);font-weight:700;margin-bottom:3px}
+  .vsrow{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--mut);font-weight:700;margin-top:4px}
+  .vsrow .vk2{width:26px;flex:none;color:var(--acc)}
+  .vsrow .vbar{flex:1;height:7px;background:rgba(0,0,0,.5);border-radius:99px;overflow:hidden}
+  .vsrow .vbar>div{height:100%}
+  .vsrow .vv{width:30px;text-align:right;color:#fff;flex:none}
+  .vspred{text-align:center;margin-top:11px;font-size:clamp(14px,4.4vw,19px);font-weight:900;color:#ffd94d;text-shadow:0 0 12px rgba(255,180,0,.55);line-height:1.45}
+  .vstap{text-align:center;font-size:10.5px;color:var(--mut);margin-top:5px;font-weight:700}
+  #skillBanner.sig{color:#ffd94d;font-size:clamp(20px,6vw,30px);text-shadow:0 0 22px rgba(255,180,0,.9),0 2px 8px #000}
+  #battlePanel.sudden{border-color:rgba(255,93,115,.8);box-shadow:0 0 26px rgba(255,60,60,.5),inset 0 0 34px rgba(255,60,60,.16)}
+  #gradeBox{font-size:15px;font-weight:900;color:#fff;line-height:1.4}
+  #gradeBox .grade{font-size:clamp(38px,11vw,58px);font-weight:900;line-height:1.05;background:linear-gradient(180deg,#fff 15%,#ffd94d 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #gradeBox .gscore{color:#ffd94d}
   .hidden{display:none}
   #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;font-family:inherit}
   #muteBtn:active{background:rgba(126,196,255,.18)}
@@ -141,12 +161,25 @@
   <div class="panel hidden" id="resultPanel">
     <div id="confetti"></div>
     <div class="big" id="resultTitle"></div>
+    <div id="gradeBox"></div>
     <div class="skyline"></div>
     <p class="summarybox" id="resultDetail"></p>
     <p class="summarybox" id="highlightBox"></p>
     <textarea id="shareText" readonly></textarea>
     <button class="main" id="copyBtn">📋 X共有用テキストをコピー</button>
     <button class="sub2 ghost" id="againBtn">もう一度遊ぶ</button>
+  </div>
+
+  <div id="vsOverlay" class="hidden">
+    <div class="vssheet">
+      <div class="vstitle" id="vsTitle">⚔️ VS</div>
+      <div class="vscols">
+        <div class="vscol" id="vsColA"></div>
+        <div class="vscol" id="vsColB"></div>
+      </div>
+      <div class="vspred" id="vsPred"></div>
+      <div class="vstap">タップで即開始</div>
+    </div>
   </div>
 
   <div id="regionPop" class="popwrap hidden">
@@ -227,6 +260,9 @@ function sfxBoost(){ [659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => b
 function sfxRainbow(){ [1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, 0.12, "sine", 0.026), i * 70)); }
 function sfxEventBad(){ beep(220, 0.25, "sawtooth", 0.04, 55); setTimeout(() => beep(110, 0.3, "square", 0.03, 40), 60); }
 function sfxKO(){ beep(160, 0.5, "sawtooth", 0.05, 30); setTimeout(() => beep(70, 0.6, "triangle", 0.06, 28), 40); }
+function sfxSig(){ [392, 523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.12, "square", 0.034), i * 55)); setTimeout(() => { beep(1318, 0.32, "triangle", 0.034); beep(98, 0.4, "triangle", 0.05, 40); }, 300); }
+/* 振動フィードバック（対応端末のみ・音ありの時だけ、短く控えめに） */
+function vib(p){ if(muted) return; try{ if(navigator && navigator.vibrate) navigator.vibrate(p); }catch(e){} }
 /* 技音: 技名ハッシュ＋天気種で音が変わる */
 function skillTone(f, d, type, v, slide, delay){ setTimeout(() => beep(f, d, type, v, slide), (delay || 0) * 1000); }
 function skillSfxW(skillStr, kind){
@@ -411,6 +447,19 @@ function skillName(f){
   if(f.temp>=28) return f.name+"「熱波バーン」";
   return f.name+"「"+m[k]+"」";
 }
+/* 県固有技: 名物・名所・地名由来の大技（全47県、作品名などの固有名詞は不使用） */
+const SIG_SKILLS={
+"北海道":"流氷クラッシュ","青森":"ねぶた乱舞","岩手":"わんこそば連打","宮城":"仙台七夕ストーム","秋田":"なまはげクラッシュ",
+"山形":"さくらんぼラッシュ","福島":"赤べこチャージ","茨城":"納豆ネバネバアタック","栃木":"宇都宮餃子スマッシュ","群馬":"草津湯けむりバースト",
+"埼玉":"草加せんべい手裏剣","千葉":"落花生ボンバー","東京":"スカイツリー・スパイク","神奈川":"江ノ島ウェーブ","新潟":"佐渡金山ハンマー",
+"富山":"立山サンダー","石川":"金沢金箔プレス","福井":"恐竜クラッシュ","山梨":"甲州ぶどうボンバー","長野":"信州そば切りラッシュ",
+"岐阜":"白川郷合掌ドロップ","静岡":"富士山エラプション","愛知":"シャチホコ・ダイブ","三重":"伊賀忍者手裏剣","滋賀":"琵琶湖ウェーブ",
+"京都":"嵐山竹林斬","大阪":"たこ焼きボンバー","兵庫":"姫路城ホワイトキャノン","奈良":"大仏パーム","和歌山":"みかんボンバー",
+"鳥取":"砂丘サンドストーム","島根":"宍道湖サンセットウェーブ","岡山":"きびだんごボンバー","広島":"厳島大鳥居スラム","山口":"河豚バースト",
+"徳島":"阿波踊りラッシュ","香川":"うどんウィップ","愛媛":"道後温泉スチーム","高知":"カツオのたたき斬","福岡":"明太子ファイア",
+"佐賀":"バルーン・スカイダイブ","長崎":"カステラ・ドロップ","熊本":"阿蘇カルデラ・バースト","大分":"別府地獄スチーム","宮崎":"マンゴー・サンシャイン",
+"鹿児島":"桜島大噴火","沖縄":"シーサー・バイト"};
+function sigSkillName(f){ return f.name+"「"+(SIG_SKILLS[f.name]||"ご当地ラッシュ")+"」"; }
 /* 会場の天気特殊効果（説明文） */
 function venueEffects(venue){
   const w=W[venue], k=wKind(w.code), fx=[];
@@ -535,7 +584,7 @@ document.getElementById("startBtn").onclick=()=>{
   for(let i=others.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=others[i]; others[i]=others[j]; others[j]=t; }
   alive=[myPref].concat(others);
   round=0; myPath=[];
-  TSTAT={maxDmg:0, fever:0, events:0, comeback:false, cheer:0};
+  TSTAT={maxDmg:0, fever:0, events:0, comeback:false, cheer:0, sig:0, wins:0, lastRemain:0, sudden:0};
   document.getElementById("battlePanel").classList.remove("hidden");
   document.getElementById("resultPanel").classList.add("hidden");
   nextRound();
@@ -564,7 +613,7 @@ function nextRound(){
     setTimeout(nextRound,800); return;
   }
   const opp = myMatch[0]===myPref? myMatch[1]: myMatch[0];
-  startBattle(opp, function(winner){
+  showVS(opp, function(winner){
     next.push(winner);
     alive=next;
     if(winner!==myPref){ finish(false, opp); return; }
@@ -591,7 +640,12 @@ const TELOP={
   fever:["気温上昇！場内が沸騰する！","FEVER突入！誰にも止められない！"],
   win:["決着！今日の空はこの県のもの！","やった！地元に錦を飾った！"],
   lose:["あと一歩…空に泣いた。","この悔しさは明日の天気で返す！"],
-  event:["何かが起きる予感…！","空模様が急変した！"]
+  event:["何かが起きる予感…！","空模様が急変した！"],
+  vs:["データは語る。だが空は嘘をつかない！","勝率予測など、天気の前では紙切れ同然！"],
+  vsUnder:["下克上チャンス！ 数字をひっくり返せ！","格上だろうと関係ない、今日の空は荒れる！"],
+  sig:["出たー！ 県の誇り、固有技！","これが地元の本気だ！"],
+  sudden:["サドンデス突入！ もう逃げ場はない！","猛暑化開始…決着まで止まれない！"],
+  grade:["採点開始…今日の空模様やいかに！","結果発表！ グレードは果たして…"]
 };
 function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
 let telopTimer=null;
@@ -622,7 +676,7 @@ function startFever(){
   if(TSTAT) TSTAT.fever++;
   showBig("🌡️ FEVER TIME", 1300, true);
   showTelop(pick(TELOP.fever));
-  sfxFever(); refreshBgmTempo();
+  sfxFever(); vib([40,40,40]); refreshBgmTempo();
   logLine("🌡️ FEVER TIME突入！ "+myPref+" の攻撃が燃え上がる！");
   updateGauges();
 }
@@ -673,14 +727,48 @@ function burstConfettiCanvas(){
   for(let i=0;i<26;i++){ const a=Math.random()*Math.PI*2, sp=60+Math.random()*130;
     b.parts.push({x:b.xA, y:150, t:-Math.random()*0.2, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-60, color:cols[i%cols.length], size:3+Math.random()*3}); }
 }
-function startBattle(opp, onEnd){
+/* 対戦カード構築（順応補正＋会場の天気効果まで適用済みの2名を返す） */
+function buildFighters(opp){
   const venue=opp; // 会場は相手の県（アウェイ戦）
   const me=adapt(baseStats(myPref), W[venue].temp);
   const en=adapt(baseStats(opp), W[venue].temp);
-  const fx=venueEffects(venue);
   const vk=wKind(W[venue].code);
   if(vk==="rain") me.spd=Math.round(me.spd*0.85);
   if(vk==="snow"){ me.spd=Math.round(me.spd*0.8); en.spd=Math.round(en.spd*0.8); me.def=Math.round(me.def*1.15); en.def=Math.round(en.def*1.15); }
+  return {me:me, en:en, venue:venue, vk:vk, fx:venueEffects(venue)};
+}
+function vsColHtml(f, mine){
+  const rows=[["HP",f.hp,240],["攻撃",f.atk,140],["防御",f.def,140],["速度",f.spd,140]];
+  let h="<div class='vn'>"+(mine?"🟦 ":"🟥 ")+f.name+"</div><div class='vt'>"+Math.round(f.temp)+"℃ ・ "+WLABEL[wKind(f.code)]+"</div>";
+  rows.forEach(r=>{ h+="<div class='vsrow'><span class='vk2'>"+r[0]+"</span><span class='vbar'><div style='width:"+Math.min(100,Math.round(r[1]/r[2]*100))+"%;background:"+(mine?"#3fa9ff":"#ff5d73")+"'></div></span><span class='vv'>"+r[1]+"</span></div>"; });
+  return h;
+}
+/* VS画面: 試合前に能力値比較＋勝率予測を一瞬見せる（タップで即開始） */
+let vsTimer=null;
+function showVS(opp, onEnd){
+  const F=buildFighters(opp);
+  const pm=power(F.me), pe=power(F.en);
+  const rate=Math.max(3, Math.min(97, Math.round(pm/(pm+pe)*100)));
+  document.getElementById("vsTitle").textContent="⚔️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+" ― "+myPref+" vs "+opp;
+  document.getElementById("vsColA").innerHTML=vsColHtml(F.me, true);
+  document.getElementById("vsColB").innerHTML=vsColHtml(F.en, false);
+  let pred=myPref+" の勝率予測 "+rate+"％";
+  if(rate<45) pred+=" ― "+pick(TELOP.vsUnder);
+  else if(rate>60) pred+=" ― 優勢！ 油断は禁物";
+  else pred+=" ― 互角の好勝負！";
+  document.getElementById("vsPred").textContent=pred;
+  showTelop(rate<45? pick(TELOP.vsUnder) : pick(TELOP.vs), 1150);
+  const ov=document.getElementById("vsOverlay");
+  ov.classList.remove("hidden");
+  let started=false;
+  const go=()=>{ if(started) return; started=true; ov.classList.add("hidden"); if(vsTimer) clearTimeout(vsTimer); startBattle(opp, onEnd, F); };
+  ov.onclick=go;
+  vsTimer=setTimeout(go, 1200);
+}
+function startBattle(opp, onEnd, F){
+  F=F||buildFighters(opp);
+  const venue=F.venue, me=F.me, en=F.en, fx=F.fx, vk=F.vk;
+  document.getElementById("battlePanel").classList.remove("sudden");
   setBgmFinal(round>=ROUND_NAMES.length); // 決勝だけ重めのBGM
   document.getElementById("roundTitle").textContent="🏟️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+"　会場："+venue+"（"+WLABEL[vk]+" "+Math.round(W[venue].temp)+"℃）";
   document.getElementById("adaptBox").innerHTML=
@@ -690,7 +778,7 @@ function startBattle(opp, onEnd){
   logLine("⚔️ "+myPref+" vs "+opp+"（会場:"+venue+"）開始！");
   fx.forEach(f=>logLine(f));
   battle={me:me,en:en,opp:opp,venue:venue,onEnd:onEnd,t:0,last:Date.now(),
-    xA:110,xB:530,coolA:0,coolB:0,flashA:0,flashB:0,skillCoolA:3,skillCoolB:3,done:false,thunderT:2.5,
+    xA:110,xB:530,coolA:0,coolB:0,flashA:0,flashB:0,skillCoolA:3,skillCoolB:3,sigCoolA:5,sigCoolB:6,sudden:false,suddenT:0,done:false,thunderT:2.5,
     fever:0,feverT:0,cheer:0,cheerUsed:false,boostT:0,combo:0,comboSide:null,comboT:0,
     pops:[],parts:[],shake:0,freezeT:0,ko:false,koT:0,koWinner:null,evtT:6+Math.random()*5,rainbowT:0,
     pinchShown:false,behind:false,cameBack:false,maxDmg:0};
@@ -719,8 +807,12 @@ function dmgCalc(att,def,isSkill){
   return {d:d,crit:false};
 }
 function doAttack(att,def,isA){
-  const b=battle, isSkill=(isA? b.skillCoolA<=0 : b.skillCoolB<=0);
-  const r=dmgCalc(att,def,isSkill);
+  const b=battle;
+  const sigReady=(isA? b.sigCoolA<=0 : b.sigCoolB<=0);
+  const isSig=sigReady && Math.random()<0.16; // 県固有技は低確率で発動する大技
+  const isSkill=!isSig && (isA? b.skillCoolA<=0 : b.skillCoolB<=0);
+  const r=dmgCalc(att,def,isSkill||isSig);
+  if(isSig) r.d*=1.45; // 固有技はさらに大きめのダメージ
   if(isA&&b.boostT>0) r.d*=1.3; // 応援ブースト
   if(feverActive) r.d*= isA? 1.4 : 1.12; // フィーバー中は自県が大きく伸びる
   def.hp-=r.d;
@@ -735,26 +827,35 @@ function doAttack(att,def,isA){
   if(r.miss){
     b.pops.push({x:dx, y:dy-46, t:0, txt:"MISS", color:"#9fb0d8", size:15});
   }else{
-    b.pops.push({x:dx, y:dy-46, t:0, txt:String(Math.round(r.d)), color:isSkill? "#7fdcff" : (r.crit? "#ffd94d" : "#ffffff"), size:isSkill? 26 : (r.crit? 27 : 16)});
-    const np=isSkill? 12 : (r.crit? 10 : 6);
+    b.pops.push({x:dx, y:dy-46, t:0, txt:String(Math.round(r.d)), color:isSig? "#ffd94d" : isSkill? "#7fdcff" : (r.crit? "#ffd94d" : "#ffffff"), size:isSig? 32 : isSkill? 26 : (r.crit? 27 : 16)});
+    const np=isSig? 16 : isSkill? 12 : (r.crit? 10 : 6);
     for(let i=0;i<np;i++){ const a=Math.random()*Math.PI*2, sp=40+Math.random()*90;
-      b.parts.push({x:dx, y:dy, t:0, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-30, color:isSkill? "#7fdcff" : (r.crit? "#ffd94d" : "#cfeaff"), size:2+Math.random()*2.5}); }
+      b.parts.push({x:dx, y:dy, t:0, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-30, color:isSig? "#ffd94d" : isSkill? "#7fdcff" : (r.crit? "#ffd94d" : "#cfeaff"), size:2+Math.random()*2.5}); }
   }
   /* ヒットストップ＋シェイク */
-  b.freezeT=isSkill? 0.07 : (r.crit? 0.09 : 0.028);
-  b.shake=isSkill? 5 : (r.crit? 6 : 2);
+  b.freezeT=isSig? 0.12 : isSkill? 0.07 : (r.crit? 0.09 : 0.028);
+  b.shake=isSig? 8 : isSkill? 5 : (r.crit? 6 : 2);
   /* フィーバーゲージ */
-  if(!feverActive){ b.fever=Math.min(100, b.fever+(isSkill? 13 : (r.crit? 9 : 6))); if(b.fever>=100) startFever(); }
+  if(!feverActive){ b.fever=Math.min(100, b.fever+((isSkill||isSig)? 13 : (r.crit? 9 : 6))); if(b.fever>=100) startFever(); }
   /* ハイライト記録 */
   if(isA&&r.d>b.maxDmg) b.maxDmg=r.d;
   if(isA&&TSTAT&&r.d>TSTAT.maxDmg) TSTAT.maxDmg=Math.round(r.d);
-  if(isSkill){
+  if(isSig){
+    showBanner("🌟 "+sigSkillName(att)+"！ "+Math.round(r.d)+"ダメージ", 1500);
+    document.getElementById("skillBanner").classList.add("sig");
+    setTimeout(()=>{ document.getElementById("skillBanner").classList.remove("sig"); }, 1500);
+    sfxSig(); vib(50);
+    showTelop(pick(TELOP.sig), 1500);
+    logLine("🌟 固有技！ "+sigSkillName(att)+" → "+Math.round(r.d)+"ダメージ！");
+    if(isA){ b.sigCoolA=9+Math.random()*5; if(TSTAT) TSTAT.sig++; } else { b.sigCoolB=9+Math.random()*5; }
+    if(isA) b.skillCoolA=Math.max(b.skillCoolA,1.5); else b.skillCoolB=Math.max(b.skillCoolB,1.5);
+  }else if(isSkill){
     showBanner("💥 "+skillName(att)+"！ "+Math.round(r.d)+"ダメージ");
     skillSfxW(skillName(att), wKind(att.code));
     logLine("💥 "+skillName(att)+" → "+Math.round(r.d)+"ダメージ！");
     if(isA) b.skillCoolA=4+Math.random()*2; else b.skillCoolB=4+Math.random()*2;
   }else{
-    if(r.crit) sfxCrit(); else sfxPunch(false);
+    if(r.crit){ sfxCrit(); vib(30); } else sfxPunch(false);
     if(!isA) sfxHurt(); // 自分が食らった時
     logLine((r.miss?"💨 風で流れた！ ":r.crit?"✨ 会心！ ":"") + att.name+" の攻撃 → "+Math.round(r.d)+"ダメージ");
   }
@@ -773,6 +874,7 @@ function endBattle(winnerName){
   if(close) showTelop("接戦！ 最後まで分からない試合だった！", 2000);
   else showTelop(pick(winnerName===myPref? TELOP.win : TELOP.lose), 2000);
   if(winnerName===myPref&&b.cameBack&&TSTAT) TSTAT.comeback=true;
+  if(TSTAT&&winnerName===myPref){ TSTAT.wins++; TSTAT.lastRemain=Math.max(0, b.me.hp/b.me.maxHp); if(b.sudden) TSTAT.sudden++; }
   if(feverActive){ feverActive=false; refreshBgmTempo(); }
   if(winnerName===myPref) sfxWin(); else sfxLose();
   myPath.push(b.opp+"（会場 "+Math.round(W[b.venue].temp)+"℃）に"+(winnerName===myPref?"勝利":"敗北"));
@@ -786,7 +888,8 @@ function tick(){
   if(rdt>0.1) rdt=0.1;
   /* ヒットストップ: 一瞬止まる */
   if(b.freezeT>0){ b.freezeT-=rdt; draw(); requestAnimationFrame(tick); return; }
-  let dt=rdt*speedMul*(b.ko? 0.22 : 1); b.t+=dt;
+  const roundMul=1+(round-1)*0.08; // ラウンドが進むほど試合テンポを少しずつ上げる
+  let dt=rdt*speedMul*roundMul*(b.ko? 0.22 : 1); b.t+=dt;
   const vk=wKind(W[b.venue].code);
   /* 猛暑の消耗 */
   if(W[b.venue].temp>=28){ b.me.hp-=dt*1; b.en.hp-=dt*1; }
@@ -814,12 +917,29 @@ function tick(){
   b.xA=Math.min(mid-46,b.xA+dt*b.me.spd*0.9);
   b.xB=Math.max(mid+46,b.xB-dt*b.en.spd*0.9);
   /* 攻撃クールダウン（速度が高いほど速く打てる） */
-  b.coolA-=dt; b.coolB-=dt; b.skillCoolA-=dt; b.skillCoolB-=dt;
+  b.coolA-=dt; b.coolB-=dt; b.skillCoolA-=dt; b.skillCoolB-=dt; b.sigCoolA-=dt; b.sigCoolB-=dt;
   if(feverActive) b.skillCoolA-=dt*0.9; // フィーバー中は自県の技が速く回る
   if(b.coolA<=0&&b.xA>=mid-48){ doAttack(b.me,b.en,true); b.coolA=Math.max(0.28, 34/b.me.spd); }
   if(b.coolB<=0&&b.xB<=mid+48){ doAttack(b.en,b.me,false); b.coolB=Math.max(0.28, 34/b.en.spd); }
   if(b.flashA>0)b.flashA-=dt; if(b.flashB>0)b.flashB-=dt;
-  updateHp(); draw();
+  updateHp();
+  /* サドンデス: 28秒で決着しなければ猛暑化し、両者HPが徐々に減って必ずKO決着になる */
+  if(!b.ko&&!b.sudden&&b.t>28){
+    b.sudden=true;
+    document.getElementById("battlePanel").classList.add("sudden");
+    showBig("🥵 サドンデス", 1200, true);
+    showTelop(pick(TELOP.sudden), 2000);
+    sfxEventBad(); vib([60,40,60]);
+    logLine("🥵 サドンデス突入！ 猛暑化で両者のHPが削れていく…");
+  }
+  if(b.sudden&&!b.ko){
+    b.suddenT+=dt;
+    b.me.hp-=(b.me.maxHp*0.03+b.suddenT*1.2)*dt;
+    b.en.hp-=(b.en.maxHp*0.03+b.suddenT*1.2)*dt;
+    if(Math.random()<dt*2) b.pops.push({x:b.xA+(Math.random()*70-35), y:108, t:0, txt:"🥵", color:"#ff9a3d", size:14});
+    updateHp();
+  }
+  draw();
   /* KOスローモーション */
   if(b.ko){ b.koT-=rdt; if(b.koT<=0){ endBattle(b.koWinner); return; } requestAnimationFrame(tick); return; }
   if(b.me.hp<=0||b.en.hp<=0){
@@ -828,12 +948,11 @@ function tick(){
     const close2=Math.max(0, wf2.hp)/wf2.maxHp<=0.15;
     b.ko=true; b.koT=0.95; b.koWinner=wname;
     showBig(wname===myPref? (close2? "接戦の末、勝ち！🏆" : "勝ち！🏆") : "敗北…", 950);
-    sfxKO();
+    sfxKO(); vib([80,50,120]);
     if(wname===myPref){ setTimeout(sfxWin, 250); burstConfettiCanvas(); }
     logLine(close2? "🔥 接戦！ 残りHPわずかで決着" : "🏁 決着！");
     draw(); requestAnimationFrame(tick); return;
   }
-  if(b.t>28){ endBattle(b.me.hp/b.me.maxHp>=b.en.hp/b.en.maxHp? b.me.name:b.en.name); return; } // 28秒で判定
   requestAnimationFrame(tick);
 }
 function draw(){
@@ -845,6 +964,7 @@ function draw(){
   ctx.fillStyle= vk==="snow"?"#233654": vk==="rain"?"#16263f": vk==="thunder"?"#241a3d":"#182747";
   ctx.fillRect(-14,-14,cv.width+28,cv.height-46);
   if(feverActive){ ctx.fillStyle="rgba(255,90,40,.20)"; ctx.fillRect(-14,-14,cv.width+28,cv.height-46); }
+  if(b.sudden){ ctx.fillStyle="rgba(255,40,30,"+(0.17+0.06*Math.sin(b.t*6)).toFixed(3)+")"; ctx.fillRect(-14,-14,cv.width+28,cv.height-46); }
   ctx.fillStyle="#0e2a1c"; ctx.fillRect(-14,cv.height-60,cv.width+28,74);
   ctx.fillStyle="#ffffff"; ctx.font="13px sans-serif";
   ctx.fillText("会場:"+b.venue+" "+WLABEL[vk]+" "+Math.round(W[b.venue].temp)+"℃（風速"+Math.round(W[b.venue].wind)+"km/h）",12,22);
@@ -945,9 +1065,19 @@ function finish(won, lostTo){
     hl.push("気象イベント "+TSTAT.events+"回");
     if(TSTAT.comeback) hl.push("逆転勝利あり🔥");
     if(TSTAT.cheer>0) hl.push("応援ブースト "+TSTAT.cheer+"回");
+    if(TSTAT.sig>0) hl.push("固有技 "+TSTAT.sig+"回");
+    if(TSTAT.sudden>0) hl.push("サドンデス勝利 "+TSTAT.sudden+"回");
     share+="｜ハイライト: 最大"+TSTAT.maxDmg+"ダメ・FEVER"+TSTAT.fever+"回"+(TSTAT.comeback? "・逆転勝利！":"");
   }
   document.getElementById("highlightBox").textContent="🎬 今日のハイライト: "+(hl.length? hl.join(" ／ ") : "―");
+  /* スコアとグレード（残HP・最大ダメージ・フィーバー・イベント・応援・固有技などから算出） */
+  if(TSTAT){
+    const score=Math.round(TSTAT.wins*300 + TSTAT.maxDmg*2 + TSTAT.fever*150 + TSTAT.events*40 + TSTAT.cheer*120 + TSTAT.sig*100 + (TSTAT.comeback?250:0) + TSTAT.sudden*150 + (won?500:0) + TSTAT.lastRemain*200);
+    const grade= score>=3000? "S" : score>=2100? "A" : score>=1200? "B" : "C";
+    document.getElementById("gradeBox").innerHTML="グレード <span class='grade'>"+grade+"</span>　スコア <span class='gscore'>"+score.toLocaleString()+"</span> 点";
+    share+="｜スコア "+score.toLocaleString()+"（グレード"+grade+"）";
+    showTelop(pick(TELOP.grade), 1800);
+  }
   document.getElementById("shareText").value=share;
   window.scrollTo({top:0});
 }
