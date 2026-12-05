@@ -118,6 +118,22 @@
   #gradeBox{font-size:15px;font-weight:900;color:#fff;line-height:1.4}
   #gradeBox .grade{font-size:clamp(38px,11vw,58px);font-weight:900;line-height:1.05;background:linear-gradient(180deg,#fff 15%,#ffd94d 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
   #gradeBox .gscore{color:#ffd94d}
+  /* ===== ラウンド4: ブラケット帯・パワーランキング・自己ベスト ===== */
+  #bracketBar{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;font-size:10px;font-weight:700;color:var(--mut);padding:1px 0;scrollbar-width:none;flex:none}
+  #bracketBar:empty{display:none}
+  #bracketBar::-webkit-scrollbar{display:none}
+  .bk-seg{background:rgba(16,34,64,.6);border:1px solid rgba(126,196,255,.25);border-radius:999px;padding:2px 8px;flex:none}
+  .bk-seg.bk-done{color:#3fe0a0;border-color:rgba(63,224,160,.55)}
+  .bk-seg.bk-now{color:#ffd94d;border-color:rgba(255,217,77,.65)}
+  .bk-sep{align-self:center;color:var(--mut);flex:none}
+  #bracketBox .bk-seg{display:inline-block;margin:1px 0}
+  #powerBox .pwme{color:#ffd94d;text-shadow:0 0 8px rgba(255,180,0,.5)}
+  #bestLine{font-size:10.5px;color:var(--mut);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #bestLine:empty{display:none}
+  #bestLine b{color:#ffd94d}
+  #bestBox{font-size:13px;font-weight:900;color:#cfeaff;line-height:1.4}
+  #bestBox .bestnew{color:#ffd94d;font-size:15px;text-shadow:0 0 12px rgba(255,180,0,.75);animation:bestpop .5s ease}
+  @keyframes bestpop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
   .hidden{display:none}
   #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;font-family:inherit}
   #muteBtn:active{background:rgba(126,196,255,.18)}
@@ -135,13 +151,16 @@
   <div class="panel" id="homePanel">
     <div class="statusrow"><span id="dataStatus">天気データを取得中…</span><span class="legend">地方の色＝平均気温（青:寒→赤:暖）</span></div>
     <div class="todaybox" id="todayBox"></div>
+    <div class="todaybox" id="powerBox"></div>
     <div id="regionMap"></div>
     <div id="myStats"></div>
+    <div id="bestLine"></div>
     <button class="main" id="startBtn" disabled>県を選んでください</button>
   </div>
 
   <div class="panel hidden" id="battlePanel">
     <div id="roundTitle"></div>
+    <div id="bracketBar"></div>
     <div class="adapt" id="adaptBox"></div>
     <div class="vs">
       <div class="fighter"><div class="nm" id="nameA"></div><div class="hpbar"><div class="hpfill" id="hpA"></div></div><div class="hpnum" id="hpNumA"></div></div>
@@ -169,8 +188,10 @@
     <div class="big" id="resultTitle"></div>
     <div id="titleBox"></div>
     <div id="gradeBox"></div>
+    <div id="bestBox"></div>
     <div class="skyline"></div>
     <p class="summarybox" id="resultDetail"></p>
+    <p class="summarybox" id="bracketBox"></p>
     <p class="summarybox" id="highlightBox"></p>
     <textarea id="shareText" readonly></textarea>
     <button class="main" id="copyBtn">📋 X共有用テキストをコピー</button>
@@ -381,6 +402,11 @@ function tempColor(t){
   if(t<=0) return "#8fd0ff"; if(t<=6) return "#5db9e8"; if(t<=12) return "#4fc98a";
   if(t<=18) return "#ffd94d"; if(t<=24) return "#ffab4a"; return "#ff5d73";
 }
+/* 技エフェクトのパーティクル色: 天気種別で変える（晴=金/雨=青/雪=白/雷=紫/曇=灰） */
+const WEATHER_PC={sunny:"#ffd94d",rain:"#5fb8ff",snow:"#ffffff",thunder:"#c99aff",cloudy:"#b8c4d4"};
+function skillColor(f){ return WEATHER_PC[wKind(f.code)]||"#7fdcff"; }
+/* 固有技専用色: 県名ハッシュから決まる県色 */
+function prefColor(name){ return "hsl("+(hashStr(name)%360)+",85%,68%)"; }
 
 let W = {}; // 名前 -> {temp,max,min,code,wind,hum}
 function setFallback(){
@@ -558,7 +584,7 @@ function updateStart(){
 function selectPref(name){
   myPref=name;
   closeRegionPop();
-  renderRegionMap(); showMyStats(); updateStart();
+  renderRegionMap(); showMyStats(); updateStart(); renderPower();
 }
 /* 今日の注目: 今日のデータから暑い・寒い・風の強い県を自動表示（最大3行） */
 function renderToday(){
@@ -576,6 +602,24 @@ function renderToday(){
     "　❄️ 最も寒い県 <b>"+cold.name+" "+Math.round(cold.w.temp)+"℃</b><br>"+
     "🌪️ 風が最強の県 <b>"+windy.name+" "+Math.round(windy.w.wind)+"km/h</b>"+
     "　"+WLABEL[wKind(hot.w.code)]+"の"+hot.name+"／"+WLABEL[wKind(cold.w.code)]+"の"+cold.name+"に注目！";
+  renderPower();
+  renderBestLine();
+}
+/* 今日のパワーランキングTOP5: 素の総合力（順応なし）で算出 */
+function renderPower(){
+  const box=document.getElementById("powerBox"); if(!box) return;
+  const arr=PREFS.map(p=>({name:p[0], pw:power(baseStats(p[0]))})).sort((a,b)=>b.pw-a.pw).slice(0,5);
+  const medals=["🥇","🥈","🥉","4.","5."];
+  box.innerHTML="💪 今日のパワーランキングTOP5<br>"+arr.map((r,i)=>"<span class='"+(r.name===myPref?"pwme":"")+"'>"+medals[i]+" <b>"+r.name+"</b> "+Math.round(r.pw)+"</span>").join("　");
+}
+/* ===== 自己ベスト（localStorage・端末内のみ。スコア/グレード/県名/称号だけを保存し個人情報は保存しない） ===== */
+const BEST_KEY="weatherTournamentBestV1";
+function loadBest(){ try{ const s=localStorage.getItem(BEST_KEY); if(!s) return null; const o=JSON.parse(s); return (o&&typeof o.score==="number")? o : null; }catch(e){ return null; } }
+function saveBest(o){ try{ localStorage.setItem(BEST_KEY, JSON.stringify(o)); }catch(e){} }
+function renderBestLine(){
+  const el=document.getElementById("bestLine"); if(!el) return;
+  const b=loadBest();
+  el.innerHTML= b? ("🏆 自己ベスト <b>"+b.score.toLocaleString()+"点</b>（グレード"+b.grade+(b.pref? " ・ "+b.pref:"")+"）") : "🏆 自己ベスト: まだなし ― 初記録を狙おう！";
 }
 function renderGrid(){
   renderToday();
@@ -599,6 +643,18 @@ function statRow(k,v,why){ return "<div class='chip'><div class='k'>"+k+"</div><
 /* ===== トーナメント進行 ===== */
 let alive=[], round=0, speedMul=1, battle=null, finalInfo=null, myPath=[], TSTAT=null;
 const ROUND_NAMES=["1回戦","2回戦","3回戦","準々決勝","準決勝","決勝"];
+/* ブラケット: 自分の勝ち上がり経路を1〜2行の横スクロール帯で常時表示 */
+let bracket=[];
+function renderBracket(){
+  const html=bracket.map((s,i)=>{
+    const cls="bk-seg"+(s.done? " bk-done" : (i===bracket.length-1? " bk-now":""));
+    return "<span class='"+cls+"'>"+s.text+"</span>";
+  }).join("<span class='bk-sep'>›</span>");
+  const bar=document.getElementById("bracketBar");
+  if(bar){ bar.innerHTML=html; bar.scrollLeft=bar.scrollWidth; }
+  const box=document.getElementById("bracketBox");
+  if(box) box.innerHTML="🗺️ 勝ち上がり経路<br>"+(html||"―");
+}
 function startTournament(){
   document.getElementById("homePanel").classList.add("hidden");
   document.getElementById("homeHead").classList.add("hidden");
@@ -607,7 +663,7 @@ function startTournament(){
   const others=alive.filter(n=>n!==myPref);
   for(let i=others.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=others[i]; others[i]=others[j]; others[j]=t; }
   alive=[myPref].concat(others);
-  round=0; myPath=[];
+  round=0; myPath=[]; bracket=[]; renderBracket();
   TSTAT={maxDmg:0, fever:0, events:0, comeback:false, cheer:0, sig:0, wins:0, lastRemain:0, sudden:0, close:0, minRemain:1};
   document.getElementById("battlePanel").classList.remove("hidden");
   document.getElementById("resultPanel").classList.add("hidden");
@@ -634,16 +690,23 @@ function nextRound(){
   document.getElementById("others").innerHTML=otherResults.length? otherResults.join("<br>") : "（他会場なし）";
   if(!myMatch){ // 不戦勝
     alive=next; logLine("🎫 "+myPref+" は不戦勝で勝ち上がり！");
+    bracket.push({done:true, text:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)]+" 🎫 不戦勝"});
+    renderBracket();
     if(alive.length===1){ finish(true); return; }
-    setTimeout(nextRound,800); return;
+    setTimeout(nextRound,550); return;
   }
   const opp = myMatch[0]===myPref? myMatch[1]: myMatch[0];
+  const seg={done:false, rn:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)], opp:opp, text:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)]+" ⚔️ "+myPref+" vs "+opp};
+  bracket.push(seg); renderBracket();
   showVS(opp, function(winner){
+    seg.done=true;
+    seg.text= winner===myPref? (seg.rn+" ✓ "+myPref+" def. "+seg.opp) : (seg.rn+" ✗ "+seg.opp+"に敗北");
+    renderBracket();
     next.push(winner);
     alive=next;
     if(winner!==myPref){ finish(false, opp); return; }
     if(alive.length===1){ finish(true); return; }
-    setTimeout(nextRound,1200);
+    setTimeout(nextRound,800);
   });
 }
 
@@ -788,7 +851,7 @@ function showVS(opp, onEnd){
   let started=false;
   const go=()=>{ if(started) return; started=true; ov.classList.add("hidden"); if(vsTimer) clearTimeout(vsTimer); startBattle(opp, onEnd, F); };
   ov.onclick=go;
-  vsTimer=setTimeout(go, 1200);
+  vsTimer=setTimeout(go, 950);
 }
 function startBattle(opp, onEnd, F){
   F=F||buildFighters(opp);
@@ -852,10 +915,10 @@ function doAttack(att,def,isA){
   if(r.miss){
     b.pops.push({x:dx, y:dy-46, t:0, txt:"MISS", color:"#9fb0d8", size:15});
   }else{
-    b.pops.push({x:dx, y:dy-46, t:0, txt:String(Math.round(r.d)), color:isSig? "#ffd94d" : isSkill? "#7fdcff" : (r.crit? "#ffd94d" : "#ffffff"), size:isSig? 32 : isSkill? 26 : (r.crit? 27 : 16)});
-    const np=isSig? 16 : isSkill? 12 : (r.crit? 10 : 6);
+    b.pops.push({x:dx, y:dy-46, t:0, txt:String(Math.round(r.d)), color:isSig? prefColor(att.name) : isSkill? skillColor(att) : (r.crit? "#ffd94d" : "#ffffff"), size:isSig? 32 : isSkill? 26 : (r.crit? 27 : 16)});
+    const np=isSig? 18 : isSkill? 12 : (r.crit? 10 : 6);
     for(let i=0;i<np;i++){ const a=Math.random()*Math.PI*2, sp=40+Math.random()*90;
-      b.parts.push({x:dx, y:dy, t:0, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-30, color:isSig? "#ffd94d" : isSkill? "#7fdcff" : (r.crit? "#ffd94d" : "#cfeaff"), size:2+Math.random()*2.5}); }
+      b.parts.push({x:dx, y:dy, t:0, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-30, color:isSig? prefColor(att.name) : isSkill? skillColor(att) : (r.crit? "#ffd94d" : "#cfeaff"), size:(isSig? 3 : 2)+Math.random()*2.5}); }
   }
   /* ヒットストップ＋シェイク */
   b.freezeT=isSig? 0.12 : isSkill? 0.07 : (r.crit? 0.09 : 0.028);
@@ -905,7 +968,7 @@ function endBattle(winnerName){
   myPath.push(b.opp+"（会場 "+Math.round(W[b.venue].temp)+"℃）に"+(winnerName===myPref?"勝利":"敗北"));
   if(round>=6||alive.length<=2) finalInfo={opp:b.opp,venue:b.venue};
   const cb=b.onEnd; battle=null;
-  setTimeout(()=>cb(winnerName),600);
+  setTimeout(()=>cb(winnerName),450);
 }
 function tick(){
   const b=battle; if(!b) return;
@@ -921,7 +984,7 @@ function tick(){
   /* 雷 */
   if(vk==="thunder"){ b.thunderT-=dt; if(b.thunderT<=0){ b.thunderT=3+Math.random()*3;
     const tgt=Math.random()<0.5? b.me:b.en; const d=14+Math.random()*14; tgt.hp-=d;
-    b.pops.push({x:tgt===b.me? b.xA : b.xB, y:104, t:0, txt:String(Math.round(d)), color:"#ffe27a", size:22});
+    b.pops.push({x:tgt===b.me? b.xA : b.xB, y:104, t:0, txt:String(Math.round(d)), color:"#d9b3ff", size:22});
     b.shake=Math.max(b.shake, 4);
     showBanner("⚡ 落雷！ "+tgt.name+"に"+Math.round(d)+"ダメージ",1000);
     sfxThunder();
@@ -966,12 +1029,12 @@ function tick(){
   }
   draw();
   /* KOスローモーション */
-  if(b.ko){ b.koT-=rdt; if(b.koT<=0){ endBattle(b.koWinner); return; } requestAnimationFrame(tick); return; }
+  if(b.ko){ b.koT-=rdt; b.winPoseT=(b.winPoseT||0)+rdt; if(b.koT<=0){ endBattle(b.koWinner); return; } requestAnimationFrame(tick); return; }
   if(b.me.hp<=0||b.en.hp<=0){
     const wname=b.me.hp>b.en.hp? b.me.name : b.en.name;
     const wf2=wname===b.me.name? b.me : b.en;
     const close2=Math.max(0, wf2.hp)/wf2.maxHp<=0.15;
-    b.ko=true; b.koT=0.95; b.koWinner=wname;
+    b.ko=true; b.koT=0.95; b.koWinner=wname; b.winPoseT=0;
     showBig(wname===myPref? (close2? "接戦の末、勝ち！🏆" : "勝ち！🏆") : "敗北…", 950);
     sfxKO(); vib([80,50,120]);
     if(wname===myPref){ setTimeout(sfxWin, 250); burstConfettiCanvas(); }
@@ -994,8 +1057,25 @@ function draw(){
   ctx.fillStyle="#ffffff"; ctx.font="13px sans-serif";
   ctx.fillText("会場:"+b.venue+" "+WLABEL[vk]+" "+Math.round(W[b.venue].temp)+"℃（風速"+Math.round(W[b.venue].wind)+"km/h）",12,22);
   if(b.boostT>0){ ctx.beginPath(); ctx.arc(b.xA,150,38,0,7); ctx.strokeStyle="#ffd94d"; ctx.lineWidth=3; ctx.stroke(); }
-  drawFighter(b.me,b.xA,150,"#3fa9ff",b.flashA>0);
-  drawFighter(b.en,b.xB,150,"#ff5d73",b.flashB>0);
+  /* 勝者ポーズ: KO後は勝者が跳ねて金のリングで光り、敗者は薄くなる */
+  let yA=150, yB=150;
+  if(b.ko){
+    const wt=b.winPoseT||0;
+    const jump=Math.abs(Math.sin(wt*7))*17*Math.max(0, 1-wt/3.2);
+    const wIsMe=b.koWinner===b.me.name;
+    if(wIsMe) yA-=jump; else yB-=jump;
+    const wx=wIsMe? b.xA : b.xB, wy=wIsMe? yA : yB;
+    ctx.beginPath(); ctx.arc(wx,wy,37+3*Math.sin(wt*7),0,7);
+    ctx.strokeStyle="rgba(255,217,77,"+(0.55+0.35*Math.sin(wt*7)).toFixed(3)+")"; ctx.lineWidth=3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(wx,wy,44+5*Math.sin(wt*3.5),0,7);
+    ctx.strokeStyle="rgba(255,255,255,.28)"; ctx.lineWidth=2; ctx.stroke();
+  }
+  if(b.ko&&b.koWinner!==b.me.name) ctx.globalAlpha=0.55;
+  drawFighter(b.me,b.xA,yA,"#3fa9ff",b.flashA>0);
+  ctx.globalAlpha=1;
+  if(b.ko&&b.koWinner!==b.en.name) ctx.globalAlpha=0.55;
+  drawFighter(b.en,b.xB,yB,"#ff5d73",b.flashB>0);
+  ctx.globalAlpha=1;
   if(vk==="rain"){ ctx.strokeStyle="rgba(140,190,255,.5)"; for(let i=0;i<24;i++){ const x=(i*53+b.t*260)%cv.width,y=(i*37+b.t*420)%(cv.height-70); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-4,y+12); ctx.stroke(); } }
   if(vk==="snow"){ ctx.fillStyle="rgba(255,255,255,.8)"; for(let i=0;i<28;i++){ const x=(i*47+b.t*30)%cv.width,y=(i*29+b.t*55)%(cv.height-70); ctx.beginPath(); ctx.arc(x,y,2.4,0,7); ctx.fill(); } }
   /* パーティクル */
@@ -1078,6 +1158,7 @@ function spawnConfetti(){
 function finish(won, lostTo){
   setBgmFinal(false); // 結果画面では軽めのBGMに戻す
   resumeAudio();
+  renderBracket(); // 結果画面の経路ボックスにも最終ブラケットを反映
   document.getElementById("battlePanel").classList.add("hidden");
   const rp=document.getElementById("resultPanel"); rp.classList.remove("hidden");
   const pathTxt=myPath.join(" ／ ");
@@ -1118,6 +1199,15 @@ function finish(won, lostTo){
     document.getElementById("gradeBox").innerHTML="グレード <span class='grade'>"+grade+"</span>　スコア <span class='gscore'>"+score.toLocaleString()+"</span> 点";
     share+="｜スコア "+score.toLocaleString()+"（グレード"+grade+"）";
     showTelop(pick(TELOP.grade), 1800);
+    /* 自己ベスト判定（端末内のみ保存） */
+    const prevBest=loadBest();
+    const isNewBest=!prevBest||score>prevBest.score;
+    if(isNewBest) saveBest({score:score, grade:grade, pref:myPref, title:myTitle, won:won});
+    const bb=document.getElementById("bestBox");
+    if(bb) bb.innerHTML= isNewBest
+      ? "<span class='bestnew'>🎉 自己ベスト更新！</span> "+(prevBest? ("前回 "+prevBest.score.toLocaleString()+"点 → "):"初記録 ")+score.toLocaleString()+"点"
+      : "🏆 自己ベスト "+(prevBest? prevBest.score.toLocaleString():"―")+"点（グレード"+(prevBest? prevBest.grade:"―")+"） ― あと "+(prevBest? (prevBest.score-score+1).toLocaleString():"0")+" 点で更新！";
+    renderBestLine();
   }
   document.getElementById("shareText").value=share;
   window.scrollTo({top:0});
