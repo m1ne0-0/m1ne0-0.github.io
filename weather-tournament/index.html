@@ -134,6 +134,17 @@
   #bestBox{font-size:13px;font-weight:900;color:#cfeaff;line-height:1.4}
   #bestBox .bestnew{color:#ffd94d;font-size:15px;text-shadow:0 0 12px rgba(255,180,0,.75);animation:bestpop .5s ease}
   @keyframes bestpop{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+  /* ===== ラウンド5: ガチャ・弾幕・決勝演出・結果カード ===== */
+  .gacharow{display:flex;align-items:center;gap:8px;flex:none}
+  #gachaName{font-size:17px;font-weight:900;color:#ffd94d;text-shadow:0 0 10px rgba(255,180,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #gachaName .gt{font-size:11px;color:var(--mut);font-weight:700}
+  #danmaku{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  .dan{position:absolute;left:100%;white-space:nowrap;font-size:13px;font-weight:900;color:#fff;opacity:.88;text-shadow:0 0 6px rgba(0,0,0,.85),0 1px 3px #000;animation-name:danmove;animation-timing-function:linear;animation-fill-mode:forwards;pointer-events:none}
+  @keyframes danmove{to{transform:translateX(-1150px)}}
+  #bigShow{white-space:pre-line}
+  .vssheet.final{border:2px solid #ffd94d;box-shadow:0 0 34px rgba(255,190,40,.55),0 14px 40px rgba(0,0,0,.6);background:linear-gradient(180deg,rgba(84,58,8,.97),rgba(30,20,4,.98))}
+  #battlePanel.final{border-color:rgba(255,217,77,.75);box-shadow:0 0 26px rgba(255,190,40,.35),inset 0 0 30px rgba(255,190,40,.08)}
+  #cardBtn{flex:1}
   .hidden{display:none}
   #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;font-family:inherit}
   #muteBtn:active{background:rgba(126,196,255,.18)}
@@ -153,6 +164,7 @@
     <div class="todaybox" id="todayBox"></div>
     <div class="todaybox" id="powerBox"></div>
     <div id="regionMap"></div>
+    <div class="gacharow"><button class="sub2" id="gachaBtn">🎲 おまかせで選ぶ</button><span id="gachaName"></span></div>
     <div id="myStats"></div>
     <div id="bestLine"></div>
     <button class="main" id="startBtn" disabled>県を選んでください</button>
@@ -169,10 +181,11 @@
     <div class="feverrow"><span id="feverLabel">🌡️FEVER</span><div class="gauge"><div id="feverFill"></div></div><span id="cheerLabel">📣応援</span><div class="gauge"><div id="cheerFill"></div></div></div>
     <div id="telop"></div>
     <div id="skillBanner"></div>
-    <div id="cvWrap"><canvas id="cv" width="640" height="240"></canvas><div id="combo"></div><div id="bigShow"></div></div>
+    <div id="cvWrap"><canvas id="cv" width="640" height="240"></canvas><div id="danmaku"></div><div id="combo"></div><div id="bigShow"></div></div>
     <div class="controls">
       <button class="sub2" id="speedBtn">倍速: ×1</button>
       <button class="sub2" id="skipBtn">試合をスキップ ⏩</button>
+      <button class="sub2" id="danBtn">弾幕: ON</button>
       <span class="cheerhint">📣 バトル画面タップで応援！</span>
     </div>
     <div class="loglabel">バトルログ</div>
@@ -195,7 +208,7 @@
     <p class="summarybox" id="highlightBox"></p>
     <textarea id="shareText" readonly></textarea>
     <button class="main" id="copyBtn">📋 X共有用テキストをコピー</button>
-    <div class="controls"><button class="sub2" id="rematchBtn">🔁 同じ県でもう一度</button><button class="sub2 ghost" id="againBtn">もう一度遊ぶ</button></div>
+    <div class="controls"><button class="sub2" id="cardBtn">🖼️ 結果カード画像を保存</button><button class="sub2" id="rematchBtn">🔁 同じ県でもう一度</button><button class="sub2 ghost" id="againBtn">もう一度遊ぶ</button></div>
   </div>
 
   <div id="vsOverlay" class="hidden">
@@ -289,6 +302,28 @@ function sfxRainbow(){ [1046, 1318, 1568, 2093].forEach((f, i) => setTimeout(() 
 function sfxEventBad(){ beep(220, 0.25, "sawtooth", 0.04, 55); setTimeout(() => beep(110, 0.3, "square", 0.03, 40), 60); }
 function sfxKO(){ beep(160, 0.5, "sawtooth", 0.05, 30); setTimeout(() => beep(70, 0.6, "triangle", 0.06, 28), 40); }
 function sfxSig(){ [392, 523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.12, "square", 0.034), i * 55)); setTimeout(() => { beep(1318, 0.32, "triangle", 0.034); beep(98, 0.4, "triangle", 0.05, 40); }, 300); }
+/* ラウンド5追加音: ガチャのティック／確定ファンファーレ／決勝の歓声（ノイズ＋和音シンセ） */
+function sfxTick(){ beep(1250, 0.03, "square", 0.015); }
+function sfxGachaWin(){ [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5].forEach((f, i) => setTimeout(() => beep(f, 0.13, "triangle", 0.034), i * 70)); }
+function sfxCrowd(){
+  if(muted) return;
+  try{
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state !== "running") AC.resume();
+    const dur = 0.95, len = Math.floor(AC.sampleRate * dur);
+    const buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (0.35 + 0.65 * Math.sin(Math.PI * i / len));
+    const src = AC.createBufferSource(); src.buffer = buf;
+    const fl = AC.createBiquadFilter(); fl.type = "bandpass"; fl.frequency.value = 900; fl.Q.value = 0.6;
+    const g = AC.createGain(), t = AC.currentTime;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.075, t + 0.16);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(fl); fl.connect(g); g.connect(AC.destination);
+    src.start(t); src.stop(t + dur);
+  }catch(e){}
+  [392, 523.25, 659.25].forEach((f, i) => setTimeout(() => beep(f, 0.4, "sine", 0.02), i * 45));
+}
 /* 振動フィードバック（対応端末のみ・音ありの時だけ、短く控えめに） */
 function vib(p){ if(muted) return; try{ if(navigator && navigator.vibrate) navigator.vibrate(p); }catch(e){} }
 /* 技音: 技名ハッシュ＋天気種で音が変わる */
@@ -581,6 +616,35 @@ function updateStart(){
   sb.disabled=!myPref;
   sb.textContent=myPref? ("🏆 "+myPref+"でトーナメント開始") : "県を選んでください";
 }
+/* ===== おまかせガチャ選択: スロット風に県名が高速で切り替わり減速して1県に確定 ===== */
+let gachaTimer=null;
+document.getElementById("gachaBtn").onclick=()=>{
+  if(gachaTimer) return;
+  resumeAudio(); ensureBgm();
+  const names=PREFS.map(p=>p[0]);
+  const goal=names[Math.floor(Math.random()*names.length)];
+  const el=document.getElementById("gachaName");
+  const gb=document.getElementById("gachaBtn"), sb=document.getElementById("startBtn");
+  gb.disabled=true; sb.disabled=true;
+  el.innerHTML="<span class='gt'>抽選中…</span> <span id='gachaRoll'></span>";
+  const roll=document.getElementById("gachaRoll");
+  let delay=45, elapsed=0; const total=1750;
+  const step=()=>{
+    roll.textContent=names[Math.floor(Math.random()*names.length)];
+    sfxTick();
+    elapsed+=delay;
+    delay=Math.min(360, delay*1.24);
+    if(elapsed<total){ gachaTimer=setTimeout(step, delay); }
+    else{
+      gachaTimer=null;
+      el.innerHTML="🎯 "+goal+" に決定！";
+      sfxGachaWin(); vib([30,40,60]);
+      gb.disabled=false;
+      selectPref(goal); // 通常選択と同じ経路で選択状態にする
+    }
+  };
+  step();
+};
 function selectPref(name){
   myPref=name;
   closeRegionPop();
@@ -750,6 +814,43 @@ function showBig(txt, ms, fever){
   if(bigTimer) clearTimeout(bigTimer);
   bigTimer=setTimeout(()=>{ el.classList.remove("show"); }, ms||1200);
 }
+/* ===== 弾幕コメント: 状況連動で右から左へ流れる応援・実況（ON/OFF可） ===== */
+let danmakuOn=true;
+const DAN={
+  start:["{me}がんばれー！","{opp}も強そう…","今日の{venue}の天気で勝負！","順応バトル開始！","どっちの空が勝つ！？","いけー{me}！"],
+  ambient:["いいぞいいぞ！","その調子！","空模様が読めない…","がんばれー！","次の一手が大事！","風が吹いてきた","気温差バトル熱い！","押してる押してる！"],
+  pinch:["{me}がピンチ…！","がんばれー！まだいける！","地元の応援よ届け！","ここ耐えろー！"],
+  fever:["🌡️FEVERだーー！","熱い熱い熱い！","誰にも止められない！","場内沸騰中！！"],
+  sig:["固有技キターー！","これが地元の誇り！","すごい技だ…！","出たー！"],
+  comeback:["逆転したーー！","流れ来てる！","これが順応の力！"],
+  koWin:["勝ったーー！🏆","{me}おめでとう！","今日の空は{me}のもの！"],
+  koLose:["お疲れさま…","明日の天気に期待！","あと一歩だった…"],
+  event:["空が荒れてきた！","何か起きた！？","天気のイタズラだ…"]
+};
+function danText(arr){
+  return pick(arr)
+    .replace(/\{me\}/g, myPref || "自県")
+    .replace(/\{opp\}/g, battle? battle.opp : "相手")
+    .replace(/\{venue\}/g, battle? battle.venue : "会場");
+}
+function spawnDanmaku(txt, color){
+  if(!danmakuOn || !txt) return;
+  const box=document.getElementById("danmaku"); if(!box) return;
+  if(box.children.length>=5) return; // 出しすぎて試合が見えなくならないよう上限
+  const s=document.createElement("span");
+  s.className="dan"; s.textContent=txt;
+  if(color) s.style.color=color;
+  s.style.top=(4+Math.floor(Math.random()*4)*21)+"px";
+  const dur=6+Math.random()*2.5;
+  s.style.animationDuration=dur+"s";
+  box.appendChild(s);
+  setTimeout(()=>{ if(s.parentNode) s.parentNode.removeChild(s); }, dur*1000+200);
+}
+document.getElementById("danBtn").onclick=function(){
+  danmakuOn=!danmakuOn;
+  this.textContent=danmakuOn? "弾幕: ON" : "弾幕: OFF";
+  if(!danmakuOn){ const b=document.getElementById("danmaku"); if(b) b.innerHTML=""; }
+};
 function updateGauges(){
   const b=battle; if(!b) return;
   document.getElementById("feverFill").style.width=(feverActive? Math.max(0, b.feverT/6*100) : Math.min(100, b.fever))+"%";
@@ -764,6 +865,8 @@ function startFever(){
   if(TSTAT) TSTAT.fever++;
   showBig("🌡️ FEVER TIME", 1300, true);
   showTelop(pick(TELOP.fever));
+  spawnDanmaku(danText(DAN.fever), "#ffd94d");
+  setTimeout(()=>spawnDanmaku(danText(DAN.fever), "#ffab4a"), 700);
   sfxFever(); vib([40,40,40]); refreshBgmTempo();
   logLine("🌡️ FEVER TIME突入！ "+myPref+" の攻撃が燃え上がる！");
   updateGauges();
@@ -780,6 +883,7 @@ function fireEvent(){
   const b=battle; if(!b) return;
   if(TSTAT) TSTAT.events++;
   showTelop(pick(TELOP.event), 1400);
+  spawnDanmaku(danText(DAN.event), "#aee6ff");
   const roll=Math.random();
   if(roll<0.15){ /* 虹: 劣勢側が回復（レア） */
     const tgt=b.me.hp/b.me.maxHp<=b.en.hp/b.en.maxHp? b.me:b.en;
@@ -837,7 +941,9 @@ function showVS(opp, onEnd){
   const F=buildFighters(opp);
   const pm=power(F.me), pe=power(F.en);
   const rate=Math.max(3, Math.min(97, Math.round(pm/(pm+pe)*100)));
-  document.getElementById("vsTitle").textContent="⚔️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+" ― "+myPref+" vs "+opp;
+  const isFinalVs=round>=ROUND_NAMES.length;
+  document.querySelector(".vssheet").classList.toggle("final", isFinalVs);
+  document.getElementById("vsTitle").textContent= isFinalVs? "🔥 FINAL ― 決勝" : "⚔️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+" ― "+myPref+" vs "+opp;
   document.getElementById("vsColA").innerHTML=vsColHtml(F.me, true);
   document.getElementById("vsColB").innerHTML=vsColHtml(F.en, false);
   let pred=myPref+" の勝率予測 "+rate+"％";
@@ -857,6 +963,7 @@ function startBattle(opp, onEnd, F){
   F=F||buildFighters(opp);
   const venue=F.venue, me=F.me, en=F.en, fx=F.fx, vk=F.vk;
   document.getElementById("battlePanel").classList.remove("sudden");
+  document.getElementById("battlePanel").classList.toggle("final", round>=ROUND_NAMES.length);
   setBgmFinal(round>=ROUND_NAMES.length); // 決勝だけ重めのBGM
   document.getElementById("roundTitle").textContent="🏟️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+"　会場："+venue+"（"+WLABEL[vk]+" "+Math.round(W[venue].temp)+"℃）";
   document.getElementById("adaptBox").innerHTML=
@@ -867,12 +974,20 @@ function startBattle(opp, onEnd, F){
   fx.forEach(f=>logLine(f));
   battle={me:me,en:en,opp:opp,venue:venue,onEnd:onEnd,t:0,last:Date.now(),
     xA:110,xB:530,coolA:0,coolB:0,flashA:0,flashB:0,skillCoolA:3,skillCoolB:3,sigCoolA:5,sigCoolB:6,sudden:false,suddenT:0,done:false,thunderT:2.5,
-    fever:0,feverT:0,cheer:0,cheerUsed:false,boostT:0,combo:0,comboSide:null,comboT:0,
+    fever:0,feverT:0,cheer:0,cheerUsed:false,boostT:0,combo:0,comboSide:null,comboT:0,danT:5,final:round>=ROUND_NAMES.length,
     pops:[],parts:[],shake:0,freezeT:0,ko:false,koT:0,koWinner:null,evtT:6+Math.random()*5,rainbowT:0,
     pinchShown:false,behind:false,cameBack:false,maxDmg:0};
   feverActive=false;
   document.getElementById("combo").classList.remove("show");
   showTelop(pick(TELOP.start));
+  spawnDanmaku(danText(DAN.start), "#aee6ff");
+  setTimeout(()=>spawnDanmaku(danText(DAN.start)), 1000);
+  if(battle.final){ /* 決勝だけの入場演出: 大テロップ＋歓声＋金色の空 */
+    showBig("🔥 決勝 ― "+myPref+" vs "+opp, 1900, true);
+    sfxCrowd(); vib([50,40,50]);
+    setTimeout(()=>spawnDanmaku("決勝だーー！🔥", "#ffd94d"), 500);
+    logLine("🔥 決勝！ 場内は大歓声に包まれている");
+  }
   updateHp(); updateGauges();
   requestAnimationFrame(tick);
 }
@@ -934,6 +1049,8 @@ function doAttack(att,def,isA){
     setTimeout(()=>{ document.getElementById("skillBanner").classList.remove("sig"); }, 1500);
     sfxSig(); vib(50);
     showTelop(pick(TELOP.sig), 1500);
+    if(Math.random()<0.6) spawnDanmaku("出た！ "+sigSkillName(att)+"！", prefColor(att.name));
+    else spawnDanmaku(danText(DAN.sig), prefColor(att.name));
     logLine("🌟 固有技！ "+sigSkillName(att)+" → "+Math.round(r.d)+"ダメージ！");
     if(isA){ b.sigCoolA=9+Math.random()*5; if(TSTAT) TSTAT.sig++; } else { b.sigCoolB=9+Math.random()*5; }
     if(isA) b.skillCoolA=Math.max(b.skillCoolA,1.5); else b.skillCoolB=Math.max(b.skillCoolB,1.5);
@@ -949,9 +1066,9 @@ function doAttack(att,def,isA){
   }
   /* 実況: ピンチと逆転 */
   const mp=Math.max(0, b.me.hp/b.me.maxHp), ep=Math.max(0, b.en.hp/b.en.maxHp);
-  if(mp<0.35&&!b.pinchShown){ b.pinchShown=true; showTelop(pick(TELOP.pinch)); }
+  if(mp<0.35&&!b.pinchShown){ b.pinchShown=true; showTelop(pick(TELOP.pinch)); spawnDanmaku(danText(DAN.pinch), "#ff9ec6"); }
   if(mp<ep-0.10) b.behind=true;
-  if(b.behind&&mp>ep+0.05){ b.behind=false; b.cameBack=true; showTelop(pick(TELOP.comeback)); }
+  if(b.behind&&mp>ep+0.05){ b.behind=false; b.cameBack=true; showTelop(pick(TELOP.comeback)); spawnDanmaku(danText(DAN.comeback), "#ffd94d"); }
   updateHp(); updateGauges();
 }
 function endBattle(winnerName){
@@ -996,6 +1113,8 @@ function tick(){
   if(b.comboT>0){ b.comboT-=dt; if(b.comboT<=0){ b.combo=0; b.comboSide=null; document.getElementById("combo").classList.remove("show"); } }
   /* ランダム気象イベント */
   if(!b.ko){ b.evtT-=dt; if(b.evtT<=0){ b.evtT=7+Math.random()*7; fireEvent(); } }
+  /* 弾幕: 一定間隔で通常応援コメントを流す */
+  if(!b.ko){ b.danT-=dt; if(b.danT<=0){ b.danT=6+Math.random()*5; spawnDanmaku(danText(DAN.ambient)); } }
   /* ポップ・パーティクル更新 */
   b.pops=b.pops.filter(p=>{ p.t+=dt; p.y-=34*dt; return p.t<0.85; });
   b.parts=b.parts.filter(p=>{ p.t+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=150*dt; return p.t<0.55; });
@@ -1036,6 +1155,7 @@ function tick(){
     const close2=Math.max(0, wf2.hp)/wf2.maxHp<=0.15;
     b.ko=true; b.koT=0.95; b.koWinner=wname; b.winPoseT=0;
     showBig(wname===myPref? (close2? "接戦の末、勝ち！🏆" : "勝ち！🏆") : "敗北…", 950);
+    spawnDanmaku(danText(wname===myPref? DAN.koWin : DAN.koLose), wname===myPref? "#ffd94d" : "#cfeaff");
     sfxKO(); vib([80,50,120]);
     if(wname===myPref){ setTimeout(sfxWin, 250); burstConfettiCanvas(); }
     logLine(close2? "🔥 接戦！ 残りHPわずかで決着" : "🏁 決着！");
@@ -1049,7 +1169,13 @@ function draw(){
   if(b.shake>0){ ctx.translate((Math.random()-0.5)*b.shake*2, (Math.random()-0.5)*b.shake*2); b.shake*=0.82; if(b.shake<0.3) b.shake=0; }
   ctx.clearRect(-14,-14,cv.width+28,cv.height+28);
   const vk=wKind(W[b.venue].code);
-  ctx.fillStyle= vk==="snow"?"#233654": vk==="rain"?"#16263f": vk==="thunder"?"#241a3d":"#182747";
+  if(b.final){ /* 決勝の空は金色グラデーション */
+    const gg=ctx.createLinearGradient(0,0,0,cv.height);
+    gg.addColorStop(0,"#6b4a10"); gg.addColorStop(0.55,"#93701c"); gg.addColorStop(1,"#4a3208");
+    ctx.fillStyle=gg;
+  }else{
+    ctx.fillStyle= vk==="snow"?"#233654": vk==="rain"?"#16263f": vk==="thunder"?"#241a3d":"#182747";
+  }
   ctx.fillRect(-14,-14,cv.width+28,cv.height-46);
   if(feverActive){ ctx.fillStyle="rgba(255,90,40,.20)"; ctx.fillRect(-14,-14,cv.width+28,cv.height-46); }
   if(b.sudden){ ctx.fillStyle="rgba(255,40,30,"+(0.17+0.06*Math.sin(b.t*6)).toFixed(3)+")"; ctx.fillRect(-14,-14,cv.width+28,cv.height-46); }
@@ -1134,6 +1260,7 @@ document.getElementById("cvWrap").addEventListener("pointerdown",(e)=>{
 });
 
 /* ===== 結果 ===== */
+let lastResult=null; // 結果カード画像生成用に直近の結果を保持
 /* 称号: プレイ内容に応じて1つ授与（優先順に判定） */
 function decideTitle(won){
   const T=TSTAT||{fever:0,events:0,cheer:0,sig:0,close:0,sudden:0,minRemain:0,comeback:false};
@@ -1156,6 +1283,7 @@ function spawnConfetti(){
   setTimeout(()=>{ box.innerHTML=""; }, 4200);
 }
 function finish(won, lostTo){
+  lastResult=null;
   setBgmFinal(false); // 結果画面では軽めのBGMに戻す
   resumeAudio();
   renderBracket(); // 結果画面の経路ボックスにも最終ブラケットを反映
@@ -1197,6 +1325,7 @@ function finish(won, lostTo){
     const score=Math.round(TSTAT.wins*300 + TSTAT.maxDmg*2 + TSTAT.fever*150 + TSTAT.events*40 + TSTAT.cheer*120 + TSTAT.sig*100 + (TSTAT.comeback?250:0) + TSTAT.sudden*150 + (won?500:0) + TSTAT.lastRemain*200);
     const grade= score>=3000? "S" : score>=2100? "A" : score>=1200? "B" : "C";
     document.getElementById("gradeBox").innerHTML="グレード <span class='grade'>"+grade+"</span>　スコア <span class='gscore'>"+score.toLocaleString()+"</span> 点";
+    lastResult={won:won, pref:myPref, temp:W[myPref].temp, code:W[myPref].code, score:score, grade:grade, title:myTitle, path:myPath.slice(), roundName:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)]};
     share+="｜スコア "+score.toLocaleString()+"（グレード"+grade+"）";
     showTelop(pick(TELOP.grade), 1800);
     /* 自己ベスト判定（端末内のみ保存） */
@@ -1209,6 +1338,7 @@ function finish(won, lostTo){
       : "🏆 自己ベスト "+(prevBest? prevBest.score.toLocaleString():"―")+"点（グレード"+(prevBest? prevBest.grade:"―")+"） ― あと "+(prevBest? (prevBest.score-score+1).toLocaleString():"0")+" 点で更新！";
     renderBestLine();
   }
+  if(!lastResult) lastResult={won:won, pref:myPref, temp:W[myPref].temp, code:W[myPref].code, score:0, grade:"-", title:myTitle, path:myPath.slice(), roundName:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)]};
   document.getElementById("shareText").value=share;
   window.scrollTo({top:0});
 }
@@ -1217,6 +1347,47 @@ document.getElementById("copyBtn").onclick=async function(){
   try{ await navigator.clipboard.writeText(t.value); this.textContent="✅ コピーしました"; }
   catch(e){ t.select(); document.execCommand("copy"); this.textContent="✅ コピーしました"; }
   setTimeout(()=>{ document.getElementById("copyBtn").textContent="📋 X共有用テキストをコピー"; },1800);
+};
+/* ===== 結果カード画像: Canvasで描いてPNGダウンロード ===== */
+function drawResultCard(){
+  if(!lastResult) return null;
+  const R=lastResult;
+  const c=document.createElement("canvas"); c.width=1200; c.height=675;
+  const g=c.getContext("2d"); if(!g) return null;
+  const grad=g.createLinearGradient(0,0,0,675);
+  if(R.won){ grad.addColorStop(0,"#7a5a12"); grad.addColorStop(0.5,"#2a3f66"); grad.addColorStop(1,"#081226"); }
+  else{ grad.addColorStop(0,"#12294d"); grad.addColorStop(1,"#060d1d"); }
+  g.fillStyle=grad; g.fillRect(0,0,1200,675);
+  g.strokeStyle=R.won? "#ffd94d" : "#5fd4ff"; g.lineWidth=6; g.strokeRect(14,14,1172,647);
+  g.textAlign="center";
+  g.fillStyle="#eaf4ff"; g.font="900 44px sans-serif";
+  g.fillText("🌦️ 天気トーナメント", 600, 88);
+  const d=new Date();
+  g.font="700 26px sans-serif"; g.fillStyle="#93a9c9";
+  g.fillText(d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日 の結果", 600, 130);
+  g.font="900 88px sans-serif"; g.fillStyle=R.won? "#ffd94d" : "#ffffff";
+  g.fillText(R.won? "🏆 優勝！" : R.roundName+"で敗退", 600, 250);
+  g.font="900 118px sans-serif"; g.fillStyle="#ffffff";
+  g.fillText(R.pref, 600, 382);
+  g.font="700 34px sans-serif"; g.fillStyle="#cfeaff";
+  g.fillText(Math.round(R.temp)+"℃ ・ "+WLABEL[wKind(R.code)]+"　スコア "+Number(R.score).toLocaleString()+" 点（グレード "+R.grade+"）", 600, 440);
+  g.font="900 40px sans-serif"; g.fillStyle="#ffd94d";
+  g.fillText("称号 『"+R.title+"』", 600, 500);
+  g.font="500 24px sans-serif"; g.fillStyle="#c3d5ef";
+  const pathTxt="勝ち上がり: "+(R.path.length? R.path.join(" ／ ") : "―");
+  const lines=[]; for(let i=0;i<pathTxt.length;i+=36) lines.push(pathTxt.slice(i,i+36));
+  lines.slice(0,2).forEach((ln,i)=>g.fillText(ln, 600, 550+i*32));
+  g.font="700 22px sans-serif"; g.fillStyle="#93a9c9";
+  g.fillText("今日の天気で戦う都道府県バトル #天気トーナメント", 600, 642);
+  try{ return c.toDataURL("image/png"); }catch(e){ return null; }
+}
+document.getElementById("cardBtn").onclick=()=>{
+  const url=drawResultCard();
+  if(!url){ try{ alert("この端末では画像を生成できませんでした"); }catch(e){} return; }
+  const a=document.createElement("a");
+  a.href=url;
+  a.download="weather-tournament-"+(lastResult? lastResult.pref : "result")+".png";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
 };
 document.getElementById("againBtn").onclick=()=>{ resumeAudio(); setBgmFinal(false); ensureBgm(); document.getElementById("resultPanel").classList.add("hidden"); document.getElementById("homePanel").classList.remove("hidden"); document.getElementById("homeHead").classList.remove("hidden"); window.scrollTo({top:0}); };
 /* 即リマッチ: 県選択に戻らず同じ県で即トーナメント再開 */
