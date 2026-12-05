@@ -163,6 +163,22 @@
   .vssheet.final{border:2px solid #ffd94d;box-shadow:0 0 34px rgba(255,190,40,.55),0 14px 40px rgba(0,0,0,.6);background:linear-gradient(180deg,rgba(84,58,8,.97),rgba(30,20,4,.98))}
   #battlePanel.final{border-color:rgba(255,217,77,.75);box-shadow:0 0 26px rgba(255,190,40,.35),inset 0 0 30px rgba(255,190,40,.08)}
   #cardBtn{flex:1}
+  /* ===== ラウンド7: 制覇図鑑・デイリー大会・全国パワーランク ===== */
+  .dexrow{display:flex;align-items:center;gap:8px;flex:none}
+  #dexBtn{white-space:nowrap}
+  #dexHint{font-size:10.5px;color:var(--mut);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #dexHint b{color:#ffd94d}
+  #dailyBtn{background:linear-gradient(180deg,#ffb84d,#e07f21);box-shadow:0 4px 0 #8c4d12}
+  #dailyBtn:active{box-shadow:0 1px 0 #8c4d12}
+  .dexcell{background:rgba(16,34,64,.7);border:1px solid rgba(126,196,255,.3);border-left:6px solid #5a6c8c;border-radius:11px;padding:8px 10px;font-size:13.5px;font-weight:800;line-height:1.35;color:var(--ink)}
+  .dexcell small{display:block;color:var(--mut);font-size:10.5px;font-weight:700}
+  .dexcell.got{border-left-color:#ffd94d;color:#fff;background:rgba(52,42,10,.55)}
+  .dexcell.got small{color:#ffe9a8}
+  .dexcell.miss{opacity:.48}
+  #dexSummary{font-size:12px;color:var(--mut);font-weight:700;margin-bottom:8px;line-height:1.5}
+  #dexSummary b{color:#ffd94d}
+  #dexBox{font-size:13px;font-weight:900;color:#cfeaff;line-height:1.4}
+  #dexBox .dexnew{display:inline-block;color:#ffd94d;font-size:16px;text-shadow:0 0 12px rgba(255,180,0,.75);animation:bestpop .5s ease}
   .hidden{display:none}
   #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;font-family:inherit}
   #muteBtn:active{background:rgba(126,196,255,.18)}
@@ -185,7 +201,9 @@
     <div class="gacharow"><button class="sub2" id="gachaBtn">🎲 おまかせで選ぶ</button><span id="gachaName"></span></div>
     <div id="myStats"></div>
     <div id="bestLine"></div>
+    <div class="dexrow"><button class="sub2" id="dexBtn">📖 制覇図鑑 <span id="dexCount">0/47県</span></button><span id="dexHint">優勝した県が図鑑に登録される！</span></div>
     <button class="main" id="startBtn" disabled>県を選んでください</button>
+    <button class="main" id="dailyBtn" disabled>📅 デイリー大会</button>
   </div>
 
   <div class="panel hidden" id="battlePanel">
@@ -220,6 +238,7 @@
     <div id="titleBox"></div>
     <div id="gradeBox"></div>
     <div id="bestBox"></div>
+    <div id="dexBox"></div>
     <div class="skyline"></div>
     <p class="summarybox" id="resultDetail"></p>
     <p class="summarybox" id="bracketBox"></p>
@@ -247,6 +266,14 @@
     <div class="popsheet">
       <div class="pophead"><span id="popTitle"></span><button class="sub2 ghost" id="popClose">✕ 閉じる</button></div>
       <div class="popgrid" id="popGrid"></div>
+    </div>
+  </div>
+
+  <div id="dexPop" class="popwrap hidden">
+    <div class="popsheet">
+      <div class="pophead"><span>📖 制覇図鑑</span><button class="sub2 ghost" id="dexClose">✕ 閉じる</button></div>
+      <div id="dexSummary"></div>
+      <div class="popgrid" id="dexGrid"></div>
     </div>
   </div>
 
@@ -562,11 +589,12 @@ function venueEffects(venue){
 
 /* ===== 簡易シミュレーション（他会場・スキップ用） ===== */
 function power(f){ return f.hp*0.5+f.atk+f.def+f.spd*0.7; }
-function simMatch(awayName, homeName){
+function simMatch(awayName, homeName, rng){
   const venue=homeName;
   const a=adapt(baseStats(awayName), W[venue].temp);
   const h=adapt(baseStats(homeName), W[venue].temp);
-  let pa=power(a)*(0.85+Math.random()*0.3), ph=power(h)*(0.85+Math.random()*0.3);
+  const rnd=rng||Math.random;
+  let pa=power(a)*(0.85+rnd()*0.3), ph=power(h)*(0.85+rnd()*0.3);
   const k=wKind(W[venue].code);
   if(k==="rain") pa*=1.0; // 雨効果はアウェイ不利を速度経由で近似
   return (pa>=ph? awayName: homeName);
@@ -633,12 +661,17 @@ function openRegionPop(id){
 function closeRegionPop(){ document.getElementById("regionPop").classList.add("hidden"); }
 document.getElementById("popClose").onclick=closeRegionPop;
 document.getElementById("regionPop").addEventListener("click",(e)=>{ if(e.target.id==="regionPop") closeRegionPop(); });
-document.addEventListener("keydown",(e)=>{ if(e.key==="Escape") closeRegionPop(); });
+document.addEventListener("keydown",(e)=>{ if(e.key==="Escape"){ closeRegionPop(); closeDexPop(); } });
 function updateStart(){
   const sb=document.getElementById("startBtn");
   sb.disabled=!myPref;
   sb.textContent=myPref? ("🏆 "+myPref+"でトーナメント開始") : "県を選んでください";
+  const db=document.getElementById("dailyBtn");
+  if(db){ db.disabled=!myPref; db.textContent=myPref? ("📅 デイリー大会（"+dailyInfoNow().label+"）を "+myPref+" で戦う") : "📅 デイリー大会（県を選んでください）"; }
 }
+document.getElementById("dexBtn").onclick=()=>{ resumeAudio(); openDexPop(); };
+document.getElementById("dexClose").onclick=closeDexPop;
+document.getElementById("dexPop").addEventListener("click",(e)=>{ if(e.target.id==="dexPop") closeDexPop(); });
 /* ===== おまかせガチャ選択: スロット風に県名が高速で切り替わり減速して1県に確定 ===== */
 let gachaTimer=null;
 document.getElementById("gachaBtn").onclick=()=>{
@@ -691,6 +724,7 @@ function renderToday(){
     "<span class='titem'>"+WLABEL[wKind(hot.w.code)]+"の"+hot.name+"／"+WLABEL[wKind(cold.w.code)]+"の"+cold.name+"に注目！</span>";
   renderPower();
   renderBestLine();
+  renderDexLine();
 }
 /* 今日のパワーランキングTOP5: 素の総合力（順応なし）で算出 */
 function renderPower(){
@@ -699,6 +733,49 @@ function renderPower(){
   const medals=["🥇","🥈","🥉","4.","5."];
   box.innerHTML="<span class='titem'>💪 今日のパワーランキングTOP5</span><br>"+arr.map((r,i)=>"<span class='titem"+(r.name===myPref?" pwme":"")+"'>"+medals[i]+" <b>"+r.name+"</b> "+Math.round(r.pw)+"</span>").join("");
 }
+/* ===== 全国パワーランク: 今日の天気データから算出した素の総合力の順位（能力値変換の流用） ===== */
+function powerRankOf(name){
+  const arr=PREFS.map(p=>({name:p[0], pw:power(baseStats(p[0]))})).sort((a,b)=>b.pw-a.pw);
+  const i=arr.findIndex(r=>r.name===name);
+  return {rank:i+1, pw:Math.round(arr[i].pw), total:PREFS.length};
+}
+/* ===== 制覇図鑑（localStorage・端末内のみ。優勝した県名と最高グレードだけを保存し個人情報は保存しない） ===== */
+const DEX_KEY="weatherTournamentDexV1";
+const GRADE_ORDER={"S":4,"A":3,"B":2,"C":1,"-":0};
+function loadDex(){ try{ const s=localStorage.getItem(DEX_KEY); if(!s) return {}; const o=JSON.parse(s); return (o&&typeof o==="object"&&!Array.isArray(o))? o : {}; }catch(e){ return {}; } }
+function saveDex(d){ try{ localStorage.setItem(DEX_KEY, JSON.stringify(d)); }catch(e){} }
+function dexCount(){ return PREFS.filter(p=>loadDex()[p[0]]).length; }
+function renderDexLine(){
+  const c=document.getElementById("dexCount"); if(c) c.textContent=dexCount()+"/47県";
+  const h=document.getElementById("dexHint");
+  if(h){ const n=dexCount(); h.innerHTML= n>=47? "<b>🎉 全県制覇達成！</b>" : (n>0? "あと <b>"+(47-n)+"県</b> で全県制覇！" : "優勝した県が図鑑に登録される！目指せ全県制覇！"); }
+}
+function renderDexPop(){
+  const dex=loadDex();
+  const grid=document.getElementById("dexGrid"); if(!grid) return;
+  const n=PREFS.filter(p=>dex[p[0]]).length;
+  document.getElementById("dexSummary").innerHTML="制覇 <b>"+n+"/47県</b>"+(n>=47? " 🎉 全県制覇達成！！" : " ― 優勝した県だけが登録される。違う県で優勝して集めよう！");
+  grid.innerHTML="";
+  PREFS.forEach(p=>{
+    const name=p[0], d=dex[name];
+    const cell=document.createElement("div");
+    if(d){ cell.className="dexcell got"; cell.innerHTML="🏆 "+name+"<small>最高グレード "+(d.grade||"-")+" ・ "+(d.date||"")+" 制覇</small>"; }
+    else{ cell.className="dexcell miss"; cell.innerHTML="？？？<small>"+(regionOf(name)? regionOf(name).label:"")+" ― 未制覇</small>"; }
+    grid.appendChild(cell);
+  });
+}
+function openDexPop(){ renderDexPop(); document.getElementById("dexPop").classList.remove("hidden"); }
+function closeDexPop(){ document.getElementById("dexPop").classList.add("hidden"); }
+/* ===== デイリー大会: JST日付シードで、その日は誰でも同じ対戦組み合わせ ===== */
+function mulberry32(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function dailyInfoNow(){
+  const jst=new Date(Date.now()+9*3600*1000);
+  const y=jst.getUTCFullYear(), m=jst.getUTCMonth()+1, d=jst.getUTCDate();
+  const pad=n=>String(n).padStart(2,"0");
+  return {str:y+"-"+pad(m)+"-"+pad(d), label:m+"月"+d+"日", seed:(y*10000+m*100+d)};
+}
+let gameMode="normal", dailyInfo=null, bracketRng=null;
+
 /* ===== 自己ベスト（localStorage・端末内のみ。スコア/グレード/県名/称号だけを保存し個人情報は保存しない） ===== */
 const BEST_KEY="weatherTournamentBestV1";
 function loadBest(){ try{ const s=localStorage.getItem(BEST_KEY); if(!s) return null; const o=JSON.parse(s); return (o&&typeof o.score==="number")? o : null; }catch(e){ return null; } }
@@ -717,7 +794,7 @@ function renderGrid(){
 function showMyStats(){
   const s=baseStats(myPref), w=W[myPref];
   document.getElementById("myStats").innerHTML=
-    "<div class='mystat-head'><b>"+myPref+"</b>（"+PREFS.find(p=>p[0]===myPref)[1]+"） 現在 "+w.temp+"℃ / 最高 "+w.max+"℃ / 最低 "+w.min+"℃ / "+WLABEL[wKind(w.code)]+" / 風速 "+Math.round(w.wind)+"km/h / 湿度 "+Math.round(w.hum)+"%"+(w.fallback?"（標準値）":"")+" ― 試合では会場との気温差で「順応」補正</div>"+
+    "<div class='mystat-head'><b>"+myPref+"</b>（"+PREFS.find(p=>p[0]===myPref)[1]+"） 全国パワーランク <b>第"+powerRankOf(myPref).rank+"位</b>／47県 現在 "+w.temp+"℃ / 最高 "+w.max+"℃ / 最低 "+w.min+"℃ / "+WLABEL[wKind(w.code)]+" / 風速 "+Math.round(w.wind)+"km/h / 湿度 "+Math.round(w.hum)+"%"+(w.fallback?"（標準値）":"")+" ― 試合では会場との気温差で「順応」補正</div>"+
     "<div class='chips'>"+
     statRow("HP", s.hp, "寒暖差 "+Math.round(s.range)+"℃が小さいほど安定")+
     statRow("攻撃", s.atk, "気温と晴れで上昇")+
@@ -742,13 +819,17 @@ function renderBracket(){
   const box=document.getElementById("bracketBox");
   if(box) box.innerHTML="🗺️ 勝ち上がり経路<br>"+(html||"―");
 }
-function startTournament(){
+function startTournament(mode){
+  gameMode=(mode==="daily")? "daily" : "normal";
+  dailyInfo= gameMode==="daily"? dailyInfoNow() : null;
+  bracketRng= gameMode==="daily"? mulberry32(dailyInfo.seed) : null;
   document.getElementById("homePanel").classList.add("hidden");
   document.getElementById("homeHead").classList.add("hidden");
   alive=PREFS.map(p=>p[0]);
-  // 自分の県以外をシャッフル
+  // 自分の県以外をシャッフル（デイリーは日付シードで固定＝その日は誰でも同じ組み合わせ）
   const others=alive.filter(n=>n!==myPref);
-  for(let i=others.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=others[i]; others[i]=others[j]; others[j]=t; }
+  const rnd=bracketRng||Math.random;
+  for(let i=others.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=others[i]; others[i]=others[j]; others[j]=t; }
   alive=[myPref].concat(others);
   round=0; myPath=[]; bracket=[]; renderBracket();
   TSTAT={maxDmg:0, fever:0, events:0, comeback:false, cheer:0, sig:0, wins:0, lastRemain:0, sudden:0, close:0, minRemain:1};
@@ -756,7 +837,8 @@ function startTournament(){
   document.getElementById("resultPanel").classList.add("hidden");
   nextRound();
 }
-document.getElementById("startBtn").onclick=()=>{ resumeAudio(); ensureBgm(); startTournament(); };
+document.getElementById("startBtn").onclick=()=>{ resumeAudio(); ensureBgm(); startTournament("normal"); };
+document.getElementById("dailyBtn").onclick=()=>{ resumeAudio(); ensureBgm(); startTournament("daily"); };
 function nextRound(){
   round++;
   const pairs=[], next=[];
@@ -769,7 +851,7 @@ function nextRound(){
   pairs.forEach(pr=>{
     if(pr[0]===myPref||pr[1]===myPref){ myMatch=pr; }
     else{
-      const winner=simMatch(pr[0],pr[1]); // 会場=後攻側の県
+      const winner=simMatch(pr[0],pr[1], bracketRng); // 会場=後攻側の県（デイリー時はシード固定）
       next.push(winner);
       otherResults.push("<b>"+pr[0]+"</b> vs <b>"+pr[1]+"</b>（会場:"+pr[1]+" "+Math.round(W[pr[1]].temp)+"℃）→ "+winner+" の勝ち");
     }
@@ -955,6 +1037,7 @@ function buildFighters(opp){
 function vsColHtml(f, mine){
   const rows=[["HP",f.hp,240],["攻撃",f.atk,140],["防御",f.def,140],["速度",f.spd,140]];
   let h="<div class='vn'>"+(mine?"🟦 ":"🟥 ")+f.name+"</div><div class='vt'>"+Math.round(f.temp)+"℃ ・ "+WLABEL[wKind(f.code)]+"</div>";
+  if(mine) h+="<div class='vt'>💪 全国パワーランク 第"+powerRankOf(f.name).rank+"位／47県</div>";
   rows.forEach(r=>{ h+="<div class='vsrow'><span class='vk2'>"+r[0]+"</span><span class='vbar'><div style='width:"+Math.min(100,Math.round(r[1]/r[2]*100))+"%;background:"+(mine?"#3fa9ff":"#ff5d73")+"'></div></span><span class='vv'>"+r[1]+"</span></div>"; });
   return h;
 }
@@ -967,7 +1050,7 @@ function showVS(opp, onEnd){
   const rate=Math.max(3, Math.min(97, Math.round(pm/(pm+pe)*100)));
   const isFinalVs=round>=ROUND_NAMES.length;
   document.querySelector(".vssheet").classList.toggle("final", isFinalVs);
-  document.getElementById("vsTitle").textContent= isFinalVs? "🔥 FINAL ― 決勝" : "⚔️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+" ― "+myPref+" vs "+opp;
+  document.getElementById("vsTitle").textContent= (gameMode==="daily"? "📅デイリー " : "")+(isFinalVs? "🔥 FINAL ― 決勝" : "⚔️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+" ― "+myPref+" vs "+opp);
   document.getElementById("vsColA").innerHTML=vsColHtml(F.me, true);
   document.getElementById("vsColB").innerHTML=vsColHtml(F.en, false);
   let pred=myPref+" の勝率予測 "+rate+"％";
@@ -1009,7 +1092,7 @@ function startBattle(opp, onEnd, F){
   document.getElementById("battlePanel").classList.remove("sudden");
   document.getElementById("battlePanel").classList.toggle("final", round>=ROUND_NAMES.length);
   setBgmFinal(round>=ROUND_NAMES.length); // 決勝だけ重めのBGM
-  document.getElementById("roundTitle").textContent="🏟️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+"　会場："+venue+"（"+WLABEL[vk]+" "+Math.round(W[venue].temp)+"℃）";
+  document.getElementById("roundTitle").textContent=(gameMode==="daily"? "📅デイリー　":"")+"🏟️ "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+"　会場："+venue+"（"+WLABEL[vk]+" "+Math.round(W[venue].temp)+"℃）";
   document.getElementById("adaptBox").innerHTML=
     "<b>"+myPref+"の順応</b> 慣れ "+Math.round(W[myPref].temp)+"℃ → 会場 "+Math.round(W[venue].temp)+"℃ ｜ "+adaptText(me)+
     (fx.length? " ｜ "+fx.join(" "):"");
@@ -1328,6 +1411,7 @@ function spawnConfetti(){
 }
 function finish(won, lostTo){
   lastResult=null;
+  let dexNew=false, dexNow=dexCount();
   setBgmFinal(false); // 結果画面では軽めのBGMに戻す
   resumeAudio();
   renderBracket(); // 結果画面の経路ボックスにも最終ブラケットを反映
@@ -1348,6 +1432,9 @@ function finish(won, lostTo){
     document.getElementById("resultDetail").textContent="勝ち上がり: "+pathTxt+"（"+lostTo+" の会場 "+Math.round(W[lostTo].temp)+"℃で敗北）";
     share="今日の天気バトル、"+myPref+"（"+Math.round(W[myPref].temp)+"℃）は "+lostTo+" の会場 "+Math.round(W[lostTo].temp)+"℃ で敗退…気温差の順応補正が明暗を分けた。明日は天気が変われば勝てるかも。#天気トーナメント";
   }
+  /* 全国ランクとデイリー情報を結果サマリにも表示 */
+  const rkD=powerRankOf(myPref);
+  document.getElementById("resultDetail").textContent+="｜💪 全国パワーランク 第"+rkD.rank+"位／47県"+((gameMode==="daily"&&dailyInfo)? "｜📅 デイリー大会（"+dailyInfo.label+"）":"");
   const hl=[];
   if(TSTAT){
     hl.push("最大ダメージ "+TSTAT.maxDmg);
@@ -1370,6 +1457,25 @@ function finish(won, lostTo){
     const grade= score>=3000? "S" : score>=2100? "A" : score>=1200? "B" : "C";
     document.getElementById("gradeBox").innerHTML="グレード <span class='grade'>"+grade+"</span>　スコア <span class='gscore'>"+score.toLocaleString()+"</span> 点";
     lastResult={won:won, pref:myPref, temp:W[myPref].temp, code:W[myPref].code, score:score, grade:grade, title:myTitle, path:myPath.slice(), roundName:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)]};
+    /* 制覇図鑑: 優勝したら県を登録（新規なら見せ場演出）。端末内のみ保存 */
+    if(won){
+      const dex=loadDex(); const prev=dex[myPref];
+      dexNew=!prev;
+      if(!prev || (GRADE_ORDER[grade]||0)>(GRADE_ORDER[prev.grade]||0) || score>(prev.score||0)){
+        dex[myPref]={grade:grade, score:score, date:dailyInfoNow().str};
+        saveDex(dex);
+      }
+      dexNow=dexCount();
+      if(dexNew){ setTimeout(()=>{ spawnConfetti(); vib([40,40,80]); }, 500); }
+    }
+    const rkF=powerRankOf(myPref);
+    lastResult.rank=rkF.rank; lastResult.dex=dexNow; lastResult.dexNew=dexNew;
+    lastResult.daily=(gameMode==="daily"&&dailyInfo)? dailyInfo.label : null;
+    const dbox=document.getElementById("dexBox");
+    if(dbox) dbox.innerHTML= won
+      ? (dexNew? "<span class='dexnew'>📖 図鑑に新規登録！</span> "+myPref+" を制覇 ― 制覇図鑑 "+dexNow+"/47県"+(dexNow>=47? " 🎉 全県制覇達成！":"")
+               : "📖 制覇図鑑 "+dexNow+"/47県（"+myPref+" は登録済み）")
+      : "📖 制覇図鑑 "+dexNow+"/47県 ― 優勝すると図鑑に登録される";
     share+="｜スコア "+score.toLocaleString()+"（グレード"+grade+"）";
     showTelop(pick(TELOP.grade), 1800);
     /* 自己ベスト判定（端末内のみ保存） */
@@ -1382,8 +1488,13 @@ function finish(won, lostTo){
       : "🏆 自己ベスト "+(prevBest? prevBest.score.toLocaleString():"―")+"点（グレード"+(prevBest? prevBest.grade:"―")+"） ― あと "+(prevBest? (prevBest.score-score+1).toLocaleString():"0")+" 点で更新！";
     renderBestLine();
   }
-  if(!lastResult) lastResult={won:won, pref:myPref, temp:W[myPref].temp, code:W[myPref].code, score:0, grade:"-", title:myTitle, path:myPath.slice(), roundName:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)]};
+  if(!lastResult) lastResult={won:won, pref:myPref, temp:W[myPref].temp, code:W[myPref].code, score:0, grade:"-", title:myTitle, path:myPath.slice(), roundName:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)], rank:powerRankOf(myPref).rank, dex:dexNow, dexNew:dexNew, daily:(gameMode==="daily"&&dailyInfo)? dailyInfo.label : null};
+  /* X共有の強化: 全国ランク・図鑑進捗・デイリー日付を自然に入れる */
+  share+="｜全国パワーランク 第"+rkD.rank+"位／47県";
+  share+="｜制覇図鑑 "+dexNow+"/47県"+(won&&dexNew? "（新規登録！）":"");
+  if(gameMode==="daily"&&dailyInfo) share="📅デイリー大会（"+dailyInfo.label+"）｜"+share;
   document.getElementById("shareText").value=share;
+  renderDexLine();
   window.scrollTo({top:0});
 }
 document.getElementById("copyBtn").onclick=async function(){
@@ -1415,12 +1526,14 @@ function drawResultCard(){
   g.fillText(R.pref, 600, 382);
   g.font="700 34px sans-serif"; g.fillStyle="#cfeaff";
   g.fillText(Math.round(R.temp)+"℃ ・ "+WLABEL[wKind(R.code)]+"　スコア "+Number(R.score).toLocaleString()+" 点（グレード "+R.grade+"）", 600, 440);
+  g.font="700 28px sans-serif"; g.fillStyle="#aee6ff";
+  g.fillText("全国パワーランク 第"+(R.rank||"-")+"位／47県　制覇図鑑 "+(R.dex||0)+"/47県"+(R.dexNew? "（新規登録！）":"")+(R.daily? "　📅デイリー "+R.daily:""), 600, 482);
   g.font="900 40px sans-serif"; g.fillStyle="#ffd94d";
-  g.fillText("称号 『"+R.title+"』", 600, 500);
+  g.fillText("称号 『"+R.title+"』", 600, 532);
   g.font="500 24px sans-serif"; g.fillStyle="#c3d5ef";
   const pathTxt="勝ち上がり: "+(R.path.length? R.path.join(" ／ ") : "―");
   const lines=[]; for(let i=0;i<pathTxt.length;i+=36) lines.push(pathTxt.slice(i,i+36));
-  lines.slice(0,2).forEach((ln,i)=>g.fillText(ln, 600, 550+i*32));
+  lines.slice(0,2).forEach((ln,i)=>g.fillText(ln, 600, 576+i*32));
   g.font="700 22px sans-serif"; g.fillStyle="#93a9c9";
   g.fillText("今日の天気で戦う都道府県バトル #天気トーナメント", 600, 642);
   try{ return c.toDataURL("image/png"); }catch(e){ return null; }
@@ -1435,7 +1548,7 @@ document.getElementById("cardBtn").onclick=()=>{
 };
 document.getElementById("againBtn").onclick=()=>{ resumeAudio(); setBgmFinal(false); ensureBgm(); document.getElementById("resultPanel").classList.add("hidden"); document.getElementById("homePanel").classList.remove("hidden"); document.getElementById("homeHead").classList.remove("hidden"); window.scrollTo({top:0}); };
 /* 即リマッチ: 県選択に戻らず同じ県で即トーナメント再開 */
-document.getElementById("rematchBtn").onclick=()=>{ resumeAudio(); setBgmFinal(false); ensureBgm(); startTournament(); };
+document.getElementById("rematchBtn").onclick=()=>{ resumeAudio(); setBgmFinal(false); ensureBgm(); startTournament(gameMode); };
 
 updateMuteBtn();
 renderGrid();
