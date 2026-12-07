@@ -11,7 +11,7 @@
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{margin:0;background:radial-gradient(110% 60% at 50% -10%,rgba(95,212,255,.16) 0%,rgba(95,212,255,0) 55%),linear-gradient(180deg,#0a1830 0%,#081226 48%,var(--sky0) 100%);color:var(--ink);font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;height:100dvh;overflow:hidden}
-  .wrap{max-width:860px;margin:0 auto;padding:8px 10px 6px;height:100dvh;display:flex;flex-direction:column;gap:6px}
+  .wrap{max-width:860px;margin:0 auto;padding:8px 10px calc(6px + env(safe-area-inset-bottom,0px));height:100dvh;display:flex;flex-direction:column;gap:6px}
   .kicker{color:var(--acc);letter-spacing:.45em;font-size:9px;text-align:center;text-indent:.45em;font-weight:700}
   h1.title{font-size:clamp(20px,6vw,30px);font-weight:900;line-height:1.15;text-align:center;letter-spacing:.03em;background:linear-gradient(180deg,#fff 25%,#7fdcff 95%);-webkit-background-clip:text;background-clip:text;color:transparent;margin:1px 0 2px}
   .sub{color:#c3d5ef;font-size:11px;line-height:1.45;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -19,9 +19,13 @@
   .statusrow{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
   #dataStatus{font-size:11px;color:var(--sun);font-weight:700;line-height:1.4}
   .legend{font-size:9.5px;color:var(--mut);line-height:1.4}
-  #regionMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:minmax(27px,1fr);gap:3px;flex:1}
-  #homePanel>*{flex:none}
-  #homePanel>#regionMap{flex:1}
+  #regionMap{display:grid;grid-template-columns:repeat(11,1fr);grid-auto-rows:minmax(0,1fr);gap:3px;flex:1 1 auto;min-height:0}
+  /* ラウンド8: ホームは「スクロール領域＋固定アクションdock」構造にし、低い画面でもボタンがパネル外へはみ出さない */
+  #homePanel{overflow:hidden}
+  #homeScroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain;scrollbar-width:thin}
+  #homeScroll>*{flex:none}
+  #homeScroll>#regionMap{flex:1 1 auto;min-height:104px}
+  #startDock{flex:none;display:flex;flex-direction:column;gap:6px}
   .todaybox{font-size:10px;color:var(--mut);line-height:1.55;font-weight:700;background:rgba(16,34,64,.45);border:1px solid rgba(126,196,255,.18);border-radius:9px;padding:4px 8px}
   .todaybox b{color:var(--ink)}
   .titem{display:inline-block;white-space:nowrap;margin-right:10px}
@@ -182,6 +186,38 @@
   .hidden{display:none}
   #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;font-family:inherit}
   #muteBtn:active{background:rgba(126,196,255,.18)}
+  /* ===== ラウンド8: 低い画面（実機ブラウザUI分だけ実効高さが減る）向けの圧縮＋はみ出し防止 ===== */
+  .vssheet{max-height:calc(100dvh - 24px);overflow-y:auto}
+  #resultPanel{overflow-y:auto;overflow-x:hidden}
+  #battlePanel{overflow-y:auto;overflow-x:hidden}
+  @media (max-height:760px){
+    .wrap{gap:4px;padding-top:6px}
+    .panel{gap:4px;padding:8px}
+    #homeScroll{gap:4px}
+    #startDock{gap:4px}
+    .kicker{font-size:8px}
+    h1.title{font-size:clamp(18px,5.4vw,26px);margin:0 0 1px}
+    .sub{font-size:10px;line-height:1.35}
+    .todaybox{font-size:9.5px;line-height:1.45;padding:3px 7px}
+    .mystat-head{font-size:11px;line-height:1.42}
+    .mystat-head b{font-size:12.5px}
+    .chip{padding:3px 6px}
+    .chip .v{font-size:15px}
+    button.main{padding:9px 18px;font-size:14.5px}
+    button.sub2{padding:5px 12px;font-size:12px}
+    #bestLine{font-size:10px}
+    #homeScroll>#regionMap{min-height:92px}
+  }
+  @media (max-height:690px){
+    .wrap{gap:3px;padding-top:4px}
+    .panel{gap:3px;padding:7px}
+    #homeScroll{gap:3px}
+    #startDock{gap:3px}
+    h1.title{font-size:19px}
+    .chip .v{font-size:14px}
+    button.main{padding:8px 16px;font-size:14px}
+    #homeScroll>#regionMap{min-height:84px}
+  }
 </style>
 </head>
 <body>
@@ -194,6 +230,7 @@
   </div>
 
   <div class="panel" id="homePanel">
+    <div id="homeScroll">
     <div class="statusrow"><span id="dataStatus">天気データを取得中…</span><span class="legend">地方の色＝平均気温（青:寒→赤:暖）</span></div>
     <div class="todaybox" id="todayBox"></div>
     <div class="todaybox" id="powerBox"></div>
@@ -202,8 +239,11 @@
     <div id="myStats"></div>
     <div id="bestLine"></div>
     <div class="dexrow"><button class="sub2" id="dexBtn">📖 制覇図鑑 <span id="dexCount">0/47県</span></button><span id="dexHint">優勝した県が図鑑に登録される！</span></div>
+    </div>
+    <div id="startDock">
     <button class="main" id="startBtn" disabled>県を選んでください</button>
     <button class="main" id="dailyBtn" disabled>📅 デイリー大会</button>
+    </div>
   </div>
 
   <div class="panel hidden" id="battlePanel">
