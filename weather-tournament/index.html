@@ -52,7 +52,7 @@
   .chip{background:rgba(18,38,70,.55);border:1px solid rgba(126,196,255,.2);border-radius:9px;padding:4px 7px;min-width:0}
   .chip .k{font-size:9px;color:var(--acc);letter-spacing:.15em;font-weight:700}
   .chip .v{font-size:17px;font-weight:900;color:#fff;line-height:1.25}
-  .chip .why{font-size:9px;color:var(--mut);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip .why{font-size:9px;color:var(--mut);line-height:1.3;min-height:24px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   button.main{display:block;width:100%;background:linear-gradient(180deg,#4fc3ff,#2196e8);color:#fff;border:none;border-radius:999px;padding:11px 20px;font-size:15.5px;font-weight:900;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 0 #14568c;transition:transform .08s,box-shadow .08s;font-family:inherit;flex:none}
   button.main:active{transform:translateY(3px);box-shadow:0 1px 0 #14568c}
   button.main:disabled{opacity:.4;cursor:default;box-shadow:none}
@@ -76,6 +76,9 @@
   #battlePanel .controls button.sub2{white-space:nowrap;flex:1}
   #battlePanel .cheerhint{flex:1 1 100%;margin-left:0}
   #resultPanel .controls button.sub2{white-space:nowrap;font-size:11px;padding:6px 8px}
+  /* ラウンド9: 結果パネルでも子要素を縮ませない（低い画面ではパネルがスクロールして全内容に届く） */
+  #resultPanel>*{flex:none}
+  #resultPanel .summarybox{display:block}
   #resultPanel #copyBtn{margin-top:auto}
   #skillBanner{text-align:center;font-size:clamp(16px,4.6vw,22px);font-weight:900;letter-spacing:.02em;color:#aee6ff;text-shadow:0 0 16px rgba(95,212,255,.65),0 2px 6px #000;min-height:26px;opacity:0;transform:scale(.92);transition:opacity .12s,transform .12s}
   #skillBanner.show{opacity:1;transform:scale(1)}
@@ -184,7 +187,7 @@
   #dexBox{font-size:13px;font-weight:900;color:#cfeaff;line-height:1.4}
   #dexBox .dexnew{display:inline-block;color:#ffd94d;font-size:16px;text-shadow:0 0 12px rgba(255,180,0,.75);animation:bestpop .5s ease}
   .hidden{display:none}
-  #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:5px 13px;font-size:12px;cursor:pointer;font-family:inherit}
+  #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:4px 13px;font-size:12px;cursor:pointer;font-family:inherit}
   #muteBtn:active{background:rgba(126,196,255,.18)}
   /* ===== ラウンド8: 低い画面（実機ブラウザUI分だけ実効高さが減る）向けの圧縮＋はみ出し防止 ===== */
   .vssheet{max-height:calc(100dvh - 24px);overflow-y:auto}
@@ -218,6 +221,12 @@
     button.main{padding:8px 16px;font-size:14px}
     #homeScroll>#regionMap{min-height:84px}
   }
+  @media (max-height:760px){
+    #shareText{height:60px}
+  }
+  /* ラウンド9: 高さ圧縮メディアクエリの margin 一括指定で消えてしまうタイトル保護マージンを最後尾で再保証する
+     （低い画面で音ボタンがタイトル文字に被る事故の再発防止） */
+  .kicker,h1.title{margin-right:118px}
 </style>
 </head>
 <body>
@@ -788,7 +797,7 @@ function dexCount(){ return PREFS.filter(p=>loadDex()[p[0]]).length; }
 function renderDexLine(){
   const c=document.getElementById("dexCount"); if(c) c.textContent=dexCount()+"/47県";
   const h=document.getElementById("dexHint");
-  if(h){ const n=dexCount(); h.innerHTML= n>=47? "<b>🎉 全県制覇達成！</b>" : (n>0? "あと <b>"+(47-n)+"県</b> で全県制覇！" : "優勝した県が図鑑に登録される！目指せ全県制覇！"); }
+  if(h){ const n=dexCount(); h.innerHTML= n>=47? "<b>🎉 全県制覇達成！</b>" : (n>0? "あと <b>"+(47-n)+"県</b> で全県制覇！" : "優勝した県が登録される！"); }
 }
 function renderDexPop(){
   const dex=loadDex();
