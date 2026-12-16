@@ -142,7 +142,7 @@ setInterval(refreshSignals,500);
 // ---------- ゲーム状態 ----------
 let shops=[], goals=[], center=AREAS.yamagata;
 let phase='setup'; // plan / run / pin / result
-let shop=null, goal=null, pin='', pinChoices=[];
+let shop=null, goal=null, pin='', pinChoices=[], orderItem='', orderPrice=0;
 let route=[]; // 計画ルート latlng配列（お店を除くタップ点）
 let routeLine=null, directLine=null;
 let rider=null, riderPos=null, runPath=[], runIdx=0, segT=0, waitUntil=0, waitSig=null;
@@ -161,56 +161,79 @@ async function overpass(q){
 }
 async function loadArea(c){
   center=c; phase='setup';
-  banner.innerHTML='周辺のお店・届け先・信号を OpenStreetMap から読み込み中…';
+  banner.innerHTML='周辺の実在のお店・届け先・信号を OpenStreetMap から読み込み中…';
   clearMarkers(); shops=[]; goals=[];
-  const [la,lo]=c, R=900;
-  const q=`[out:json][timeout:25];(
-    nwr(around:${R},${la},${lo})["amenity"~"restaurant|fast_food|cafe"];
-    nwr(around:${R},${la},${lo})["shop"~"convenience|bakery|supermarket"];
-    nwr(around:${R},${la},${lo})["amenity"~"library|school|university|public_building|place_of_worship"];
-    nwr(around:${R},${la},${lo})["leisure"="park"];
-    nwr(around:${R},${la},${lo})["railway"="station"];
-    node(around:${R},${la},${lo})["highway"="traffic_signals"];
-  );out center 120;`;
+  const [la,lo]=c, R=1400;
+  const typeJa=t=>{
+    if(t.amenity==='restaurant')return 'レストラン'; if(t.amenity==='fast_food')return 'ファストフード';
+    if(t.amenity==='cafe')return 'カフェ'; if(t.amenity==='library')return '図書館';
+    if(t.amenity==='school')return '学校'; if(t.amenity==='university')return '大学';
+    if(t.amenity==='public_building')return '公共施設'; if(t.amenity==='place_of_worship')return '寺社・教会';
+    if(t.shop==='convenience')return 'コンビニ'; if(t.shop==='bakery')return 'パン屋';
+    if(t.shop==='supermarket')return 'スーパー'; if(t.shop==='ramen')return 'ラーメン';
+    if(t.leisure==='park')return '公園'; if(t.railway==='station')return '駅'; return '施設';
+  };
+  const llOf=e=>e.lat!=null?[e.lat,e.lon]:(e.center?[e.center.lat,e.center.lon]:null);
+  const seen=new Set();
+  const pushPoi=(list,e,kind)=>{
+    const ll=llOf(e); if(!ll) return; const t=e.tags||{};
+    const key=(t.name||'')+'@'+ll[0].toFixed(4)+','+ll[1].toFixed(4);
+    if(seen.has(key)) return; seen.add(key);
+    list.push({ll, name:t.name||null, kind, ja:typeJa(t), cuisine:t.cuisine||'', brand:t.brand||t.operator||'',
+      dist:hav(c,ll)});
+  };
   let sigFallback=false;
   try{
-    const j=await overpass(q);
-    for(const e of j.elements){
-      const ll=e.lat!=null?[e.lat,e.lon]:(e.center?[e.center.lat,e.center.lon]:null);
-      if(!ll) continue; const t=e.tags||{}; const name=t.name||null;
-      if(t.highway==='traffic_signals'){ signals.push({latlng:ll,offset:(e.id%997),marker:null,_c:''}); continue; }
-      if(t.amenity&&/restaurant|fast_food|cafe/.test(t.amenity)||t.shop) shops.push({ll,name:name||(t.shop==='convenience'?'コンビニ':'お店')});
-      else goals.push({ll,name:name||(t.leisure==='park'?'公園':t.railway==='station'?'駅':'公共施設')});
-    }
+    // カテゴリ別に分けて取得（上限に埋もれて実名店が消えないように）
+    const qShops=`[out:json][timeout:25];(nwr(around:${R},${la},${lo})["amenity"~"restaurant|fast_food|cafe"];nwr(around:${R},${la},${lo})["shop"~"convenience|bakery|supermarket|ramen|confectionery"];);out center 200;`;
+    const qGoals=`[out:json][timeout:25];(nwr(around:${R},${la},${lo})["amenity"~"library|school|university|public_building|place_of_worship|community_centre"];nwr(around:${R},${la},${lo})["leisure"="park"];nwr(around:${R},${la},${lo})["railway"="station"];nwr(around:${R},${la},${lo})["tourism"~"museum|attraction"];);out center 200;`;
+    const qSig=`[out:json][timeout:25];node(around:${R},${la},${lo})["highway"="traffic_signals"];out 300;`;
+    const [js,jg,jt]=await Promise.all([overpass(qShops),overpass(qGoals),overpass(qSig)]);
+    for(const e of js.elements) pushPoi(shops,e,'shop');
+    for(const e of jg.elements) pushPoi(goals,e,'goal');
+    for(const e of jt.elements){ const ll=llOf(e); if(ll) signals.push({latlng:ll,offset:(e.id%997),marker:null,_c:'',real:true}); }
   }catch(err){ /* フォールバックへ */ }
-  // フォールバック：実データが取れない/少ない時は擬似スポット
+  // 実名ありを優先し、近い順に並べる
+  const sortPoi=a=>a.sort((x,y)=>((y.name?1:0)-(x.name?1:0))||x.dist-y.dist);
+  sortPoi(shops); sortPoi(goals);
+  shops=shops.slice(0,30); goals=goals.slice(0,30);
+  for(const p of shops) if(!p.name) p.name=p.ja;
+  for(const p of goals) if(!p.name) p.name=p.ja;
+  // フォールバック：実データが本当に少ない地域だけ擬似スポットで補う（画面に明示）
   if(shops.length<3||goals.length<3){
-    const names=[['🍜','ラーメン店'],['🍔','バーガー店'],['☕','カフェ'],['🏪','コンビニ'],['🍣','すし店']];
-    for(let i=0;i<6;i++){const a=i/6*Math.PI*2,d=250+((i*137)%300);
-      shops.push({ll:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], name:names[i%names.length][1], fake:true});}
+    const names=['ラーメン店','バーガー店','カフェ','コンビニ','すし店'];
+    for(let i=0;shops.length<5;i++){const a=i/5*Math.PI*2,d=250+((i*137)%300);
+      shops.push({ll:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], name:names[i%names.length], ja:'(擬似)お店', fake:true, dist:d});}
     const gn=['中央公園','市立図書館','駅前広場','小学校','神社','市民ホール'];
-    for(let i=0;i<6;i++){const a=(i+0.5)/6*Math.PI*2,d=350+((i*211)%350);
-      goals.push({ll:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], name:gn[i], fake:true});}
+    for(let i=0;goals.length<5;i++){const a=(i+0.5)/5*Math.PI*2,d=350+((i*211)%350);
+      goals.push({ll:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], name:gn[i], ja:'(擬似)公共施設', fake:true, dist:d});}
   }
   if(signals.length<4){ sigFallback=true;
     for(let i=0;i<10;i++){const a=(i*2.4),d=150+((i*173)%550);
-      signals.push({latlng:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], offset:(i*37)%40, marker:null,_c:''});}
+      signals.push({latlng:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], offset:(i*37)%40, marker:null,_c:'',real:false});}
   }
-  for(const s of signals){ s.marker=L.marker(s.latlng,{icon:sigIcon('#22c55e'),interactive:false}).addTo(map); }
+  for(const s2 of signals){ s2.marker=L.marker(s2.latlng,{icon:sigIcon('#22c55e'),interactive:false}).addTo(map); }
   refreshSignals();
-  map.setView(c,16);
-  banner.innerHTML=`読み込み完了：お店 <b>${shops.length}件</b>／届け先候補 <b>${goals.length}件</b>／信号 <b>${signals.length}件</b>${sigFallback?'（信号は擬似配置）':''}　下のボタンから注文スタート！`;
+  map.setView(c,15);
+  const realShops=shops.filter(x=>!x.fake).length, realGoals=goals.filter(x=>!x.fake).length, realSigs=signals.filter(x=>x.real).length;
+  const near=shops.slice(0,3).map(x=>x.name).join('・');
+  banner.innerHTML=`読み込み完了（実データ）：お店 <b>${realShops}件</b>／届け先 <b>${realGoals}件</b>／信号 <b>${realSigs}件</b>${sigFallback?'（信号の一部は擬似配置）':''}<br>近くのお店：${near} など`;
   $('setupRow').innerHTML='<button id="startBtn" class="primary" style="flex:1">📦 注文を受ける</button><button id="reAreaBtn">エリアを変える</button>';
+  $('setupRow').style.display='flex';
   $('startBtn').onclick=startOrder;
   $('reAreaBtn').onclick=()=>location.reload();
 }
-
 // ---------- 注文＆ルート計画 ----------
 function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
 function startOrder(){
-  shop=pick(shops); let g=pick(goals); let tries=0;
-  while(hav(shop.ll,g.ll)<250&&tries++<10) g=pick(goals);
+  // 実名店・実在の届け先を優先して選ぶ（近すぎる組み合わせは避ける）
+  const sPool=shops.filter(x=>!x.fake); const gPool=goals.filter(x=>!x.fake);
+  shop=pick(sPool.length?sPool:shops);
+  let g=null; for(let i=0;i<20;i++){ const cand=pick(gPool.length?gPool:goals); if(hav(shop.ll,cand.ll)>=300){g=cand;break;} g=cand; }
   goal=g;
+  const menuByJa={'ラーメン':['醤油ラーメン','味噌ラーメン','チャーシュー麺','つけ麺'],'ファストフード':['チーズバーガーセット','ポテトL＋バーガー','チキンバーガーセット'],'カフェ':['カフェラテ＋サンドイッチ','アイスコーヒー＋ケーキ','BLTサンドセット'],'コンビニ':['おにぎり2個＋唐揚げ','幕の内弁当','サラダ＋お茶'],'パン屋':['クロワッサン詰め合わせ','食パン＋メロンパン'],'スーパー':['お弁当＋お茶','刺身盛り合わせ'],'レストラン':['ハンバーグ定食','パスタセット','オムライス']};
+  const items=menuByJa[shop.ja]||['お弁当セット','テイクアウト料理','ドリンク付きセット'];
+  orderItem=pick(items); orderPrice=600+Math.floor(Math.random()*900);
   pin=String(Math.floor(1000+Math.random()*9000));
   route=[]; travelDist=0; waitedSec=0;
   for(const m of markers) map.removeLayer(m); markers=[];
@@ -225,7 +248,7 @@ function startOrder(){
   phase='plan'; planDeadline=Date.now()+30000;
   $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
   $('hudPhase').textContent='商品まとめ中＝ルート計画';
-  banner.innerHTML=`注文！ <b>${shop.name}</b> → <b>${goal.name}</b>（直線 ${fmtM(hav(shop.ll,goal.ll))}）<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。信号の色は実時刻で変わるよ。暗証番号は <b>${pin}</b>（覚えて！）`;
+  banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。暗証番号は <b>${pin}</b>（覚えて！）`;
   map.fitBounds(L.latLngBounds([shop.ll,goal.ll]).pad(0.25));
 }
 function routePoints(){ return [shop.ll, ...route, goal.ll]; }
@@ -249,7 +272,7 @@ function drawRoute(){
   if(phase==='plan'){
     const st=routeStats(); const est=st.dist/9 + st.sigs.length*8;
     $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
-    banner.innerHTML=`注文！ <b>${shop.name}</b> → <b>${goal.name}</b>（直線 ${fmtM(hav(shop.ll,goal.ll))}）<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b>　暗証番号は <b>${pin}</b>`;
+    banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）／商品：${orderItem}<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b>　暗証番号は <b>${pin}</b>`;
   }
 }
 map.on('click',e=>{
@@ -331,7 +354,7 @@ function tryPin(c){
   $('pinModal').style.display='none';
   lastTime=(Date.now()-orderStart)/1000;
   const st=routeStats(); const straight=hav(shop.ll,goal.ll);
-  const base=420, timeBonus=Math.max(0,Math.round(300-lastTime*2)), waitPenalty=Math.round(waitedSec*5);
+  const base=300+Math.round(straight/10), timeBonus=Math.max(0,Math.round(200-lastTime*1.5)), waitPenalty=Math.round(waitedSec*5);
   lastEarn=Math.max(150, base+timeBonus-waitPenalty); lastStraight=straight;
   money+=lastEarn; deliveries++;
   $('hudMoney').textContent='売上 ¥'+money.toLocaleString();
