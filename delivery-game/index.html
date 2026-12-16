@@ -34,7 +34,16 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hira
 .partner .face{width:46px;height:46px;border-radius:50%;background:#eef2f4;display:flex;align-items:center;justify-content:center;font-size:24px}
 .partner .nm{font-size:15px;font-weight:700}
 .badge{display:inline-flex;align-items:center;gap:4px;background:#e7f6ec;color:#0a7a33;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;margin-top:2px}
-#hud{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+
+.msgRow{display:flex;align-items:center;gap:10px;margin-top:14px}
+.msgRow .tel{width:46px;height:46px;border-radius:50%;background:#f0f3f5;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
+.msgRow .send{flex:1;background:#f0f3f5;border-radius:999px;padding:13px 16px;font-size:14.5px;color:#222}
+.detailCard{border:1.5px solid #dfe4e8;border-radius:16px;padding:12px 14px;margin-top:16px}
+.detailHead{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;font-weight:700}
+.detailHead span{color:#8a959c;font-size:18px}
+#etaLine{text-align:center}
+#statusTitle{font-size:20.5px}
+#hud{display:none;gap:6px;margin-top:10px;flex-wrap:wrap}
 .chip{background:#eef4f7;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
 #sheet button{border:0;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;background:#e7edf1;color:#000;cursor:pointer}
@@ -75,12 +84,18 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     <div id="banner">地図を読み込んでいます…</div>
     <div id="pinBar"><span>⠿⠿</span><span>配達用暗証番号を伝える</span><span id="pinDigits"><span>–</span><span>–</span><span>–</span><span>–</span></span></div>
     <div class="partner">
-      <div class="face">🚴</div>
+      <div class="face">🧑🚲</div>
       <div>
-        <div class="nm">あなたさんが自転車で配達中</div>
+        <div class="nm">友 さんが自転車で配達中</div>
         <div class="badge">🟢 高評価の配達パートナー</div>
       </div>
     </div>
+    <div class="msgRow">
+      <div class="tel">📞</div>
+      <div class="send" id="msgSend">メッセージを送信する</div>
+    </div>
+    <div class="detailCard">
+      <div class="detailHead">配達の詳細 <span>⌄</span></div>
     <div id="hud">
       <span class="chip" id="hudMoney">売上 ¥0</span>
       <span class="chip" id="hudCount">配達 0件</span>
@@ -89,6 +104,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     </div>
     <div class="row" id="setupRow">
       <select id="areaSel">
+        <option value="photo">📸 写真の場所（山形・小立）</option>
         <option value="loc">📍 現在地で遊ぶ</option>
         <option value="yamagata">山形駅（写真のあたり）</option>
         <option value="tokyo">東京駅</option>
@@ -113,7 +129,8 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     </div>
     <div class="small" id="infoLine" style="margin-top:8px">
       遊び方：①お店が「商品まとめ中」の間に、地図をタップして自分でルートを決める ②信号は実時刻で青・黄・赤に変わる。赤が多い道は遅くなる ③目的地で暗証番号を当てれば配達完了。
-      位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。地図：OpenStreetMap / OpenFreeMap（写真のような白グレー＋3D建物表示）
+      位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。地図：OpenStreetMap / OpenFreeMap
+    </div>
     </div>
   </div>
 </div>
@@ -144,6 +161,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
 "use strict";
 // ---------- 基本 ----------
 const AREAS = {
+  photo:[38.2283,140.3428],
   yamagata:[38.2486,140.3272], tokyo:[35.6812,139.7671], sendai:[38.2601,140.8824],
   sapporo:[43.0686,141.3508], nagoya:[35.1709,136.8815], osaka:[34.7025,135.4959], fukuoka:[33.5897,130.4207]
 };
@@ -154,7 +172,7 @@ const STYLES={
 };
 const toLL=ll=>[ll[1],ll[0]]; // 内部[lat,lng] -> 地図用[lng,lat]
 const map = new maplibregl.Map({container:'map', style:STYLES.positron,
-  center:toLL(AREAS.yamagata), zoom:15.5, pitch:55, bearing:-12,
+  center:toLL(AREAS.photo), zoom:16, pitch:38, bearing:-18,
   attributionControl:{compact:true}, maxPitch:70});
 map.touchZoomRotate.enable(); map.dragPan.enable();
 let curLayer='positron';
@@ -169,8 +187,8 @@ function addCustomLayers(){
       paint:{'fill-extrusion-color':'#e3e6e8','fill-extrusion-height':['coalesce',['get','render_height'],8],
              'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':0.92}}, labelId||undefined); }catch(e){}
   }
-  if(!map.getSource('route')){ map.addSource('route',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'route-line',type:'line',source:'route',paint:{'line-color':'#1668e3','line-width':6,'line-opacity':0.9},layout:{'line-cap':'round','line-join':'round'}}); }
-  if(!map.getSource('direct')){ map.addSource('direct',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'direct-line',type:'line',source:'direct',paint:{'line-color':'#888','line-width':2,'line-dasharray':[2,2]}}); }
+  if(!map.getSource('route')){ map.addSource('route',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'route-line',type:'line',source:'route',paint:{'line-color':'#111111','line-width':5,'line-opacity':0.9},layout:{'line-cap':'round','line-join':'round'}}); }
+  if(!map.getSource('direct')){ map.addSource('direct',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'direct-line',type:'line',source:'direct',paint:{'line-color':'#111111','line-width':5}}); }
   redrawLines();
 }
 function redrawLines(){
@@ -178,7 +196,7 @@ function redrawLines(){
   if(typeof shop!=='undefined'&&shop&&goal&&phase!=='setup'){ map.getSource('route').setData(lineGeo(routePoints())); map.getSource('direct').setData(lineGeo([shop.ll,goal.ll])); }
 }
 map.on('style.load', addCustomLayers);
-function viewAt(ll,zoom){ map.flyTo({center:toLL(ll), zoom:zoom||Math.max(map.getZoom(),15.5), pitch:55, duration:800}); }
+function viewAt(ll,zoom){ map.flyTo({center:toLL(ll), zoom:zoom||Math.max(map.getZoom(),16), pitch:38, duration:800}); }
 document.getElementById('locBtn').onclick=()=>{ if(riderPos) viewAt(riderPos,17); };
 document.getElementById('helpBtn').onclick=()=>showToast('まとめ中にルートを決めて、信号を避けて配達！',2600);
 document.getElementById('backBtn').onclick=()=>showToast('ゲームはこのまま続けられます',1600);
@@ -211,7 +229,7 @@ function refreshSignals(){
 setInterval(refreshSignals,500);
 
 // ---------- ゲーム状態 ----------
-let shops=[], goals=[], center=AREAS.yamagata;
+let shops=[], goals=[], center=AREAS.photo;
 let phase='setup'; // plan / run / pin / result
 let shop=null, goal=null, pin='', pinChoices=[], orderItem='', orderPrice=0;
 let route=[]; // 計画ルート latlng配列（お店を除くタップ点）
@@ -222,6 +240,7 @@ let money=0, deliveries=0, lastEarn=0, lastTime=0, lastStraight=0;
 let markers=[];
 
 function clearMarkers(){for(const m of markers) m.remove(); markers=[]; for(const s of signals) if(s.marker) s.marker.remove(); signals=[];}
+function pinMarker(ll,emoji){const el=document.createElement('div'); el.style.cssText='width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#5f6a72;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center'; el.innerHTML=`<span style="transform:rotate(45deg);font-size:16px">${emoji}</span>`; const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
 function emojiMarker(ll,cls,emoji){const el=document.createElement('div'); el.style.cssText='font-size:30px;text-shadow:0 1px 5px rgba(0,0,0,.55);line-height:1'; el.textContent=emoji; const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
 
 // ---------- データ取得（Overpass / OSM実データ） ----------
@@ -308,18 +327,18 @@ function startOrder(){
   pin=String(Math.floor(1000+Math.random()*9000));
   route=[]; travelDist=0; waitedSec=0;
   for(const m of markers) m.remove(); markers=[];
-  emojiMarker(shop.ll,'shop-icon','🍱');
-  emojiMarker(goal.ll,'goal-icon','🎯');
+  pinMarker(shop.ll,'🛍');
+  pinMarker(goal.ll,'◎');
   if(rider) rider.remove();
   riderPos=shop.ll.slice();
-  rider=emojiMarker(riderPos,'rider-icon','🚴');
+  rider=emojiMarker(riderPos,'rider-icon','🟩🚴');
   if(map.getSource('direct')) map.getSource('direct').setData(lineGeo([shop.ll,goal.ll]));
   drawRoute();
   phase='plan'; planDeadline=Date.now()+30000;
   $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
   $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品をまとめています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, true);
   banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。暗証番号は <b>${pin}</b>（覚えて！）`;
-  map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:55,duration:900});
+  map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:38,duration:900});
 }
 function routePoints(){ return [shop.ll, ...route, goal.ll]; }
 function routeStats(){
@@ -435,6 +454,7 @@ function tryPin(c){
   $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br>今回の報酬 <b>¥${lastEarn.toLocaleString()}</b><br>累計：${deliveries}件／¥${money.toLocaleString()}<br>ランク：${rank}`;
   $('resultModal').style.display='flex';
 }
+$('msgSend').onclick=()=>showToast('「ありがとうございます！」を送信しました（ゲーム内）',2000);
 $('nextBtn').onclick=()=>{ $('resultModal').style.display='none'; startOrder(); };
 $('shareBtn').onclick=()=>{
   const txt=`ルート配達！で${deliveries}件配達して¥${money.toLocaleString()}稼いだ🛵 信号を避けるルート選びが勝負！ #ルート配達`;
