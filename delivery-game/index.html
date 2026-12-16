@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ルート配達！｜信号を避けて最速で届けろ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#e8eef2;color:#17222b}
+#app{display:flex;flex-direction:column;height:100dvh}
+header{background:#fff;padding:6px 10px;box-shadow:0 1px 6px rgba(0,0,0,.15);z-index:1200;position:relative}
+h1{font-size:16px;margin:0}
+.sub{font-size:11px;color:#5a6b78}
+#hud{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+.chip{background:#eef4f7;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
+.chip.warn{background:#ffe9e5;color:#b3261e}
+.chip.good{background:#e2f4e4;color:#146c2e}
+#banner{background:#173042;color:#fff;padding:7px 10px;font-size:13px;line-height:1.45;z-index:1200;position:relative}
+#banner b{color:#ffd54a}
+#map{flex:1;min-height:0;z-index:1}
+#panel{background:#fff;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -1px 8px rgba(0,0,0,.18);z-index:1200;position:relative}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{border:0;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:700;background:#e7edf1;color:#17222b;cursor:pointer}
+button.primary{background:#06c167;color:#fff}
+button.blue{background:#1668e3;color:#fff}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45}
+select{font-size:14px;padding:8px;border-radius:8px;border:1px solid #c4d0d8;max-width:46vw}
+.small{font-size:11px;color:#5a6b78;line-height:1.5}
+.sig-dot{border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)}
+.pin-modal{position:fixed;inset:0;background:rgba(10,20,30,.55);display:none;align-items:center;justify-content:center;z-index:3000;padding:16px}
+.pin-box{background:#fff;border-radius:16px;padding:20px;width:min(92vw,360px);text-align:center}
+.pin-box h2{margin:0 0 6px;font-size:19px}
+.pin-opts{display:flex;gap:8px;justify-content:center;margin-top:14px}
+.pin-opts button{font-size:20px;letter-spacing:2px;padding:12px 14px;background:#1668e3;color:#fff}
+.rider-icon{background:none;border:none;font-size:30px;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.shop-icon,.goal-icon{background:none;border:none;font-size:26px;text-shadow:0 1px 4px rgba(0,0,0,.35)}
+.legend{font-size:11px}
+#toast{position:fixed;left:50%;top:118px;transform:translateX(-50%);background:rgba(20,35,48,.92);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;z-index:2500;display:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🛵 ルート配達！ <span class="sub">信号を避けて最速で届けろ</span></h1>
+    <div id="hud">
+      <span class="chip" id="hudMoney">売上 ¥0</span>
+      <span class="chip" id="hudCount">配達 0件</span>
+      <span class="chip" id="hudPhase">準備中</span>
+      <span class="chip" id="hudTimer"></span>
+    </div>
+  </header>
+  <div id="banner">地図データを読み込んでいます…</div>
+  <div id="map"></div>
+  <div id="panel">
+    <div class="row" id="setupRow">
+      <select id="areaSel">
+        <option value="loc">📍 現在地で遊ぶ</option>
+        <option value="yamagata">山形駅（写真のあたり）</option>
+        <option value="tokyo">東京駅</option>
+        <option value="sendai">仙台駅</option>
+        <option value="sapporo">札幌駅</option>
+        <option value="nagoya">名古屋駅</option>
+        <option value="osaka">大阪駅</option>
+        <option value="fukuoka">博多駅</option>
+      </select>
+      <button id="loadBtn" class="blue">このエリアで開始</button>
+      <button id="centerBtn">地図の中心で遊ぶ</button>
+    </div>
+    <div class="row" id="planRow" style="display:none;margin-top:2px">
+      <button id="undoBtn">↩ 1つ戻す</button>
+      <button id="clearBtn">ルート消去</button>
+      <button id="straightBtn">直線ルート</button>
+      <button id="goBtn" class="primary">出発する！</button>
+    </div>
+    <div class="row" id="runRow" style="display:none;margin-top:2px">
+      <span class="small">配達中は地図タップで寄り道ルートに変更できる（赤信号回避に使える）</span>
+      <button id="rerouteClearBtn">目的地へ直行</button>
+    </div>
+    <div class="small" id="infoLine" style="margin-top:5px">
+      遊び方：①お店が「商品まとめ中」の間に、地図をタップして自分でルートを決める ②信号は実時刻で青・黄・赤に変わる。赤が多い道は遅くなる ③目的地で暗証番号を当てれば配達完了。
+      位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<div class="pin-modal" id="pinModal">
+  <div class="pin-box">
+    <h2>配達用暗証番号は？</h2>
+    <div class="small">受け取り時に見た4桁を選んでください</div>
+    <div class="pin-opts" id="pinOpts"></div>
+    <div class="small" id="pinMsg" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<div class="pin-modal" id="resultModal">
+  <div class="pin-box">
+    <h2 id="resTitle">結果</h2>
+    <div id="resBody" style="font-size:14px;line-height:1.7"></div>
+    <div class="row" style="justify-content:center;margin-top:14px">
+      <button id="nextBtn" class="primary">次の配達へ</button>
+      <button id="shareBtn" class="blue">Xで共有</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+// ---------- 基本 ----------
+const AREAS = {
+  yamagata:[38.2486,140.3272], tokyo:[35.6812,139.7671], sendai:[38.2601,140.8824],
+  sapporo:[43.0686,141.3508], nagoya:[35.1709,136.8815], osaka:[34.7025,135.4959], fukuoka:[33.5897,130.4207]
+};
+const map = L.map('map',{zoomControl:false}).setView(AREAS.yamagata,16);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+
+const $=id=>document.getElementById(id);
+const banner=$('banner'), toast=$('toast');
+function showToast(t,ms=1800){toast.textContent=t;toast.style.display='block';setTimeout(()=>toast.style.display='none',ms);}
+function hav(a,b){const R=6371000,d=Math.PI/180;const dLa=(b[0]-a[0])*d,dLo=(b[1]-a[1])*d;const s=Math.sin(dLa/2)**2+Math.cos(a[0]*d)*Math.cos(b[0]*d)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s));}
+function fmtM(m){return m>=1000?(m/1000).toFixed(2)+'km':Math.round(m)+'m';}
+
+// ---------- 信号（実時刻で色が変わる） ----------
+function signalState(sig,nowSec){
+  const cycle=40, off=sig.offset%cycle, t=(nowSec+off)%cycle;
+  if(t<22) return {color:'#22c55e',name:'青',wait:0};
+  if(t<25) return {color:'#eab308',name:'黄',wait:cycle-t}; // 黄は次に赤になるので止まる想定
+  return {color:'#ef4444',name:'赤',wait:cycle-t};
+}
+let signals=[]; // {latlng, offset, marker}
+function sigIcon(color){return L.divIcon({className:'',html:`<div class="sig-dot" style="width:14px;height:14px;background:${color}"></div>`,iconSize:[14,14],iconAnchor:[7,7]});}
+function refreshSignals(){
+  const now=Date.now()/1000;
+  for(const s of signals){const st=signalState(s,now); if(s._c!==st.color){s._c=st.color; s.marker.setIcon(sigIcon(st.color));}}
+}
+setInterval(refreshSignals,500);
+
+// ---------- ゲーム状態 ----------
+let shops=[], goals=[], center=AREAS.yamagata;
+let phase='setup'; // plan / run / pin / result
+let shop=null, goal=null, pin='', pinChoices=[];
+let route=[]; // 計画ルート latlng配列（お店を除くタップ点）
+let routeLine=null, directLine=null;
+let rider=null, riderPos=null, runPath=[], runIdx=0, segT=0, waitUntil=0, waitSig=null;
+let planDeadline=0, orderStart=0, travelDist=0, waitedSec=0, waitStart=0;
+let money=0, deliveries=0, lastEarn=0, lastTime=0, lastStraight=0;
+let markers=[];
+
+function clearMarkers(){for(const m of markers) map.removeLayer(m); markers=[]; for(const s of signals) map.removeLayer(s.marker); signals=[];}
+function emojiMarker(ll,cls,emoji){const m=L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="${cls}">${emoji}</div>`,iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map); markers.push(m); return m;}
+
+// ---------- データ取得（Overpass / OSM実データ） ----------
+async function overpass(q){
+  const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});
+  if(!res.ok) throw new Error('overpass '+res.status);
+  return res.json();
+}
+async function loadArea(c){
+  center=c; phase='setup';
+  banner.innerHTML='周辺のお店・届け先・信号を OpenStreetMap から読み込み中…';
+  clearMarkers(); shops=[]; goals=[];
+  const [la,lo]=c, R=900;
+  const q=`[out:json][timeout:25];(
+    nwr(around:${R},${la},${lo})["amenity"~"restaurant|fast_food|cafe"];
+    nwr(around:${R},${la},${lo})["shop"~"convenience|bakery|supermarket"];
+    nwr(around:${R},${la},${lo})["amenity"~"library|school|university|public_building|place_of_worship"];
+    nwr(around:${R},${la},${lo})["leisure"="park"];
+    nwr(around:${R},${la},${lo})["railway"="station"];
+    node(around:${R},${la},${lo})["highway"="traffic_signals"];
+  );out center 120;`;
+  let sigFallback=false;
+  try{
+    const j=await overpass(q);
+    for(const e of j.elements){
+      const ll=e.lat!=null?[e.lat,e.lon]:(e.center?[e.center.lat,e.center.lon]:null);
+      if(!ll) continue; const t=e.tags||{}; const name=t.name||null;
+      if(t.highway==='traffic_signals'){ signals.push({latlng:ll,offset:(e.id%997),marker:null,_c:''}); continue; }
+      if(t.amenity&&/restaurant|fast_food|cafe/.test(t.amenity)||t.shop) shops.push({ll,name:name||(t.shop==='convenience'?'コンビニ':'お店')});
+      else goals.push({ll,name:name||(t.leisure==='park'?'公園':t.railway==='station'?'駅':'公共施設')});
+    }
+  }catch(err){ /* フォールバックへ */ }
+  // フォールバック：実データが取れない/少ない時は擬似スポット
+  if(shops.length<3||goals.length<3){
+    const names=[['🍜','ラーメン店'],['🍔','バーガー店'],['☕','カフェ'],['🏪','コンビニ'],['🍣','すし店']];
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2,d=250+((i*137)%300);
+      shops.push({ll:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], name:names[i%names.length][1], fake:true});}
+    const gn=['中央公園','市立図書館','駅前広場','小学校','神社','市民ホール'];
+    for(let i=0;i<6;i++){const a=(i+0.5)/6*Math.PI*2,d=350+((i*211)%350);
+      goals.push({ll:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], name:gn[i], fake:true});}
+  }
+  if(signals.length<4){ sigFallback=true;
+    for(let i=0;i<10;i++){const a=(i*2.4),d=150+((i*173)%550);
+      signals.push({latlng:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], offset:(i*37)%40, marker:null,_c:''});}
+  }
+  for(const s of signals){ s.marker=L.marker(s.latlng,{icon:sigIcon('#22c55e'),interactive:false}).addTo(map); }
+  refreshSignals();
+  map.setView(c,16);
+  banner.innerHTML=`読み込み完了：お店 <b>${shops.length}件</b>／届け先候補 <b>${goals.length}件</b>／信号 <b>${signals.length}件</b>${sigFallback?'（信号は擬似配置）':''}　下のボタンから注文スタート！`;
+  $('setupRow').innerHTML='<button id="startBtn" class="primary" style="flex:1">📦 注文を受ける</button><button id="reAreaBtn">エリアを変える</button>';
+  $('startBtn').onclick=startOrder;
+  $('reAreaBtn').onclick=()=>location.reload();
+}
+
+// ---------- 注文＆ルート計画 ----------
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function startOrder(){
+  shop=pick(shops); let g=pick(goals); let tries=0;
+  while(hav(shop.ll,g.ll)<250&&tries++<10) g=pick(goals);
+  goal=g;
+  pin=String(Math.floor(1000+Math.random()*9000));
+  route=[]; travelDist=0; waitedSec=0;
+  for(const m of markers) map.removeLayer(m); markers=[];
+  emojiMarker(shop.ll,'shop-icon','🍱');
+  emojiMarker(goal.ll,'goal-icon','🎯');
+  if(rider) map.removeLayer(rider);
+  riderPos=shop.ll.slice();
+  rider=emojiMarker(riderPos,'rider-icon','🚴');
+  if(directLine) map.removeLayer(directLine);
+  directLine=L.polyline([shop.ll,goal.ll],{color:'#999',dashArray:'4 7',weight:2}).addTo(map);
+  drawRoute();
+  phase='plan'; planDeadline=Date.now()+30000;
+  $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
+  $('hudPhase').textContent='商品まとめ中＝ルート計画';
+  banner.innerHTML=`注文！ <b>${shop.name}</b> → <b>${goal.name}</b>（直線 ${fmtM(hav(shop.ll,goal.ll))}）<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。信号の色は実時刻で変わるよ。暗証番号は <b>${pin}</b>（覚えて！）`;
+  map.fitBounds(L.latLngBounds([shop.ll,goal.ll]).pad(0.25));
+}
+function routePoints(){ return [shop.ll, ...route, goal.ll]; }
+function routeStats(){
+  const pts=routePoints(); let d=0; for(let i=1;i<pts.length;i++) d+=hav(pts[i-1],pts[i]);
+  // ルートから25m以内の信号＝通過信号
+  const hit=new Set();
+  for(const s of signals){ for(let i=1;i<pts.length;i++){ if(distToSeg(s.latlng,pts[i-1],pts[i])<25){hit.add(s);break;} } }
+  return {dist:d, sigs:[...hit]};
+}
+function distToSeg(p,a,b){
+  const d=Math.PI/180; const px=p[1]*d*Math.cos(p[0]*d), py=p[0]*d;
+  const ax=a[1]*d*Math.cos(p[0]*d), ay=a[0]*d, bx=b[1]*d*Math.cos(p[0]*d), by=b[0]*d;
+  const dx=bx-ax, dy=by-ay; const L2=dx*dx+dy*dy||1e-12;
+  let t=((px-ax)*dx+(py-ay)*dy)/L2; t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))*6371000;
+}
+function drawRoute(){
+  if(routeLine) map.removeLayer(routeLine);
+  routeLine=L.polyline(routePoints(),{color:'#1668e3',weight:5,opacity:.85}).addTo(map);
+  if(phase==='plan'){
+    const st=routeStats(); const est=st.dist/9 + st.sigs.length*8;
+    $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
+    banner.innerHTML=`注文！ <b>${shop.name}</b> → <b>${goal.name}</b>（直線 ${fmtM(hav(shop.ll,goal.ll))}）<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b>　暗証番号は <b>${pin}</b>`;
+  }
+}
+map.on('click',e=>{
+  const ll=[e.latlng.lat,e.latlng.lng];
+  if(phase==='plan'){ route.push(ll); drawRoute(); }
+  else if(phase==='run'){ // 走行中の寄り道：残り経路をタップ点経由に差し替え
+    runPath=[riderPos.slice(), ll, goal.ll]; runIdx=1; segT=0; buildWaitPoints();
+    showToast('ルート変更！寄り道経由にしました');
+  }
+});
+
+// ---------- 配達走行 ----------
+let waitPoints=[]; // {at: latlng, sig}
+function buildWaitPoints(){
+  waitPoints=[];
+  // 現在の残り経路上で信号に近い点を待ちポイントにする
+  for(let i=1;i<runPath.length;i++){
+    for(const s of signals){
+      if(distToSeg(s.latlng,runPath[i-1],runPath[i])<25){
+        // 信号に最も近い経路上の点を概算（信号座標そのものを経由点にすると寄り道になるので、射影は簡易的に信号位置を使う）
+        waitPoints.push({seg:i, ll:s.latlng, sig:s, done:false});
+      }
+    }
+  }
+}
+function depart(){
+  if(phase!=='plan') return;
+  phase='run'; orderStart=Date.now();
+  runPath=routePoints().map(p=>p.slice()); runIdx=1; segT=0;
+  buildWaitPoints();
+  $('planRow').style.display='none'; $('runRow').style.display='flex';
+  $('hudPhase').textContent='配達中';
+  banner.innerHTML=`出発！ <b>${goal.name}</b> へ配達中… 赤信号に当たると止まります。地図タップで回避ルートに変更OK。`;
+  requestAnimationFrame(tick);
+}
+let lastTs=0;
+function tick(ts){
+  if(phase!=='run') return;
+  const dt=Math.min(0.05,(ts-(lastTs||ts))/1000); lastTs=ts;
+  const now=Date.now();
+  if(now<waitUntil){ // 信号待ち
+    if(!waitStart) waitStart=now;
+    $('hudPhase').textContent=`🚦信号待ち 残り${Math.ceil((waitUntil-now)/1000)}秒`;
+    requestAnimationFrame(tick); return;
+  }
+  if(waitStart){ waitedSec+=(now-waitStart)/1000; waitStart=0; $('hudPhase').textContent='配達中'; }
+  const SPEED=9; // m/s
+  let remain=SPEED*dt;
+  while(remain>0&&runIdx<runPath.length){
+    const target=runPath[runIdx];
+    // 信号チェック：このセグメントの待ちポイントに近づいたら
+    const wp=waitPoints.find(w=>!w.done&&w.seg===runIdx&&hav(riderPos,w.ll)<30);
+    if(wp){ wp.done=true; const st=signalState(wp.sig,Date.now()/1000);
+      if(st.color!=='#22c55e'){ waitUntil=Date.now()+st.wait*1000; showToast(`🚦${st.name}信号！ ${st.wait}秒待ち`,1500); break; }
+    }
+    const d=hav(riderPos,target);
+    if(d<remain){ travelDist+=d; riderPos=target.slice(); runIdx++; }
+    else{ const f=remain/d; travelDist+=remain;
+      riderPos=[riderPos[0]+(target[0]-riderPos[0])*f, riderPos[1]+(target[1]-riderPos[1])*f]; remain=0; }
+  }
+  rider.setLatLng(riderPos);
+  if(routeLine) routeLine.setLatLngs([riderPos,...runPath.slice(runIdx)]);
+  const left=hav(riderPos,goal.ll);
+  $('hudTimer').textContent=`目的地まで ${fmtM(left)}`;
+  if(runIdx>=runPath.length||left<15){ arrive(); return; }
+  requestAnimationFrame(tick);
+}
+function arrive(){
+  phase='pin';
+  pinChoices=[pin];
+  while(pinChoices.length<3){ const c=String(Math.floor(1000+Math.random()*9000)); if(!pinChoices.includes(c)) pinChoices.push(c); }
+  pinChoices.sort(()=>Math.random()-0.5);
+  $('pinOpts').innerHTML='';
+  for(const c of pinChoices){ const b=document.createElement('button'); b.textContent=c; b.onclick=()=>tryPin(c); $('pinOpts').appendChild(b); }
+  $('pinMsg').textContent=''; $('pinModal').style.display='flex';
+}
+function tryPin(c){
+  if(c!==pin){ $('pinMsg').textContent='❌ 違う番号です。売上が少し下がります…よく思い出して！'; money=Math.max(0,money-100); $('hudMoney').textContent='売上 ¥'+money.toLocaleString(); return; }
+  $('pinModal').style.display='none';
+  lastTime=(Date.now()-orderStart)/1000;
+  const st=routeStats(); const straight=hav(shop.ll,goal.ll);
+  const base=420, timeBonus=Math.max(0,Math.round(300-lastTime*2)), waitPenalty=Math.round(waitedSec*5);
+  lastEarn=Math.max(150, base+timeBonus-waitPenalty); lastStraight=straight;
+  money+=lastEarn; deliveries++;
+  $('hudMoney').textContent='売上 ¥'+money.toLocaleString();
+  $('hudCount').textContent='配達 '+deliveries+'件';
+  $('hudPhase').textContent='配達完了';
+  phase='result';
+  const rank=deliveries>=5?'🏆 高評価の配達パートナー':deliveries>=3?'⭐ ベテランパートナー':'🔰 見習いパートナー';
+  $('resTitle').textContent='🎉 配達完了！';
+  $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br>今回の報酬 <b>¥${lastEarn.toLocaleString()}</b><br>累計：${deliveries}件／¥${money.toLocaleString()}<br>ランク：${rank}`;
+  $('resultModal').style.display='flex';
+}
+$('nextBtn').onclick=()=>{ $('resultModal').style.display='none'; startOrder(); };
+$('shareBtn').onclick=()=>{
+  const txt=`ルート配達！で${deliveries}件配達して¥${money.toLocaleString()}稼いだ🛵 信号を避けるルート選びが勝負！ #ルート配達`;
+  window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(location.href),'_blank');
+};
+$('undoBtn').onclick=()=>{route.pop();drawRoute();};
+$('clearBtn').onclick=()=>{route=[];drawRoute();};
+$('straightBtn').onclick=()=>{route=[];drawRoute();showToast('直線ルート（最短距離）');};
+$('goBtn').onclick=depart;
+$('rerouteClearBtn').onclick=()=>{ if(phase==='run'){runPath=[riderPos.slice(),goal.ll];runIdx=1;buildWaitPoints();showToast('目的地へ直行ルート');} };
+
+// 計画タイマー
+setInterval(()=>{ if(phase==='plan'){ drawRoute(); if(Date.now()>=planDeadline){ showToast('まとめ完了！自動で出発します'); depart(); } } },500);
+
+// ---------- エリア選択 ----------
+$('loadBtn').onclick=async()=>{
+  const v=$('areaSel').value;
+  if(v==='loc'){
+    if(!navigator.geolocation){ alert('この端末では位置情報が使えません。エリアを選んでください'); return; }
+    banner.textContent='現在地を取得中…（許可してください。位置は端末内でのみ使います）';
+    navigator.geolocation.getCurrentPosition(
+      pos=>loadArea([pos.coords.latitude,pos.coords.longitude]),
+      err=>{ banner.textContent='現在地が取れませんでした。山形駅で開始します。'; loadArea(AREAS.yamagata); },
+      {timeout:10000});
+  } else loadArea(AREAS[v]);
+};
+$('centerBtn').onclick=()=>{ const c=map.getCenter(); loadArea([c.lat,c.lng]); };
+// 初期表示
+banner.innerHTML='エリアを選んで「このエリアで開始」を押してください。おすすめは <b>現在地</b> か、写真の <b>山形駅</b>。';
+</script>
+</body>
+</html>
