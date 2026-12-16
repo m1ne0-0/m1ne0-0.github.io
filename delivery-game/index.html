@@ -128,7 +128,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
       <button id="rerouteClearBtn" class="act">目的地へ直行</button>
     </div>
     <div class="small" id="infoLine" style="margin-top:8px">
-      遊び方：①お店が「商品まとめ中」の間に、地図をタップして自分でルートを決める ②信号は実時刻で青・黄・赤に変わる。赤が多い道は遅くなる ③目的地で暗証番号を当てれば配達完了。
+      遊び方：①お店が「商品まとめ中」の間に、地図をタップして自分でルートを決める ②信号は実時刻で青・黄・赤に変わる。赤が多い道は遅くなる ③到着したら注文票の番号を打ち込んで「伝える」と配達完了。
       位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。地図：OpenStreetMap / OpenFreeMap
     </div>
     </div>
@@ -400,7 +400,7 @@ function drawRoute(){
   if(phase==='plan'){
     const st=routeStats(); const est=st.dist/9 + st.sigs.length*8;
     $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
-    banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）／商品：${orderItem}<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b>`;
+    banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）／商品：${orderItem}<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b><br>商品まとめ完了まで <b>残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒</b>（過ぎたら自動で出発）`;
   }
 }
 map.on('click',e=>{
@@ -530,7 +530,7 @@ $('shareBtn').onclick=()=>{
 };
 $('undoBtn').onclick=()=>{route.pop();computeRoute();};
 $('clearBtn').onclick=()=>{route=[];computeRoute();};
-$('straightBtn').onclick=()=>{route=[];drawRoute();showToast('直線ルート（最短距離）');};
+$('straightBtn').onclick=()=>{route=[];computeRoute();showToast('おすすめルート（道沿い最短）に再計算中…');};
 $('goBtn').onclick=depart;
 $('rerouteClearBtn').onclick=()=>{ if(phase==='run'){ fetchRoadRoute([riderPos.slice(),goal.ll]).then(pts=>{ if(phase!=='run')return; runPath=(pts&&pts.length>1)?pts:[riderPos.slice(),goal.ll]; runIdx=1; buildWaitPoints(); if(map.getSource('route')) map.getSource('route').setData(lineGeo(runPath)); showToast('目的地への道順ルート'); }); } };
 
