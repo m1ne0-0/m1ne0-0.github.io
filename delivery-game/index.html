@@ -82,7 +82,6 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     <div id="etaLine">お届け時間 --:--</div>
     <div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="banner">地図を読み込んでいます…</div>
-    <div id="pinBar"><span>⠿⠿</span><span>配達用暗証番号を伝える</span><span id="pinDigits"><span>–</span><span>–</span><span>–</span><span>–</span></span></div>
     <div class="partner">
       <div class="face">🧑🚲</div>
       <div>
@@ -138,9 +137,11 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
 
 <div class="pin-modal" id="pinModal">
   <div class="pin-box">
-    <h2>配達用暗証番号は？</h2>
-    <div class="small">受け取り時に見た4桁を選んでください</div>
-    <div class="pin-opts" id="pinOpts"></div>
+    <h2>📦 到着！番号を「伝える」</h2>
+    <div class="small">お届け先で、注文票の配達用暗証番号を打ち込んで伝えてください（覚える必要はありません）</div>
+    <div style="background:#1668e3;color:#fff;border-radius:10px;padding:10px;margin-top:12px;font-weight:700">配達用暗証番号を伝える <span id="pinShow" style="letter-spacing:4px;font-size:19px"></span></div>
+    <div id="pinEntry" style="display:flex;gap:6px;justify-content:center;margin-top:14px"></div>
+    <div id="pinPad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px"></div>
     <div class="small" id="pinMsg" style="margin-top:10px"></div>
   </div>
 </div>
@@ -207,7 +208,7 @@ function setStatus(title,etaMin,seg,pinShow){
   $('statusTitle').textContent=title;
   if(etaMin!=null){ const d=new Date(Date.now()+etaMin*60000); $('etaLine').textContent='お届け時間 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
   const bars=$('segs').children; for(let i=0;i<bars.length;i++) bars[i].className=i<seg?'on':'';
-  if(pinShow){ $('pinDigits').innerHTML=pin.split('').map(ch=>`<span>${ch}</span>`).join(''); }
+  /* 暗証番号バーは廃止（到着時の「伝える」ギミックに移行） */
 }
 function showToast(t,ms=1800){toast.textContent=t;toast.style.display='block';setTimeout(()=>toast.style.display='none',ms);}
 function hav(a,b){const R=6371000,d=Math.PI/180;const dLa=(b[0]-a[0])*d,dLo=(b[1]-a[1])*d;const s=Math.sin(dLa/2)**2+Math.cos(a[0]*d)*Math.cos(b[0]*d)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s));}
@@ -337,7 +338,7 @@ function startOrder(){
   phase='plan'; planDeadline=Date.now()+30000;
   $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
   $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品をまとめています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, true);
-  banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。暗証番号は <b>${pin}</b>（覚えて！）`;
+  banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。`;
   map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:38,duration:900});
 }
 function routePoints(){ return [shop.ll, ...route, goal.ll]; }
@@ -360,7 +361,7 @@ function drawRoute(){
   if(phase==='plan'){
     const st=routeStats(); const est=st.dist/9 + st.sigs.length*8;
     $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
-    banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）／商品：${orderItem}<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b>　暗証番号は <b>${pin}</b>`;
+    banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）／商品：${orderItem}<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b>`;
   }
 }
 map.on('click',e=>{
@@ -430,15 +431,35 @@ function tick(ts){
 }
 function arrive(){
   phase='pin';
-  pinChoices=[pin];
-  while(pinChoices.length<3){ const c=String(Math.floor(1000+Math.random()*9000)); if(!pinChoices.includes(c)) pinChoices.push(c); }
-  pinChoices.sort(()=>Math.random()-0.5);
-  $('pinOpts').innerHTML='';
-  for(const c of pinChoices){ const b=document.createElement('button'); b.textContent=c; b.onclick=()=>tryPin(c); $('pinOpts').appendChild(b); }
+  $('pinShow').textContent=pin;
+  entered='';
+  renderPinEntry(); buildPinPad();
   $('pinMsg').textContent=''; $('pinModal').style.display='flex';
+  setStatus('到着しました！番号を伝えてください', null, 4, false);
 }
-function tryPin(c){
-  if(c!==pin){ $('pinMsg').textContent='❌ 違う番号です。売上が少し下がります…よく思い出して！'; money=Math.max(0,money-100); $('hudMoney').textContent='売上 ¥'+money.toLocaleString(); return; }
+let entered='';
+function renderPinEntry(){
+  $('pinEntry').innerHTML=[0,1,2,3].map(i=>`<span style="width:44px;height:52px;border-radius:8px;background:${entered[i]?'#0d4fae':'#eef2f5'};color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center">${entered[i]||''}</span>`).join('');
+}
+function buildPinPad(){
+  const pad=$('pinPad'); pad.innerHTML='';
+  for(const k of ['1','2','3','4','5','6','7','8','9','','0','⌫']){
+    const b=document.createElement('button'); b.textContent=k;
+    b.style.cssText='font-size:21px;font-weight:800;padding:13px 0;border:0;border-radius:10px;background:#eef2f5;cursor:pointer';
+    if(k==='') b.style.visibility='hidden';
+    b.onclick=()=>pinKey(k); pad.appendChild(b);
+  }
+}
+function pinKey(k){
+  if(k==='⌫') entered=entered.slice(0,-1);
+  else if(entered.length<4) entered+=k;
+  renderPinEntry();
+  if(entered.length===4){
+    if(entered===pin){ completeDelivery(); }
+    else{ $('pinMsg').textContent='番号が違います。注文票の番号をそのまま打ってください（ペナルティなし）'; entered=''; setTimeout(renderPinEntry,350); }
+  }
+}
+function completeDelivery(){
   $('pinModal').style.display='none';
   lastTime=(Date.now()-orderStart)/1000;
   const st=routeStats(); const straight=hav(shop.ll,goal.ll);
@@ -454,7 +475,6 @@ function tryPin(c){
   $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br>今回の報酬 <b>¥${lastEarn.toLocaleString()}</b><br>累計：${deliveries}件／¥${money.toLocaleString()}<br>ランク：${rank}`;
   $('resultModal').style.display='flex';
 }
-$('msgSend').onclick=()=>showToast('「ありがとうございます！」を送信しました（ゲーム内）',2000);
 $('nextBtn').onclick=()=>{ $('resultModal').style.display='none'; startOrder(); };
 $('shareBtn').onclick=()=>{
   const txt=`ルート配達！で${deliveries}件配達して¥${money.toLocaleString()}稼いだ🛵 信号を避けるルート選びが勝負！ #ルート配達`;
