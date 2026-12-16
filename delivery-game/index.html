@@ -120,7 +120,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     <div class="row" id="planRow" style="display:none">
       <button id="undoBtn" class="act">↩ 1つ戻す</button>
       <button id="clearBtn" class="act">ルート消去</button>
-      <button id="straightBtn" class="act">直線ルート</button>
+      <button id="straightBtn" class="act">おすすめルート</button>
       <button id="goBtn" class="act primary">出発する！</button>
     </div>
     <div class="row" id="runRow" style="display:none">
@@ -235,7 +235,9 @@ setInterval(refreshSignals,500);
 let shops=[], goals=[], center=AREAS.photo;
 let phase='setup'; // plan / run / pin / result
 let shop=null, goal=null, pin='', pinChoices=[], orderItem='', orderPrice=0;
-let route=[]; // 計画ルート latlng配列（お店を除くタップ点）
+let route=[]; // プレイヤーのタップ経由点
+let roadPts=null; // 道路に沿ったルート座標（routing API結果）
+let routeSeq=0;
 let routeLine=null, directLine=null;
 let rider=null, riderPos=null, runPath=[], runIdx=0, segT=0, waitUntil=0, waitSig=null;
 let planDeadline=0, orderStart=0, travelDist=0, waitedSec=0, waitStart=0;
@@ -337,7 +339,7 @@ function startOrder(){
   const items=menuByJa[shop.ja]||['お弁当セット','テイクアウト料理','ドリンク付きセット'];
   orderItem=pick(items); orderPrice=600+Math.floor(Math.random()*900);
   pin=String(Math.floor(1000+Math.random()*9000));
-  route=[]; travelDist=0; waitedSec=0;
+  route=[]; roadPts=null; travelDist=0; waitedSec=0;
   for(const m of markers) m.remove(); markers=[];
   pinMarker(shop.ll,'🛍');
   goalMarker(goal.ll);
@@ -345,20 +347,46 @@ function startOrder(){
   riderPos=shop.ll.slice();
   rider=emojiMarker(riderPos,'rider-icon','🟩🚴');
   if(map.getSource('direct')) map.getSource('direct').setData(lineGeo([shop.ll,goal.ll]));
-  drawRoute();
+  roadPts=null; drawRoute(); computeRoute();
   phase='plan'; planDeadline=Date.now()+30000;
   $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
   $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品を受け取りに向かっています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, false, 'ご注文の品を 友 さんが受け取りに向かっています。お店がまとめ中、その間にルートを決めてください。');
-  banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。`;
+  banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして経由地を指定</b>すると、道に沿ったルートに組み直します。`;
   map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:38,duration:900});
 }
-function routePoints(){ return [shop.ll, ...route, goal.ll]; }
+async function fetchRoadRoute(pts){
+  const coords=pts.map(p=>p[1]+','+p[0]).join(';');
+  const urls=[
+    'https://routing.openstreetmap.de/routed-bike/route/v1/driving/'+coords+'?overview=full&geometries=geojson',
+    'https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson'
+  ];
+  for(const u of urls){
+    try{ const r=await fetch(u); const j=await r.json();
+      if(j.code==='Ok'&&j.routes&&j.routes[0]) return j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
+    }catch(e){}
+  }
+  return null;
+}
+async function computeRoute(){
+  if(!shop||!goal) return;
+  const seq=++routeSeq;
+  const pts=await fetchRoadRoute([shop.ll,...route,goal.ll]);
+  if(seq!==routeSeq) return; // 古い結果は捨てる
+  roadPts=pts; // nullなら直線にフォールバック
+  drawRoute();
+}
+function routePoints(){ return roadPts&&roadPts.length>1 ? roadPts : [shop.ll, ...route, goal.ll]; }
+let statsCache={key:'',val:null};
 function routeStats(){
-  const pts=routePoints(); let d=0; for(let i=1;i<pts.length;i++) d+=hav(pts[i-1],pts[i]);
+  const pts=routePoints();
+  const mid=pts[Math.floor(pts.length/2)]||[];
+  const key=pts.length+'|'+route.length+'|'+(mid[0]||'')+','+(mid[1]||'')+'|'+(pts[pts.length-1]||[]).join(',');
+  if(statsCache.key===key) return statsCache.val;
+  let d=0; for(let i=1;i<pts.length;i++) d+=hav(pts[i-1],pts[i]);
   // ルートから25m以内の信号＝通過信号
   const hit=new Set();
   for(const s of signals){ for(let i=1;i<pts.length;i++){ if(distToSeg(s.latlng,pts[i-1],pts[i])<25){hit.add(s);break;} } }
-  return {dist:d, sigs:[...hit]};
+  const val={dist:d, sigs:[...hit]}; statsCache={key,val}; return val;
 }
 function distToSeg(p,a,b){
   const d=Math.PI/180; const px=p[1]*d*Math.cos(p[0]*d), py=p[0]*d;
@@ -377,10 +405,15 @@ function drawRoute(){
 }
 map.on('click',e=>{
   const ll=[e.lngLat.lat,e.lngLat.lng];
-  if(phase==='plan'){ route.push(ll); drawRoute(); }
-  else if(phase==='run'){ // 走行中の寄り道：残り経路をタップ点経由に差し替え
-    runPath=[riderPos.slice(), ll, goal.ll]; runIdx=1; segT=0; buildWaitPoints();
-    showToast('ルート変更！寄り道経由にしました');
+  if(phase==='plan'){ route.push(ll); showToast('経由地を追加。道に沿って再計算中…',900); computeRoute(); }
+  else if(phase==='run'){ // 走行中の寄り道：道路ルートで再計算
+    showToast('ルート再計算中…',900);
+    fetchRoadRoute([riderPos.slice(), ll, goal.ll]).then(pts=>{
+      if(phase!=='run') return;
+      runPath=(pts&&pts.length>1)?pts:[riderPos.slice(), ll, goal.ll]; runIdx=1; segT=0; buildWaitPoints();
+      if(map.getSource('route')) map.getSource('route').setData(lineGeo(runPath));
+      showToast('ルート変更！道に沿って案内します');
+    });
   }
 });
 
@@ -389,9 +422,11 @@ let waitPoints=[]; // {at: latlng, sig}
 function buildWaitPoints(){
   waitPoints=[];
   // 現在の残り経路上で信号に近い点を待ちポイントにする
+  const seenSig=new Set();
   for(let i=1;i<runPath.length;i++){
     for(const s of signals){
-      if(distToSeg(s.latlng,runPath[i-1],runPath[i])<25){
+      if(seenSig.has(s)) continue;
+      if(distToSeg(s.latlng,runPath[i-1],runPath[i])<25){ seenSig.add(s);
         // 信号に最も近い経路上の点を概算（信号座標そのものを経由点にすると寄り道になるので、射影は簡易的に信号位置を使う）
         waitPoints.push({seg:i, ll:s.latlng, sig:s, done:false});
       }
@@ -493,11 +528,11 @@ $('shareBtn').onclick=()=>{
   const txt=`ルート配達！で${deliveries}件配達して¥${money.toLocaleString()}稼いだ🛵 信号を避けるルート選びが勝負！ #ルート配達`;
   window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(location.href),'_blank');
 };
-$('undoBtn').onclick=()=>{route.pop();drawRoute();};
-$('clearBtn').onclick=()=>{route=[];drawRoute();};
+$('undoBtn').onclick=()=>{route.pop();computeRoute();};
+$('clearBtn').onclick=()=>{route=[];computeRoute();};
 $('straightBtn').onclick=()=>{route=[];drawRoute();showToast('直線ルート（最短距離）');};
 $('goBtn').onclick=depart;
-$('rerouteClearBtn').onclick=()=>{ if(phase==='run'){runPath=[riderPos.slice(),goal.ll];runIdx=1;buildWaitPoints();showToast('目的地へ直行ルート');} };
+$('rerouteClearBtn').onclick=()=>{ if(phase==='run'){ fetchRoadRoute([riderPos.slice(),goal.ll]).then(pts=>{ if(phase!=='run')return; runPath=(pts&&pts.length>1)?pts:[riderPos.slice(),goal.ll]; runIdx=1; buildWaitPoints(); if(map.getSource('route')) map.getSource('route').setData(lineGeo(runPath)); showToast('目的地への道順ルート'); }); } };
 
 // 計画タイマー
 setInterval(()=>{ if(phase==='plan'){ drawRoute(); if(Date.now()>=planDeadline){ showToast('まとめ完了！自動で出発します'); depart(); } } },500);
