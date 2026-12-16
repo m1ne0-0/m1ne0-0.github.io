@@ -406,6 +406,7 @@ function depart(){
   $('planRow').style.display='none'; $('runRow').style.display='flex';
   $('hudPhase').textContent='配達中';
   banner.innerHTML=`出発！ <b>${goal.name}</b> へ配達中… 赤信号に当たると止まります。地図タップで回避ルートに変更OK。`;
+  setStatus('お届け先に向かっています…', Math.max(1,Math.round(hav(riderPos,goal.ll)/9/60)+1), 4, false, '優先配達のご注文品を 友 さんがお届けに向かっています。', '予定どおり・');
   requestAnimationFrame(tick);
 }
 let lastTs=0;
