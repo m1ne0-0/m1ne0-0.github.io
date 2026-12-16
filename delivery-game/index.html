@@ -81,6 +81,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     <div id="statusTitle">配達ゲーム</div>
     <div id="etaLine">お届け時間 --:--</div>
     <div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div>
+    <div id="statusNote" style="font-size:13.5px;color:#333;margin-top:8px"></div>
     <div id="banner">地図を読み込んでいます…</div>
     <div class="partner">
       <div class="face">🧑🚲</div>
@@ -204,9 +205,10 @@ document.getElementById('backBtn').onclick=()=>showToast('ゲームはこのま�
 const $=id=>document.getElementById(id);
 const banner=$('banner'), toast=$('toast');
 
-function setStatus(title,etaMin,seg,pinShow){
+function setStatus(title,etaMin,seg,pinShow,note,etaPrefix){
   $('statusTitle').textContent=title;
-  if(etaMin!=null){ const d=new Date(Date.now()+etaMin*60000); $('etaLine').textContent='お届け時間 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+  if(note!=null) $('statusNote').textContent=note;
+  if(etaMin!=null){ const d=new Date(Date.now()+etaMin*60000); $('etaLine').textContent=(etaPrefix||'')+'お届け時間 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' ⓘ'; }
   const bars=$('segs').children; for(let i=0;i<bars.length;i++) bars[i].className=i<seg?'on':'';
   /* 暗証番号バーは廃止（到着時の「伝える」ギミックに移行） */
 }
@@ -242,6 +244,15 @@ let markers=[];
 
 function clearMarkers(){for(const m of markers) m.remove(); markers=[]; for(const s of signals) if(s.marker) s.marker.remove(); signals=[];}
 function pinMarker(ll,emoji){const el=document.createElement('div'); el.style.cssText='width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#5f6a72;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center'; el.innerHTML=`<span style="transform:rotate(45deg);font-size:16px">${emoji}</span>`; const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
+let etaBubbleEl=null, etaBubbleMin=-1;
+function goalMarker(ll){
+  const el=document.createElement('div'); el.style.cssText='display:flex;flex-direction:column;align-items:center';
+  etaBubbleEl=document.createElement('div'); etaBubbleEl.style.cssText='background:#fff;font-weight:800;font-size:15px;padding:7px 12px;box-shadow:0 2px 7px rgba(0,0,0,.3);margin-bottom:5px;white-space:nowrap'; etaBubbleEl.textContent='―分後に到着';
+  const pin=document.createElement('div'); pin.style.cssText='width:26px;height:26px;border-radius:50%;background:#111;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center';
+  pin.innerHTML='<span style="width:11px;height:11px;border-radius:50%;background:#1a73e8;display:block"></span>';
+  el.appendChild(etaBubbleEl); el.appendChild(pin);
+  const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;
+}
 function emojiMarker(ll,cls,emoji){const el=document.createElement('div'); el.style.cssText='font-size:30px;text-shadow:0 1px 5px rgba(0,0,0,.55);line-height:1'; el.textContent=emoji; const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
 
 // ---------- データ取得（Overpass / OSM実データ） ----------
@@ -329,7 +340,7 @@ function startOrder(){
   route=[]; travelDist=0; waitedSec=0;
   for(const m of markers) m.remove(); markers=[];
   pinMarker(shop.ll,'🛍');
-  pinMarker(goal.ll,'◎');
+  goalMarker(goal.ll);
   if(rider) rider.remove();
   riderPos=shop.ll.slice();
   rider=emojiMarker(riderPos,'rider-icon','🟩🚴');
@@ -337,7 +348,7 @@ function startOrder(){
   drawRoute();
   phase='plan'; planDeadline=Date.now()+30000;
   $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
-  $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品をまとめています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, true);
+  $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品を受け取りに向かっています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, false, 'ご注文の品を 友 さんが受け取りに向かっています。お店がまとめ中、その間にルートを決めてください。');
   banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。`;
   map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:38,duration:900});
 }
@@ -426,6 +437,7 @@ function tick(ts){
   if(map.getSource('route')) map.getSource('route').setData(lineGeo([riderPos,...runPath.slice(runIdx)]));
   const left=hav(riderPos,goal.ll);
   $('hudTimer').textContent=`目的地まで ${fmtM(left)}`;
+  const mins=Math.max(1,Math.ceil(left/9/60)); if(etaBubbleEl&&mins!==etaBubbleMin){ etaBubbleMin=mins; etaBubbleEl.textContent=mins+'分後に到着'; }
   if(runIdx>=runPath.length||left<15){ arrive(); return; }
   requestAnimationFrame(tick);
 }
