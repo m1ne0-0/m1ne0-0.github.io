@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>ルート配達！｜信号を避けて最速で届けろ</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#dfe5e8;color:#000}
@@ -54,7 +54,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
 .rider-icon,.shop-icon,.goal-icon{background:none;border:none}
 .rider-icon div,.shop-icon div,.goal-icon div{font-size:30px;text-shadow:0 1px 5px rgba(0,0,0,.55)}
 #toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(0,0,0,.88);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;z-index:2500;display:none;white-space:nowrap}
-.leaflet-control-attribution{font-size:8px!important}
+.maplibregl-ctrl-attrib{font-size:8px!important}.maplibregl-canvas{outline:none}
 </style>
 </head>
 <body>
@@ -66,9 +66,9 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
       <button class="pillBtn" id="helpBtn">？ ヘルプ</button>
     </div>
     <div class="layerBar">
-      <button data-layer="sat" class="on">🛰 航空写真</button>
-      <button data-layer="street">🗺 ストリート</button>
-      <button data-layer="osm">地図</button>
+      <button data-layer="positron" class="on">🏢 Uber風3D</button>
+      <button data-layer="liberty">🗺 カラー地図</button>
+      <button data-layer="bright">⬜ 明るい地図</button>
     </div>
     <button class="locBtn" id="locBtn" aria-label="現在地">◎</button>
   </div>
@@ -118,7 +118,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     </div>
     <div class="small" id="infoLine" style="margin-top:8px">
       遊び方：①お店が「商品まとめ中」の間に、地図をタップして自分でルートを決める ②信号は実時刻で青・黄・赤に変わる。赤が多い道は遅くなる ③目的地で暗証番号を当てれば配達完了。
-      位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。地図：Esri / OpenStreetMap
+      位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。地図：OpenStreetMap / OpenFreeMap（写真のような白グレー＋3D建物表示）
     </div>
   </div>
 </div>
@@ -144,7 +144,7 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
   </div>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 "use strict";
 // ---------- 基本 ----------
@@ -152,22 +152,42 @@ const AREAS = {
   yamagata:[38.2486,140.3272], tokyo:[35.6812,139.7671], sendai:[38.2601,140.8824],
   sapporo:[43.0686,141.3508], nagoya:[35.1709,136.8815], osaka:[34.7025,135.4959], fukuoka:[33.5897,130.4207]
 };
-const map = L.map('map',{zoomControl:false}).setView(AREAS.yamagata,16);
-const layers={
-  sat:L.layerGroup([
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}),
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}),
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})
-  ]),
-  street:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri, OpenStreetMap contributors'}),
-  osm:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'})
+const STYLES={
+  positron:'https://tiles.openfreemap.org/styles/positron',
+  liberty:'https://tiles.openfreemap.org/styles/liberty',
+  bright:'https://tiles.openfreemap.org/styles/bright'
 };
-let curLayer='sat'; layers.sat.addTo(map);
-document.querySelectorAll('.layerBar button').forEach(b=>{ b.onclick=()=>{ map.removeLayer(layers[curLayer]); curLayer=b.dataset.layer; layers[curLayer].addTo(map); document.querySelectorAll('.layerBar button').forEach(x=>x.classList.toggle('on',x===b)); }; });
-$('locBtn').onclick=()=>{ if(riderPos) map.setView(riderPos,17); };
-$('helpBtn').onclick=()=>showToast('まとめ中にルートを決めて、信号を避けて配達！',2600);
-$('backBtn').onclick=()=>showToast('ゲームはこのまま続けられます',1600);
-
+const toLL=ll=>[ll[1],ll[0]]; // 内部[lat,lng] -> 地図用[lng,lat]
+const map = new maplibregl.Map({container:'map', style:STYLES.positron,
+  center:toLL(AREAS.yamagata), zoom:15.5, pitch:55, bearing:-12,
+  attributionControl:{compact:true}, maxPitch:70});
+map.touchZoomRotate.enable(); map.dragPan.enable();
+let curLayer='positron';
+function lineGeo(pts){ return {type:'Feature',geometry:{type:'LineString',coordinates:(pts||[]).map(toLL)}}; }
+function addCustomLayers(){
+  if(!map.getSource('openmaptiles')) return;
+  // 写真のような立体建物（3D）
+  if(!map.getLayer('bldg-3d')){
+    let labelId=null;
+    for(const l of map.getStyle().layers){ if(l.type==='symbol'&&l.layout&&l.layout['text-field']){ labelId=l.id; break; } }
+    try{ map.addLayer({id:'bldg-3d', source:'openmaptiles', 'source-layer':'building', type:'fill-extrusion', minzoom:14,
+      paint:{'fill-extrusion-color':'#e3e6e8','fill-extrusion-height':['coalesce',['get','render_height'],8],
+             'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':0.92}}, labelId||undefined); }catch(e){}
+  }
+  if(!map.getSource('route')){ map.addSource('route',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'route-line',type:'line',source:'route',paint:{'line-color':'#1668e3','line-width':6,'line-opacity':0.9},layout:{'line-cap':'round','line-join':'round'}}); }
+  if(!map.getSource('direct')){ map.addSource('direct',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'direct-line',type:'line',source:'direct',paint:{'line-color':'#888','line-width':2,'line-dasharray':[2,2]}}); }
+  redrawLines();
+}
+function redrawLines(){
+  if(!map.getSource('route')) return;
+  if(typeof shop!=='undefined'&&shop&&goal&&phase!=='setup'){ map.getSource('route').setData(lineGeo(routePoints())); map.getSource('direct').setData(lineGeo([shop.ll,goal.ll])); }
+}
+map.on('style.load', addCustomLayers);
+document.querySelectorAll('.layerBar button').forEach(b=>{ b.onclick=()=>{ curLayer=b.dataset.layer; map.setStyle(STYLES[curLayer]); document.querySelectorAll('.layerBar button').forEach(x=>x.classList.toggle('on',x===b)); }; });
+function viewAt(ll,zoom){ map.flyTo({center:toLL(ll), zoom:zoom||Math.max(map.getZoom(),15.5), pitch:55, duration:800}); }
+document.getElementById('locBtn').onclick=()=>{ if(riderPos) viewAt(riderPos,17); };
+document.getElementById('helpBtn').onclick=()=>showToast('まとめ中にルートを決めて、信号を避けて配達！',2600);
+document.getElementById('backBtn').onclick=()=>showToast('ゲームはこのまま続けられます',1600);
 const $=id=>document.getElementById(id);
 const banner=$('banner'), toast=$('toast');
 
@@ -189,10 +209,10 @@ function signalState(sig,nowSec){
   return {color:'#ef4444',name:'赤',wait:cycle-t};
 }
 let signals=[]; // {latlng, offset, marker}
-function sigIcon(color){return L.divIcon({className:'',html:`<div class="sig-dot" style="width:14px;height:14px;background:${color}"></div>`,iconSize:[14,14],iconAnchor:[7,7]});}
+function makeSigMarker(ll){ const el=document.createElement('div'); el.className='sig-dot'; el.style.cssText='width:14px;height:14px;background:#22c55e'; const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); return {marker:m, el}; }
 function refreshSignals(){
   const now=Date.now()/1000;
-  for(const s of signals){const st=signalState(s,now); if(s._c!==st.color){s._c=st.color; s.marker.setIcon(sigIcon(st.color));}}
+  for(const s of signals){const st=signalState(s,now); if(s._c!==st.color){s._c=st.color; if(s.el) s.el.style.background=st.color;}}
 }
 setInterval(refreshSignals,500);
 
@@ -207,8 +227,8 @@ let planDeadline=0, orderStart=0, travelDist=0, waitedSec=0, waitStart=0;
 let money=0, deliveries=0, lastEarn=0, lastTime=0, lastStraight=0;
 let markers=[];
 
-function clearMarkers(){for(const m of markers) map.removeLayer(m); markers=[]; for(const s of signals) map.removeLayer(s.marker); signals=[];}
-function emojiMarker(ll,cls,emoji){const m=L.marker(ll,{icon:L.divIcon({className:'',html:`<div>${emoji}</div>`,iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map); markers.push(m); return m;}
+function clearMarkers(){for(const m of markers) m.remove(); markers=[]; for(const s of signals) if(s.marker) s.marker.remove(); signals=[];}
+function emojiMarker(ll,cls,emoji){const el=document.createElement('div'); el.style.cssText='font-size:30px;text-shadow:0 1px 5px rgba(0,0,0,.55);line-height:1'; el.textContent=emoji; const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
 
 // ---------- データ取得（Overpass / OSM実データ） ----------
 async function overpass(q){
@@ -269,9 +289,9 @@ async function loadArea(c){
     for(let i=0;i<10;i++){const a=(i*2.4),d=150+((i*173)%550);
       signals.push({latlng:[la+Math.cos(a)*d/111320, lo+Math.sin(a)*d/(111320*Math.cos(la*Math.PI/180))], offset:(i*37)%40, marker:null,_c:'',real:false});}
   }
-  for(const s2 of signals){ s2.marker=L.marker(s2.latlng,{icon:sigIcon('#22c55e'),interactive:false}).addTo(map); }
+  for(const s2 of signals){ const mk=makeSigMarker(s2.latlng); s2.marker=mk.marker; s2.el=mk.el; }
   refreshSignals();
-  map.setView(c,15);
+  viewAt(c,16);
   const realShops=shops.filter(x=>!x.fake).length, realGoals=goals.filter(x=>!x.fake).length, realSigs=signals.filter(x=>x.real).length;
   const near=shops.slice(0,3).map(x=>x.name).join('・');
   banner.innerHTML=`読み込み完了（実データ）：お店 <b>${realShops}件</b>／届け先 <b>${realGoals}件</b>／信号 <b>${realSigs}件</b>${sigFallback?'（信号の一部は擬似配置）':''}<br>近くのお店：${near} など`;
@@ -293,20 +313,19 @@ function startOrder(){
   orderItem=pick(items); orderPrice=600+Math.floor(Math.random()*900);
   pin=String(Math.floor(1000+Math.random()*9000));
   route=[]; travelDist=0; waitedSec=0;
-  for(const m of markers) map.removeLayer(m); markers=[];
+  for(const m of markers) m.remove(); markers=[];
   emojiMarker(shop.ll,'shop-icon','🍱');
   emojiMarker(goal.ll,'goal-icon','🎯');
-  if(rider) map.removeLayer(rider);
+  if(rider) rider.remove();
   riderPos=shop.ll.slice();
   rider=emojiMarker(riderPos,'rider-icon','🚴');
-  if(directLine) map.removeLayer(directLine);
-  directLine=L.polyline([shop.ll,goal.ll],{color:'#999',dashArray:'4 7',weight:2}).addTo(map);
+  if(map.getSource('direct')) map.getSource('direct').setData(lineGeo([shop.ll,goal.ll]));
   drawRoute();
   phase='plan'; planDeadline=Date.now()+30000;
   $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
   $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品をまとめています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, true);
   banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして自分のルート</b>を決めよう。暗証番号は <b>${pin}</b>（覚えて！）`;
-  map.fitBounds(L.latLngBounds([shop.ll,goal.ll]).pad(0.25));
+  map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:55,duration:900});
 }
 function routePoints(){ return [shop.ll, ...route, goal.ll]; }
 function routeStats(){
@@ -324,8 +343,7 @@ function distToSeg(p,a,b){
   return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))*6371000;
 }
 function drawRoute(){
-  if(routeLine) map.removeLayer(routeLine);
-  routeLine=L.polyline(routePoints(),{color:'#1668e3',weight:5,opacity:.85}).addTo(map);
+  if(map.getSource('route')) map.getSource('route').setData(lineGeo(routePoints()));
   if(phase==='plan'){
     const st=routeStats(); const est=st.dist/9 + st.sigs.length*8;
     $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
@@ -333,7 +351,7 @@ function drawRoute(){
   }
 }
 map.on('click',e=>{
-  const ll=[e.latlng.lat,e.latlng.lng];
+  const ll=[e.lngLat.lat,e.lngLat.lng];
   if(phase==='plan'){ route.push(ll); drawRoute(); }
   else if(phase==='run'){ // 走行中の寄り道：残り経路をタップ点経由に差し替え
     runPath=[riderPos.slice(), ll, goal.ll]; runIdx=1; segT=0; buildWaitPoints();
@@ -390,8 +408,8 @@ function tick(ts){
     else{ const f=remain/d; travelDist+=remain;
       riderPos=[riderPos[0]+(target[0]-riderPos[0])*f, riderPos[1]+(target[1]-riderPos[1])*f]; remain=0; }
   }
-  rider.setLatLng(riderPos);
-  if(routeLine) routeLine.setLatLngs([riderPos,...runPath.slice(runIdx)]);
+  rider.setLngLat(toLL(riderPos));
+  if(map.getSource('route')) map.getSource('route').setData(lineGeo([riderPos,...runPath.slice(runIdx)]));
   const left=hav(riderPos,goal.ll);
   $('hudTimer').textContent=`目的地まで ${fmtM(left)}`;
   if(runIdx>=runPath.length||left<15){ arrive(); return; }
