@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ホスキャッチ｜シャンパンを受け止めて今夜の売上No.1</title>
+<title>ホスキャッチ｜注文をさばいて今夜の売上No.1</title>
 <style>
   :root{
     --ink:#fdf6ec;
     --accent:#ffd94d;
     --accent2:#ff8fa3;
-    --panel:rgba(26,10,34,.9);
+    --panel:rgba(26,10,34,.92);
     --sat: env(safe-area-inset-top, 0px);
     --sab: env(safe-area-inset-bottom, 0px);
     --sal: env(safe-area-inset-left, 0px);
@@ -27,84 +27,200 @@
   #wrap{
     position:fixed;inset:0;
     height:100vh;height:100dvh;
+    display:flex;flex-direction:column;
     padding-top:var(--sat);padding-bottom:var(--sab);
     padding-left:var(--sal);padding-right:var(--sar);
-  }
-  canvas#game{
-    display:block;width:100%;height:100%;
-    touch-action:none;
     background:linear-gradient(180deg,#1c0533 0%,#2a0a4a 55%,#3d1166 100%);
   }
+  canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30;}
   /* ---------- HUD ---------- */
   #hud{
-    position:absolute;left:0;right:0;top:0;
-    padding:calc(10px + var(--sat)) calc(14px + var(--sar)) 0 calc(14px + var(--sal));
-    display:flex;justify-content:space-between;align-items:flex-start;
-    pointer-events:none;
-    z-index:20;
+    position:relative;z-index:20;
+    padding:calc(8px + var(--sat)) calc(12px + var(--sar)) 4px calc(12px + var(--sal));
+    display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
   }
   .hud-box{
-    background:rgba(20,6,32,.6);
+    background:rgba(20,6,32,.62);
     border:2px solid rgba(255,217,77,.35);
     border-radius:14px;
-    padding:6px 12px;
+    padding:5px 12px;
     min-height:44px;
     display:flex;align-items:center;gap:8px;
     text-shadow:0 2px 0 rgba(0,0,0,.35);
+    white-space:nowrap;flex:none;
   }
-  #score-label{font-size:13px;opacity:.85;letter-spacing:.08em;}
-  #score{font-size:21px;font-weight:900;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;}
-  #lives{font-size:20px;letter-spacing:2px;line-height:1;}
+  #score-label{font-size:12px;opacity:.85;letter-spacing:.08em;}
+  #score{font-size:20px;font-weight:900;min-width:92px;text-align:right;font-variant-numeric:tabular-nums;}
+  #time-num{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;}
+  #time-num.low{color:var(--accent2);}
+  #lives{font-size:17px;letter-spacing:1px;line-height:1;white-space:nowrap;}
   #lives .lost{opacity:.22;filter:grayscale(1);}
   #mute-btn{
-    pointer-events:auto;
     width:48px;height:48px;min-width:48px;
     border-radius:14px;border:2px solid rgba(255,217,77,.4);
-    background:rgba(20,6,32,.6);color:var(--ink);
+    background:rgba(20,6,32,.62);color:var(--ink);
     font-size:22px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
-    transition:transform .12s ease-out, background .15s;
+    transition:transform .12s ease-out;
     position:relative;overflow:hidden;
   }
   #mute-btn:active{transform:scale(.92);}
+  #timebar-wrap{height:6px;margin:2px 14px 0;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden;position:relative;z-index:20;}
+  #timebar{height:100%;width:100%;background:linear-gradient(90deg,#ffd94d,#ff8fa3);border-radius:3px;}
+  /* ---------- Seats ---------- */
+  #seats{
+    flex:1;min-height:0;
+    display:flex;gap:8px;
+    padding:10px 10px 2px;
+    position:relative;z-index:10;
+  }
+  .seat{
+    flex:1;min-width:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding-bottom:30px;
+    position:relative;
+  }
+  .seat .table{
+    position:absolute;bottom:0;left:4%;right:4%;height:16px;
+    background:linear-gradient(180deg,#a03a63,#571b35);
+    border-top:3px solid #e8a812;border-radius:6px;
+    box-shadow:0 6px 14px rgba(0,0,0,.4);
+  }
+  .bubble{
+    min-height:52px;width:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    background:rgba(253,246,236,.97);
+    color:#3a1145;
+    border-radius:14px;
+    padding:5px 4px;
+    position:relative;
+    box-shadow:0 4px 10px rgba(0,0,0,.35);
+    opacity:0;transform:translateY(4px) scale(.92);
+    transition:opacity .18s, transform .18s;
+  }
+  .bubble.on{opacity:1;transform:translateY(0) scale(1);}
+  .bubble::after{
+    content:"";position:absolute;bottom:-7px;left:50%;margin-left:-6px;
+    border:6px solid transparent;border-top:8px solid rgba(253,246,236,.97);border-bottom:none;
+  }
+  .bubble .orders{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;}
+  .order-chip{
+    display:flex;flex-direction:column;align-items:center;gap:0;
+    background:#fff;border:2px solid #e8a812;border-radius:10px;padding:2px 5px 1px;
+    line-height:1;
+  }
+  .order-chip svg{width:20px;height:26px;display:block;}
+  .order-chip span{font-size:9.5px;font-weight:900;color:#6b3a00;white-space:nowrap;}
+  .order-chip.done{opacity:.32;filter:grayscale(.7);}
+  .bubble .wait{font-size:10px;font-weight:900;color:#b03a5b;}
+  .guest{
+    margin-top:12px;
+    width:min(92px,28vw);
+    transition:transform .15s;
+  }
+  .guest svg{width:100%;height:auto;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4));}
+  .guest.irritated{animation:shk .28s infinite;}
+  @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+  .guest.pop{animation:gpop .3s ease-out;}
+  @keyframes gpop{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+  .nameplate{
+    margin-top:5px;font-size:11.5px;font-weight:900;text-align:center;line-height:1.25;
+    text-shadow:0 2px 0 rgba(0,0,0,.4);
+  }
+  .nameplate small{display:block;font-size:9.5px;opacity:.75;font-weight:700;}
+  .mood{
+    margin-top:4px;width:86%;height:9px;border-radius:5px;
+    background:rgba(255,255,255,.18);border:1px solid rgba(0,0,0,.35);overflow:hidden;
+  }
+  .mood > div{height:100%;width:100%;background:#7ee787;border-radius:5px;transition:width .2s linear;}
+  .seat.empty .bubble,.seat.empty .guest,.seat.empty .nameplate,.seat.empty .mood{visibility:hidden;}
+  .seat .vacant{
+    position:absolute;top:46%;left:0;right:0;text-align:center;
+    font-size:12px;opacity:.4;font-weight:900;letter-spacing:.2em;
+  }
+  .seat:not(.empty) .vacant{display:none;}
+  /* ---------- Ticker ---------- */
+  #ticker{
+    min-height:30px;padding:2px 16px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:14.5px;font-weight:900;text-align:center;
+    text-shadow:0 2px 0 rgba(0,0,0,.45);
+    position:relative;z-index:10;
+  }
+  #ticker .who{color:var(--accent);}
+  /* ---------- Drink bar ---------- */
+  #drinkbar{
+    position:relative;z-index:20;
+    display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+    padding:6px 10px calc(10px + var(--sab));
+  }
+  .drink{
+    position:relative;overflow:hidden;
+    min-height:64px;
+    border:2px solid rgba(255,217,77,.35);
+    border-radius:16px;
+    background:linear-gradient(180deg,rgba(64,20,96,.92),rgba(38,10,60,.92));
+    color:var(--ink);
+    font-family:inherit;cursor:pointer;
+    display:flex;align-items:center;gap:8px;
+    padding:7px 10px;
+    transition:transform .1s ease-out, filter .12s, border-color .12s, box-shadow .12s;
+    -webkit-user-select:none;user-select:none;
+    touch-action:manipulation;
+    text-align:left;
+  }
+  .drink svg{width:22px;height:31px;flex:none;}
+  .drink .dn{font-size:13px;font-weight:900;line-height:1.2;white-space:nowrap;}
+  .drink .dp{font-size:11px;opacity:.85;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .drink:active{transform:scale(.94);}
+  .drink.wanted{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,217,77,.35),0 0 16px rgba(255,217,77,.35);}
+  .drink.guide{animation:guidepulse .7s infinite alternate;}
+  @keyframes guidepulse{from{box-shadow:0 0 0 2px rgba(255,217,77,.4),0 0 8px rgba(255,217,77,.4)}to{box-shadow:0 0 0 4px rgba(255,217,77,.75),0 0 24px rgba(255,217,77,.8)}}
+  .drink .badge{
+    position:absolute;top:4px;right:6px;
+    background:var(--accent2);color:#4a0d1e;
+    font-size:10.5px;font-weight:900;border-radius:999px;padding:1px 7px;
+    display:none;
+  }
+  .drink.has .badge{display:block;}
+  .fly{
+    position:absolute;z-index:40;pointer-events:none;
+    transition:transform .45s cubic-bezier(.3,.7,.4,1), opacity .45s;
+  }
+  .fly svg{width:30px;height:42px;display:block;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));}
   /* ---------- Panels ---------- */
   .overlay{
-    position:absolute;inset:0;z-index:10;
+    position:absolute;inset:0;z-index:50;
     display:flex;align-items:center;justify-content:center;
     padding:20px calc(16px + var(--sar)) calc(20px + var(--sab)) calc(16px + var(--sal));
+    background:rgba(8,0,16,.45);
   }
   .overlay.hidden{display:none;}
   .panel{
     background:var(--panel);
     border:3px solid rgba(255,217,77,.6);
     border-radius:24px;
-    padding:26px 24px 22px;
+    padding:24px 22px 20px;
     text-align:center;
     max-width:340px;width:100%;
     box-shadow:0 18px 50px rgba(0,0,0,.55), 0 0 34px rgba(255,143,163,.18);
-    backdrop-filter:blur(3px);
   }
-  .panel h1{
-    font-size:42px;font-weight:900;letter-spacing:.04em;
-    color:var(--accent);
-    text-shadow:0 3px 0 #8a5a00, 0 6px 18px rgba(0,0,0,.5);
-    margin-bottom:6px;
-  }
-  .panel h2{font-size:27px;font-weight:900;color:var(--accent);margin-bottom:10px;}
-  .panel p{font-size:15px;line-height:1.6;opacity:.92;}
-  .panel .howto{font-size:13.5px;margin:10px 0 18px;line-height:1.75;text-align:left;}
+  .panel h1{font-size:40px;font-weight:900;letter-spacing:.04em;color:var(--accent);text-shadow:0 3px 0 #8a5a00,0 6px 18px rgba(0,0,0,.5);margin-bottom:6px;}
+  .panel h2{font-size:26px;font-weight:900;color:var(--accent);margin-bottom:8px;}
+  .panel p{font-size:14.5px;line-height:1.6;opacity:.92;}
+  .panel .howto{font-size:13.5px;margin:10px 0 16px;line-height:1.8;text-align:left;}
   .panel .howto b{color:var(--accent);}
   .panel .howto .bad{color:var(--accent2);font-weight:900;}
-  .result-score{font-size:40px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums;}
-  .result-label{font-size:14px;opacity:.85;}
-  .result-best{font-size:16px;opacity:.9;margin:4px 0 16px;}
+  .result-score{font-size:38px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums;}
+  .result-label{font-size:13.5px;opacity:.85;}
+  .result-title{font-size:19px;font-weight:900;color:var(--accent);margin:2px 0 6px;}
+  .result-sub{font-size:14px;opacity:.9;margin:2px 0 4px;}
+  .result-best{font-size:14.5px;opacity:.9;margin:4px 0 14px;}
   .result-best .newrec{color:var(--accent2);font-weight:900;}
-  /* ---------- Buttons ---------- */
   .btn{
     position:relative;overflow:hidden;
     display:inline-flex;align-items:center;justify-content:center;
-    min-height:56px;min-width:44px;
-    padding:14px 34px;
+    min-height:56px;padding:14px 34px;
     border:none;border-radius:999px;
     font-family:inherit;font-size:20px;font-weight:900;letter-spacing:.05em;
     cursor:pointer;
@@ -112,42 +228,82 @@
     -webkit-user-select:none;user-select:none;
     touch-action:manipulation;
   }
-  .btn-primary{
-    background:linear-gradient(180deg,#ffe066,#ffb703);
-    color:#4a2c00;
-    box-shadow:0 6px 0 #c77400, 0 12px 24px rgba(0,0,0,.4);
-    width:100%;
-  }
-  @media (hover:hover) and (pointer:fine){
-    .btn-primary:hover{filter:brightness(1.07);}
-  }
+  .btn-primary{background:linear-gradient(180deg,#ffe066,#ffb703);color:#4a2c00;box-shadow:0 6px 0 #c77400,0 12px 24px rgba(0,0,0,.4);width:100%;}
+  @media (hover:hover) and (pointer:fine){.btn-primary:hover{filter:brightness(1.07);}}
   .btn-primary:active{transform:scale(.95) translateY(3px);box-shadow:0 2px 0 #c77400;}
-  .btn-ghost{
-    background:transparent;color:var(--ink);
-    border:2px solid rgba(255,255,255,.4);
-    font-size:15px;min-height:48px;padding:10px 22px;margin-top:12px;
-  }
+  .btn-ghost{background:transparent;color:var(--ink);border:2px solid rgba(255,255,255,.4);font-size:15px;min-height:48px;padding:10px 22px;margin-top:12px;}
   .btn-ghost:active{transform:scale(.95);}
   .btn[disabled]{opacity:.55;pointer-events:none;}
-  .ripple{
-    position:absolute;border-radius:50%;
-    background:rgba(255,255,255,.55);
-    transform:scale(0);pointer-events:none;
-    animation:rip .45s ease-out forwards;
-  }
+  .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.55);transform:scale(0);pointer-events:none;animation:rip .45s ease-out forwards;}
   @keyframes rip{to{transform:scale(2.6);opacity:0;}}
-  .panel .mute-row{margin-top:14px;font-size:13px;opacity:.8;}
+  .panel .mute-row{margin-top:12px;font-size:12.5px;opacity:.8;}
+  /* ---------- Call mode ---------- */
+  #call-screen{background:rgba(8,0,16,.62);}
+  #call-panel{border-color:#ff8fa3;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 44px rgba(255,143,163,.4);}
+  #call-title{font-size:30px;font-weight:900;color:#ff8fa3;text-shadow:0 3px 0 #6e1030,0 6px 16px rgba(0,0,0,.5);letter-spacing:.06em;}
+  #call-who{font-size:14px;font-weight:900;margin:4px 0 2px;}
+  #call-desc{font-size:12.5px;opacity:.85;margin-bottom:14px;}
+  #callbar{
+    position:relative;height:34px;border-radius:17px;
+    background:linear-gradient(90deg,#3a1052,#5b2070,#3a1052);
+    border:2px solid rgba(255,255,255,.35);
+    overflow:hidden;margin:0 2px;
+  }
+  #call-zone-good{position:absolute;top:0;bottom:0;background:rgba(255,217,77,.4);}
+  #call-zone-great{position:absolute;top:0;bottom:0;background:rgba(255,143,163,.85);}
+  #call-marker{
+    position:absolute;top:-2px;bottom:-2px;width:8px;margin-left:-4px;
+    background:#fff;border-radius:4px;box-shadow:0 0 10px #fff,0 0 20px rgba(255,217,77,.8);
+  }
+  #call-btn{margin-top:16px;background:linear-gradient(180deg,#ff9eb5,#ff5f83);color:#4a0d1e;box-shadow:0 6px 0 #b02a4a,0 12px 24px rgba(0,0,0,.4);}
+  #call-btn:active{transform:scale(.95) translateY(3px);box-shadow:0 2px 0 #b02a4a;}
+  #call-timeout{font-size:11.5px;opacity:.75;margin-top:8px;}
+  .popup{
+    position:absolute;z-index:35;pointer-events:none;
+    font-weight:900;font-size:16px;color:var(--accent);
+    text-shadow:0 2px 0 rgba(10,2,20,.9),0 0 12px rgba(0,0,0,.4);
+    transform:translate(-50%,0);
+    animation:pop .85s ease-out forwards;
+    white-space:nowrap;
+  }
+  .popup.bad{color:var(--accent2);}
+  .popup.big{font-size:21px;}
+  @keyframes pop{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}18%{opacity:1;transform:translate(-50%,-4px) scale(1.12)}35%{transform:translate(-50%,-10px) scale(1)}100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
 </style>
 </head>
 <body>
 <div id="wrap">
-  <canvas id="game"></canvas>
+  <canvas id="fx"></canvas>
 
   <div id="hud">
     <div class="hud-box"><span id="score-label">売上</span><span id="score">¥0</span></div>
+    <div class="hud-box"><span style="font-size:12px;opacity:.85;">残り</span><span id="time-num">90</span><span style="font-size:12px;opacity:.85;">秒</span></div>
     <div style="display:flex;gap:8px;align-items:flex-start;">
       <div class="hud-box"><span id="lives"></span></div>
       <button id="mute-btn" type="button" aria-label="音のオン・オフ">🔊</button>
+    </div>
+  </div>
+  <div id="timebar-wrap"><div id="timebar"></div></div>
+
+  <div id="seats"></div>
+
+  <div id="ticker">クラブつきあかり、今夜も開店！</div>
+
+  <div id="drinkbar"></div>
+
+  <!-- Call -->
+  <div class="overlay hidden" id="call-screen">
+    <div class="panel" id="call-panel">
+      <div id="call-title">📣 シャンパンコール！</div>
+      <div id="call-who"></div>
+      <div id="call-desc">ピンクのド真ん中で止めると売上1.5倍！</div>
+      <div id="callbar">
+        <div id="call-zone-good"></div>
+        <div id="call-zone-great"></div>
+        <div id="call-marker"></div>
+      </div>
+      <button class="btn btn-primary" id="call-btn" type="button">コール！</button>
+      <div id="call-timeout">その間も他のお客さんは待ってる…！</div>
     </div>
   </div>
 
@@ -155,15 +311,13 @@
   <div class="overlay" id="title-screen">
     <div class="panel">
       <h1>ホスキャッチ</h1>
-      <p>舞台は架空の店「クラブつきあかり」。<br>落ちてくるお酒をトレイで受け止めて、今夜の売上No.1を目指そう！</p>
+      <p>舞台は架空の店「クラブつきあかり」。<br>お客さんの注文をさばいて、今夜の売上No.1を目指そう！</p>
       <p class="howto">
-        👆 トレイは<b>上下にも</b>動かせる（下半分）<br>
-        🍾 シャンパン <b>¥50,000</b>　✨ 金 <b>¥300,000</b><br>
-        🍷 ミニボトル <b>¥20,000</b>　🥂 グラス <b>¥5,000</b><br>
-        ⬆ 上で受けると<b> +¥5,000</b>／5連続でボーナス<br>
-        🔥 お酒10回で<b>FEVER</b>（8秒間 売上2倍）<br>
-        💧 お水はコンボが切れるだけ<br>
-        <span class="bad">🍾💥 空き瓶・落下で評判−1</span>（3回で閉店）
+        🍾 お客の<b>注文に合うお酒</b>を下のボタンで出す<br>
+        ⏰ 機嫌がゼロになると<b>帰っちゃう</b>（評判−1）<br>
+        💴 早く出すほど<b>チップ</b>が増える<br>
+        📣 シャンパンは<b>コール</b>で止めて売上UP！<br>
+        <span class="bad">評判が3回下がると閉店…</span>
       </p>
       <button class="btn btn-primary" id="start-btn" type="button">▶ 出勤する</button>
       <p class="mute-row">音は右上のボタンでオン・オフ</p>
@@ -173,9 +327,11 @@
   <!-- Game over -->
   <div class="overlay hidden" id="over-screen">
     <div class="panel">
-      <h2>閉店！おつかれさま</h2>
+      <h2 id="over-title">閉店！おつかれさま</h2>
       <div class="result-label">今夜の売上</div>
       <div class="result-score" id="final-score">¥0</div>
+      <div class="result-title" id="final-rank"></div>
+      <div class="result-sub" id="final-sub"></div>
       <div class="result-best" id="final-best"></div>
       <button class="btn btn-primary" id="retry-btn" type="button">↻ もう一夜</button>
       <br>
@@ -189,38 +345,32 @@
 /* ================= CONFIG ================= */
 const CONFIG = {
   lives: 3,
-  // 価格は実在のホストクラブの相場の桁感に寄せた（2026-12-17 Komine指定）：シャンパンは1本5万円〜、
-  // 高級シャンパンは数十万円、グラス1杯は数千円、ミニボトルは通常ボトルより安いのが現実
-  price: { bottle: 50000, gold: 300000, glass: 5000, mini: 20000 },
-  comboBonusEvery: 5,      // 5連続ごとにボーナス
+  timeSec: 90,
+  // 価格は実在のホストクラブの相場の桁感（2026-12-17 Komine指定でリアル化済みの値を踏襲）
+  price: { glass: 5000, mini: 20000, bottle: 50000, gold: 300000, water: 0 },
+  waterTip: 500,            // お水は売上0だが、正しく出すと小チップ＋機嫌回復
+  waterMoodHeal: 22,        // お水提供時の機嫌回復量
+  tipMaxRate: 0.3,          // チップは機嫌100%で価格の+30%
+  comboBonusEvery: 5,       // 5連続成功ごとにボーナス
   comboBonus: 10000,
-  graceSec: 5,             // 最初の5秒は外れなし・ゆっくり（負けない導入）
-  goldFromSec: 15,         // 金のシャンパンは15秒後から、出現率は低め
-  goldRate: 0.07,
-  waterRate: 0.10,         // お水の出現率（15秒後から）
-  miniFromSec: 30,         // ミニボトル（小さい・速い・高額）は30秒後から
-  miniRate: 0.10,
-  highBonus: 5000,         // 可動範囲の上の方で受けた時の「上キャッチ」ボーナス
-  feverNeed: 10,           // お酒10回キャッチでFEVER突入
-  feverSec: 8,             // FEVER中は売上2倍
-  goldPairFromSec: 35,     // 金のシャンパン接近イベントの開始時刻
-  goldPairFirstMs: 9000,   // 最初の接近イベントまでの時間（開始時刻以降）
-  // §19 PixelFX acting の型：接触フリーズは重さで3段階（通常キャッチ30ms／金・ミニ70ms／ミスは原典 stop 0.14秒級の130ms）
-  hitstopCatchMs: 30,
-  hitstopGoldMs: 70,
-  hitstopMissMs: 130,
-  // シェイクも2段階（軽い方は原典の amp:2）。減衰は2次カーブで「最初に強く、スッと止まる」
-  shakeLightPx: 2, shakeLightMs: 120,
-  shakeHeavyPx: 9, shakeHeavyMs: 220,
-  // 難易度テーブル：時間経過で「1つずつ」上げる（速度→間隔→空き瓶率→横流れ→速い個体→…）
-  // drift = 横に流れる個体の割合, swift = 1.45倍速で落ちる個体の割合
+  callGreatMul: 1.5,        // コール大当たりの売上倍率
+  callGoodMul: 1.2,         // コール当たり（金ゾーン）の倍率
+  callTimeoutMs: 5000,      // コール放置で自動確定（通常価格）
+  graceSec: 6,              // 最初の客はこの間、機嫌が減らない（負けない導入）
+  // 難易度テーブル：時間経過で「1つずつ」上げる（来店間隔→機嫌の減り→2品注文→金の出現率）
   phases: [
-    { until: 8,    fall: 165, spawn: 880, hazard: 0.00, drift: 0.00, swift: 0.00 },
-    { until: 18,   fall: 200, spawn: 820, hazard: 0.08, drift: 0.15, swift: 0.00 },
-    { until: 30,   fall: 225, spawn: 740, hazard: 0.10, drift: 0.25, swift: 0.10 },
-    { until: 45,   fall: 255, spawn: 660, hazard: 0.14, drift: 0.35, swift: 0.16 },
-    { until: 65,   fall: 285, spawn: 580, hazard: 0.17, drift: 0.45, swift: 0.22 },
-    { until: 9999, fall: 320, spawn: 500, hazard: 0.20, drift: 0.55, swift: 0.28 }
+    { until: 15,   spawn: 3000, moodMul: 0.85, twoRate: 0.0,  goldRate: 0.0  },
+    { until: 35,   spawn: 2600, moodMul: 1.0,  twoRate: 0.18, goldRate: 0.03 },
+    { until: 60,   spawn: 2100, moodMul: 1.2,  twoRate: 0.30, goldRate: 0.06 },
+    { until: 9999, spawn: 1700, moodMul: 1.45, twoRate: 0.40, goldRate: 0.09 }
+  ],
+  // 称号ライン（売上）
+  ranks: [
+    { min: 1000000, name: '👑 今夜のNo.1ホスト' },
+    { min: 650000,  name: '✨ No.2ホスト' },
+    { min: 350000,  name: '🌟 売れっ子ホスト' },
+    { min: 150000,  name: '🍾 新人ホスト' },
+    { min: 0,       name: '🧹 見習いホスト' }
   ]
 };
 function phaseAt(sec){
@@ -228,66 +378,88 @@ function phaseAt(sec){
   return CONFIG.phases[CONFIG.phases.length - 1];
 }
 const yen = n => '¥' + Math.round(n).toLocaleString('ja-JP');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/* §19：イージングは型で統一する（GSAPの「補間をタイムラインとイージングで揃える」観点を自前実装。ライブラリは入れない） */
-const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
-const easeOutBack = t => { const c = 1.70158, u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
-/* §19 PixelFX：色は「暗→明のランプ」で持ち、パレット差し替えだけで色違いを量産する */
-const FEVER_RAMP = ['#fff3b0', '#ffd94d', '#ff9e4d', '#ff6b6b'];
-function startShake(amp, durMs, now){ shakeAmp = amp; shakeDur = durMs; shakeT0 = now; }
-
-/* ================= Canvas ================= */
-const wrap = document.getElementById('wrap');
-const cv = document.getElementById('game');
-const ctx = cv.getContext('2d');
-let W = 0, H = 0, DPR = 1;
-let lightGrad = null, vigGrad = null, floorGrad = null, grainPat = null;
-let feverLightGrad = null, feverFloorGrad = null;
-function resize(){
-  const r = wrap.getBoundingClientRect();
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = Math.max(280, r.width); H = Math.max(400, r.height);
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  // トレイのホーム位置と上下の可動範囲（画面下側：下半分あたり〜床の少し上）
-  basket.baseY = H - Math.max(96, H * 0.14);
-  basket.minY = Math.round(H * 0.55);
-  basket.maxY = H - 40;
-  if (!basket.y) basket.y = basket.baseY;
-  basket.y = clampY(basket.y);
-  if (!basket.targetY) basket.targetY = basket.y;
-  basket.targetY = clampY(basket.targetY);
-  basket.x = Math.min(Math.max(basket.x, basket.w / 2), W - basket.w / 2);
-  // 仕上げ用グラデーション（§16：左上の色付き光・ビネット・床の反射）を寸法に合わせて作り直す
-  lightGrad = ctx.createRadialGradient(W * 0.22, H * 0.04, 10, W * 0.22, H * 0.04, Math.max(W, H) * 0.95);
-  lightGrad.addColorStop(0, 'rgba(255,186,92,.20)');
-  lightGrad.addColorStop(1, 'rgba(255,186,92,0)');
-  vigGrad = ctx.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.42, W / 2, H * 0.52, Math.max(W, H) * 0.78);
-  vigGrad.addColorStop(0, 'rgba(6,0,14,0)');
-  vigGrad.addColorStop(1, 'rgba(6,0,14,.42)');
-  floorGrad = ctx.createLinearGradient(0, H - 52, 0, H);
-  floorGrad.addColorStop(0, 'rgba(255,143,163,0)');
-  floorGrad.addColorStop(0.55, 'rgba(255,143,163,.12)');
-  floorGrad.addColorStop(1, 'rgba(10,0,20,.35)');
-  // FEVER用パレット（§19：通常パレットと差し替える前提で別に持つ。描画側で feverMix で重ねる）
-  feverLightGrad = ctx.createRadialGradient(W * 0.5, H * 0.08, 10, W * 0.5, H * 0.08, Math.max(W, H) * 1.0);
-  feverLightGrad.addColorStop(0, 'rgba(255,110,50,.38)');
-  feverLightGrad.addColorStop(1, 'rgba(255,110,50,0)');
-  feverFloorGrad = ctx.createLinearGradient(0, H - 52, 0, H);
-  feverFloorGrad.addColorStop(0, 'rgba(255,110,50,0)');
-  feverFloorGrad.addColorStop(1, 'rgba(255,80,40,.32)');
-}
-function makeGrain(){
-  const c = document.createElement('canvas'); c.width = c.height = 140;
-  const g = c.getContext('2d'); const img = g.createImageData(140, 140);
-  for (let i = 0; i < img.data.length; i += 4){
-    const v = (Math.random() * 255) | 0;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+/* ================= Drinks ================= */
+const DRINKS = {
+  glass:  { name: 'グラス',     short: 'グラス', color: '#ffd76e', foil: '#fff3c4' },
+  mini:   { name: 'ミニボトル', short: 'ミニ',   color: '#8e2a4e', foil: '#ffb7c9' },
+  bottle: { name: 'シャンパン', short: 'シャンパン', color: '#14532d', foil: '#c9a227' },
+  gold:   { name: '金シャンパン', short: '金',   color: '#8a6d1f', foil: '#ffe066' },
+  water:  { name: 'お水',       short: 'お水',   color: '#7cc4ff', foil: '#3f8fe0' }
+};
+const DRINK_ORDER = ['glass', 'mini', 'bottle', 'gold', 'water'];
+function drinkSVG(id, big){
+  const d = DRINKS[id];
+  if (id === 'glass'){
+    return '<svg viewBox="0 0 24 34"><path d="M3 3 L21 3 L19.5 13 Q12 19 4.5 13 Z" fill="rgba(255,214,120,.75)" stroke="rgba(240,248,255,.95)" stroke-width="1.6"/><line x1="12" y1="17" x2="12" y2="27" stroke="rgba(240,248,255,.95)" stroke-width="1.6"/><line x1="5" y1="29" x2="19" y2="29" stroke="rgba(240,248,255,.95)" stroke-width="1.6"/><circle cx="8" cy="8" r="1.7" fill="#fff"/><circle cx="15" cy="10" r="1.3" fill="#fff"/></svg>';
   }
-  g.putImageData(img, 0, 0);
-  grainPat = ctx.createPattern(c, 'repeat');
+  if (id === 'water'){
+    return '<svg viewBox="0 0 24 34"><rect x="9" y="1" width="6" height="5" fill="#3f8fe0"/><path d="M9.5 6 L14.5 6 L14.5 9 Q19 11 19 17 L19 29 Q19 32 16 32 L8 32 Q5 32 5 29 L5 17 Q5 11 9.5 9 Z" fill="rgba(150,205,255,.8)"/><rect x="5" y="17" width="14" height="8" fill="rgba(255,255,255,.92)"/><text x="12" y="24" font-size="7.5" font-weight="900" text-anchor="middle" fill="#2b6cb0">水</text></svg>';
+  }
+  return '<svg viewBox="0 0 24 34">'
+    + '<rect x="9.8" y="4" width="4.4" height="7" fill="' + d.color + '"/>'
+    + '<rect x="9.2" y="1.5" width="5.6" height="6" fill="' + d.foil + '"/>'
+    + '<path d="M9.8 11 Q5 13.5 5 19 L5 29 Q5 32 8 32 L16 32 Q19 32 19 29 L19 19 Q19 13.5 14.2 11 Z" fill="' + d.color + '"/>'
+    + '<path d="M14.5 11 Q19 13.5 19 19 L19 29 Q19 32 16 32 L13.5 32 Q15.5 22 14.5 11 Z" fill="rgba(58,16,96,.28)"/>'
+    + '<rect x="7.6" y="5" width="1.8" height="24" fill="rgba(255,255,255,.22)"/>'
+    + '<rect x="5" y="20" width="14" height="8" fill="#f7ecd2"/>'
+    + '<circle cx="13.4" cy="24" r="2.6" fill="#b8860b"/><circle cx="14.6" cy="23" r="2.2" fill="#f7ecd2"/>'
+    + '</svg>';
 }
-window.addEventListener('resize', resize);
+
+/* ================= Guests ================= */
+const GUEST_TYPES = {
+  normal:  { label: '会社員',   moodSec: 16, tipMul: 1.0,
+             arrive: ['今日は飲むぞ〜！', '静かに一杯やりたいな', '仕事終わりの至福…'],
+             weights: { glass: .50, mini: .30, bottle: .15, water: .05 } },
+  celeb:   { label: '社長さん', moodSec: 11, tipMul: 1.5,
+             arrive: ['いい店じゃないか', '今日は派手にいこう', '景気づけだ、景気づけ'],
+             weights: { glass: .25, mini: .25, bottle: .50, water: 0 } },
+  drunk:   { label: 'ほろ酔いさん', moodSec: 22, tipMul: 0.8,
+             arrive: ['もう一軒〜♪', 'たのしー！', 'まだまだ飲める…たぶん'],
+             weights: { glass: .30, mini: .25, bottle: 0, water: .45 } },
+  regular: { label: '常連さん', moodSec: 18, tipMul: 1.2,
+             arrive: ['いつもの席、空いてた', '今日も頼むよ', '顔を見に来たよ'],
+             weights: { glass: .40, mini: .35, bottle: .25, water: 0 } }
+};
+const GUEST_NAMES = ['レンさん', 'ソラさん', 'ミナトさん', 'ユウマさん', 'カイリさん', 'シュンさん', 'タクトさん', 'リオさん'];
+const SKINS = ['#ffd9b3', '#f2c094', '#e8a878'];
+const HAIRS = [
+  { c: '#2b2b33', style: 0 }, { c: '#5a3a22', style: 1 }, { c: '#c9a227', style: 0 },
+  { c: '#707a8c', style: 2 }, { c: '#8e2a4e', style: 1 }, { c: '#274156', style: 2 }
+];
+const SHIRTS = ['#31572c', '#274156', '#6d3b8a', '#8a5a2b', '#7a2436', '#205a5a'];
+const SERVE_LINES = ['おっ、早いね！', '分かってるぅ〜', 'さすが！', 'いいね、いいね！', '気が利くね〜'];
+const HAPPY_LINES = ['ごちそうさま！', 'また来るね', 'いい夜だった', '次は指名するよ'];
+const ANGRY_LINES = ['もう待てない…', '遅いよ〜', '帰るわ…', '店長を呼んで…'];
+
+function guestSVG(g){
+  const skin = SKINS[g.skin], hair = HAIRS[g.hair], shirt = SHIRTS[g.shirt];
+  const mood = g.mood;
+  const mouth = mood > 55
+    ? '<path d="M42 62 Q50 69 58 62" stroke="#7a3b2e" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+    : mood > 28
+    ? '<line x1="43" y1="65" x2="57" y2="65" stroke="#7a3b2e" stroke-width="2.6" stroke-linecap="round"/>'
+    : '<path d="M42 68 Q50 61 58 68" stroke="#7a3b2e" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+  const sweat = mood <= 28 ? '<path d="M76 34 q4 7 0 10 q-4 -3 0 -10" fill="#9fd8ff"/>' : '';
+  const anger = mood <= 15 ? '<text x="20" y="30" font-size="17">💢</text>' : '';
+  const cheeks = g.type === 'drunk' ? '<circle cx="33" cy="56" r="6" fill="rgba(255,110,130,.45)"/><circle cx="67" cy="56" r="6" fill="rgba(255,110,130,.45)"/>' : '';
+  const shades = g.type === 'celeb' ? '<g fill="#1c1030"><rect x="29" y="44" width="17" height="9" rx="4"/><rect x="54" y="44" width="17" height="9" rx="4"/><rect x="44" y="47" width="12" height="3"/></g>' : '';
+  const eyes = g.type === 'celeb' ? '' :
+    '<circle cx="38" cy="49" r="3.1" fill="#2b2b33"/><circle cx="62" cy="49" r="3.1" fill="#2b2b33"/>';
+  let hairShape = '';
+  if (hair.style === 0) hairShape = '<path d="M26 46 Q24 20 50 18 Q76 20 74 46 Q64 32 50 33 Q36 32 26 46 Z" fill="' + hair.c + '"/>';
+  else if (hair.style === 1) hairShape = '<path d="M25 48 Q22 18 50 17 Q78 18 75 48 L68 48 Q70 30 58 26 L60 38 Q48 28 38 34 L40 26 Q30 32 32 48 Z" fill="' + hair.c + '"/>';
+  else hairShape = '<path d="M28 44 Q28 22 50 21 Q72 22 72 44 L64 44 Q64 30 50 30 Q36 30 36 44 Z" fill="' + hair.c + '"/>';
+  return '<svg viewBox="0 0 100 118">'
+    + '<path d="M22 118 Q24 88 50 86 Q76 88 78 118 Z" fill="' + shirt + '"/>'
+    + '<path d="M50 86 L44 96 L50 108 L56 96 Z" fill="rgba(255,255,255,.85)"/>'
+    + '<circle cx="50" cy="52" r="27" fill="' + skin + '"/>'
+    + '<path d="M56 26 A27 27 0 0 1 76 44 A27 27 0 0 0 56 26 Z" fill="rgba(58,16,96,.13)"/>'
+    + hairShape + cheeks + eyes + shades + mouth + sweat + anger
+    + '</svg>';
+}
 
 /* ================= Audio (Web Audio synth only, all original) ================= */
 const AudioSys = {
@@ -326,143 +498,374 @@ const AudioSys = {
     src.connect(f); f.connect(g); g.connect(ac.destination);
     src.start(t);
   },
-  popSound(combo){ // コルクが抜ける「ポンッ」
-    this.noise(0.07, 0.25, 900);
-    this.tone(190, 0.1, 'sine', 0.28, 0, 70);
+  popSound(combo){
+    this.noise(0.07, 0.22, 900);
+    this.tone(190, 0.1, 'sine', 0.26, 0, 70);
     const step = Math.min(combo, 12);
     const base = 740 * Math.pow(2, step / 12);
-    this.tone(base * (1 + (Math.random() - 0.5) * 0.03), 0.1, 'triangle', 0.12, 0.02);
+    this.tone(base * (1 + (Math.random() - 0.5) * 0.03), 0.1, 'triangle', 0.11, 0.02);
   },
-  clinkSound(combo){ // グラスの「チーン」
+  clinkSound(combo){
     const step = Math.min(combo, 12);
     const base = 2093 * Math.pow(2, step / 24);
     const j = 1 + (Math.random() - 0.5) * 0.02;
-    this.tone(base * j, 0.22, 'sine', 0.13, 0);
-    this.tone(base * 1.335 * j, 0.16, 'sine', 0.07, 0.015);
+    this.tone(base * j, 0.22, 'sine', 0.12, 0);
+    this.tone(base * 1.335 * j, 0.16, 'sine', 0.06, 0.015);
   },
-  goldSound(){
-    [880, 1108, 1318, 1760].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.13, i * 0.055));
+  bellSound(){ this.tone(1568, 0.3, 'sine', 0.07, 0); this.tone(2093, 0.22, 'sine', 0.05, 0.02); },
+  badSound(){ this.tone(220, 0.16, 'square', 0.07, 0, 160); },
+  angrySound(){ this.tone(392, 0.14, 'triangle', 0.12, 0); this.tone(330, 0.14, 'triangle', 0.12, 0.13); this.tone(262, 0.26, 'triangle', 0.13, 0.26); },
+  callGoodSound(){ [660, 880, 1108].forEach((f, i) => this.tone(f, 0.13, 'triangle', 0.12, i * 0.06)); },
+  callGreatSound(){
+    [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.13, i * 0.055));
+    this.noise(0.35, 0.1, 4000);
   },
-  waterSound(){ this.tone(240, 0.16, 'sine', 0.12, 0, 130); },
-  crashSound(){ // 割れる音
-    this.noise(0.22, 0.3, 2600);
-    this.noise(0.3, 0.16, 700);
-    this.tone(140, 0.22, 'sawtooth', 0.1, 0, 55);
-  },
-  startSound(){ this.tone(523, 0.1, 'triangle', 0.15, 0); this.tone(659, 0.1, 'triangle', 0.15, 0.08); this.tone(880, 0.16, 'triangle', 0.17, 0.16); },
-  overSound(){ this.tone(659, 0.14, 'triangle', 0.14, 0); this.tone(523, 0.14, 'triangle', 0.14, 0.14); this.tone(392, 0.3, 'triangle', 0.15, 0.28); },
+  startSound(){ this.tone(523, 0.1, 'triangle', 0.14, 0); this.tone(659, 0.1, 'triangle', 0.14, 0.08); this.tone(880, 0.16, 'triangle', 0.16, 0.16); },
+  overSound(){ this.tone(659, 0.14, 'triangle', 0.13, 0); this.tone(523, 0.14, 'triangle', 0.13, 0.14); this.tone(392, 0.3, 'triangle', 0.14, 0.28); },
   startBgm(){
     if (this.bgmTimer || this.muted) return;
-    // オリジナルの短いコード進行ループ（Am7 → Dm7 → E7 → Am7 風）
     const bass = [110, 110, 146.8, 146.8, 164.8, 164.8, 110, 110];
     const arp  = [220, 261.6, 329.6, 392, 293.7, 349.2, 440, 349.2, 329.6, 392, 493.9, 392, 220, 261.6, 329.6, 392];
     this.bgmStep = 0;
     this.bgmTimer = setInterval(() => {
-      if (this.muted || state !== 'playing') return;
+      if (this.muted || (state !== 'playing' && state !== 'call')) return;
       const s = this.bgmStep;
-      this.tone(arp[s % arp.length], 0.24, 'triangle', 0.04, 0);
-      if (s % 2 === 0) this.tone(bass[(s / 2) % bass.length], 0.42, 'sine', 0.055, 0);
+      this.tone(arp[s % arp.length], 0.24, 'triangle', 0.035, 0);
+      if (s % 2 === 0) this.tone(bass[(s / 2) % bass.length], 0.42, 'sine', 0.05, 0);
       this.bgmStep++;
     }, 230);
   },
   stopBgm(){ if (this.bgmTimer){ clearInterval(this.bgmTimer); this.bgmTimer = null; } }
 };
 
-/* ================= Game state ================= */
-let state = 'title'; // title | playing | over
-let items = [], particles = [], popups = [], bgStars = [];
-let score = 0, dispScore = 0, best = 0, lives = CONFIG.lives, combo = 0;
-let elapsed = 0, spawnTimer = 0, lastTs = 0, hitstopUntil = 0;
-let shakeT0 = -1e9, shakeDur = 0, shakeAmp = 0;
-let fever = 0, feverUntil = 0, feverStartTs = 0, feverMix = 0, goldPairTimer = CONFIG.goldPairFirstMs;
-let guideUntil = 0, firstCatchDone = false;
-let attract = true;
-
-const basket = { x: 200, y: 0, w: 96, h: 16, targetX: 200, targetY: 0, baseY: 0, minY: 0, maxY: 0, squashT: 0 };
-function clampY(y){ return Math.min(Math.max(y, basket.minY), basket.maxY); }
-
-function resetGame(){
-  items = []; particles = []; popups = [];
-  score = 0; dispScore = 0; lives = CONFIG.lives; combo = 0;
-  fever = 0; feverUntil = 0; feverStartTs = 0; feverMix = 0; goldPairTimer = CONFIG.goldPairFirstMs;
-  shakeDur = 0; basket.squashT = 0;
-  elapsed = 0; spawnTimer = 400;
-  basket.x = W / 2; basket.targetX = W / 2;
-  basket.y = basket.baseY; basket.targetY = basket.baseY;
-  firstCatchDone = false;
-  scoreEl.textContent = '¥0';
-  updateHud();
-}
-function makeBgStars(){
-  bgStars = [];
-  for (let i = 0; i < 70; i++){
-    bgStars.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + 0.4, tw: Math.random() * Math.PI * 2 });
-  }
-}
-makeBgStars();
-
-/* ================= HUD ================= */
+/* ================= DOM build ================= */
+const wrap = document.getElementById('wrap');
+const seatsEl = document.getElementById('seats');
+const drinkbarEl = document.getElementById('drinkbar');
+const tickerEl = document.getElementById('ticker');
 const scoreEl = document.getElementById('score');
 const livesEl = document.getElementById('lives');
+const timeNumEl = document.getElementById('time-num');
+const timebarEl = document.getElementById('timebar');
+
+const seatEls = [];
+for (let i = 0; i < 3; i++){
+  const s = document.createElement('div');
+  s.className = 'seat empty';
+  s.innerHTML = '<div class="bubble"><div class="orders"></div><div class="wait"></div></div>'
+    + '<div class="guest"></div>'
+    + '<div class="nameplate"></div>'
+    + '<div class="mood"><div></div></div>'
+    + '<div class="vacant">― 空席 ―</div>'
+    + '<div class="table"></div>';
+  seatsEl.appendChild(s);
+  seatEls.push({
+    root: s,
+    bubble: s.querySelector('.bubble'),
+    orders: s.querySelector('.orders'),
+    wait: s.querySelector('.wait'),
+    guest: s.querySelector('.guest'),
+    nameplate: s.querySelector('.nameplate'),
+    moodFill: s.querySelector('.mood > div')
+  });
+}
+const drinkBtns = {};
+for (const id of DRINK_ORDER){
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'drink'; b.dataset.drink = id;
+  b.innerHTML = drinkSVG(id)
+    + '<div><div class="dn">' + DRINKS[id].name + '</div><div class="dp">' + (id === 'water' ? '¥0・機嫌回復' : yen(CONFIG.price[id])) + '</div></div>'
+    + '<span class="badge"></span>';
+  b.addEventListener('click', () => onDrinkTap(id, b));
+  drinkbarEl.appendChild(b);
+  drinkBtns[id] = b;
+}
+
+/* ================= FX canvas (particles + sparkles) ================= */
+const fx = document.getElementById('fx');
+const fctx = fx.getContext('2d');
+let W = 0, H = 0, particles = [], bgStars = [];
+function resizeFx(){
+  const r = wrap.getBoundingClientRect();
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = r.width; H = r.height;
+  fx.width = Math.round(W * DPR); fx.height = Math.round(H * DPR);
+  fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resizeFx);
+function burst(x, y, color, n){
+  for (let i = 0; i < n; i++){
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 130;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, life: 0.5 + Math.random() * 0.3, t: 0, color, r: 2 + Math.random() * 2.6 });
+  }
+}
+function centerOf(el){
+  const wr = wrap.getBoundingClientRect(), r = el.getBoundingClientRect();
+  return { x: r.left - wr.left + r.width / 2, y: r.top - wr.top + r.height / 2 };
+}
+function addPopup(x, y, text, cls){
+  const p = document.createElement('div');
+  p.className = 'popup' + (cls ? ' ' + cls : '');
+  p.textContent = text;
+  p.style.left = x + 'px'; p.style.top = y + 'px';
+  wrap.appendChild(p);
+  setTimeout(() => p.remove(), 880);
+}
+function say(who, text){
+  tickerEl.innerHTML = who ? '<span class="who">' + who + '</span>「' + text + '」' : text;
+}
+
+/* ================= Game state ================= */
+let state = 'title'; // title | playing | call | over
+let guests = [null, null, null];
+let score = 0, dispScore = 0, best = 0, lives = CONFIG.lives;
+let combo = 0, maxCombo = 0, servedCount = 0;
+let elapsed = 0, timeLeft = CONFIG.timeSec, spawnTimer = 0;
+let firstServeDone = false, callCtx = null, attractTimer = 0, guestSeq = 0;
+let lastTs = 0;
+
 function updateHud(){
   let s = '';
   for (let i = 0; i < CONFIG.lives; i++) s += '<span class="' + (i < lives ? '' : 'lost') + '">❤️</span>';
   livesEl.innerHTML = s;
 }
+function pickType(phase){
+  const r = Math.random();
+  if (elapsed > 20 && r < 0.20) return 'regular';
+  if (r < 0.50) return 'celeb';
+  if (r < 0.75) return 'drunk';
+  return 'normal';
+}
+function rollOrder(type, phase){
+  const w = Object.assign({}, GUEST_TYPES[type].weights);
+  if (type === 'celeb') w.gold = (w.gold || 0) + phase.goldRate;
+  let tot = 0; for (const k in w) tot += w[k];
+  let r = Math.random() * tot;
+  for (const k in w){ r -= w[k]; if (r <= 0) return k; }
+  return 'glass';
+}
+function spawnGuest(seatIdx, attractMode, forceEasy){
+  const phase = phaseAt(elapsed);
+  const type = forceEasy ? 'normal'
+    : attractMode ? ['normal', 'celeb', 'drunk', 'regular'][(Math.random() * 4) | 0] : pickType(phase);
+  const orders = [forceEasy ? 'glass' : rollOrder(type, phase)];
+  if (!forceEasy && !attractMode && (type === 'regular' || Math.random() < phase.twoRate)){
+    const second = rollOrder(type, phase);
+    if (second !== orders[0]) orders.push(second);
+  }
+  const g = {
+    seat: seatIdx, type: type,
+    name: GUEST_NAMES[(guestSeq + ((Math.random() * 3) | 0)) % GUEST_NAMES.length],
+    skin: (Math.random() * SKINS.length) | 0,
+    hair: (Math.random() * HAIRS.length) | 0,
+    shirt: (Math.random() * SHIRTS.length) | 0,
+    orders: orders.map(id => ({ id: id, done: false })),
+    mood: 100,
+    bornAt: elapsed,
+    grace: attractMode ? false : (guestSeq === 0),
+    attract: !!attractMode
+  };
+  guestSeq++;
+  guests[seatIdx] = g;
+  renderGuest(g);
+  AudioSys.bellSound();
+  if (!attractMode) say(g.name, GUEST_TYPES[type].arrive[(Math.random() * 3) | 0]);
+}
+function renderGuest(g){
+  const el = seatEls[g.seat];
+  el.root.classList.remove('empty');
+  el.guest.innerHTML = guestSVG(g);
+  el.nameplate.innerHTML = g.name + '<small>' + GUEST_TYPES[g.type].label + '</small>';
+  renderBubble(g);
+}
+function renderBubble(g){
+  const el = seatEls[g.seat];
+  el.orders.innerHTML = g.orders.map(o =>
+    '<div class="order-chip' + (o.done ? ' done' : '') + '">' + drinkSVG(o.id) + '<span>' + DRINKS[o.id].short + '</span></div>'
+  ).join('');
+  el.bubble.classList.add('on');
+  refreshDrinkBadges();
+}
+function clearSeat(i){
+  guests[i] = null;
+  const el = seatEls[i];
+  el.root.classList.add('empty');
+  el.bubble.classList.remove('on');
+  el.guest.classList.remove('irritated');
+  refreshDrinkBadges();
+}
+function pendingOrders(){
+  const map = {};
+  for (const g of guests){
+    if (!g) continue;
+    for (const o of g.orders) if (!o.done) map[o.id] = (map[o.id] || 0) + 1;
+  }
+  return map;
+}
+function refreshDrinkBadges(){
+  const map = pendingOrders();
+  for (const id of DRINK_ORDER){
+    const n = map[id] || 0;
+    drinkBtns[id].classList.toggle('wanted', n > 0);
+    // バッジは「2件以上の注文」の時だけ件数を出す（1件は金のハイライトで伝わる。名前文字との被り防止）
+    drinkBtns[id].classList.toggle('has', n > 1);
+    drinkBtns[id].querySelector('.badge').textContent = '×' + n;
+  }
+  refreshGuide();
+}
+function refreshGuide(){
+  for (const id of DRINK_ORDER) drinkBtns[id].classList.remove('guide');
+  if (state === 'playing' && !firstServeDone){
+    const g = guests.find(x => x);
+    if (g){
+      const o = g.orders.find(x => !x.done);
+      if (o) drinkBtns[o.id].classList.add('guide');
+    }
+  }
+}
 
-/* ================= Items ================= */
-function spawnItem(attractMode){
-  const ph = phaseAt(elapsed);
-  let type = 'bottle';
-  if (!attractMode && elapsed > CONFIG.graceSec){
-    const roll = Math.random();
-    if (roll < ph.hazard) type = 'empty';
-    else if (elapsed > CONFIG.goldFromSec && roll < ph.hazard + CONFIG.waterRate) type = 'water';
-    else if (elapsed >= CONFIG.miniFromSec && Math.random() < CONFIG.miniRate) type = 'mini';
-    else if (elapsed > CONFIG.goldFromSec && Math.random() < CONFIG.goldRate) type = 'gold';
-    else if (Math.random() < 0.3) type = 'glass';
-  } else if (attractMode && Math.random() < 0.3){
-    type = 'glass';
+/* ================= Serve ================= */
+function findGuestFor(drinkId){
+  let target = null;
+  for (const g of guests){
+    if (!g) continue;
+    if (g.orders.some(o => !o.done && o.id === drinkId)){
+      if (!target || g.mood < target.mood) target = g;
+    }
   }
-  const r = (type === 'glass') ? 15 : (type === 'mini') ? 11 : 17;
-  let speedMul = 1, swift = false;
-  if (!attractMode && Math.random() < ph.swift){ speedMul = 1.45; swift = true; }
-  if (type === 'mini') speedMul *= 1.3;
-  const vx = (!attractMode && Math.random() < ph.drift)
-    ? (25 + Math.random() * 35) * (Math.random() < 0.5 ? -1 : 1) : 0;
-  items.push({
-    type: type,
-    x: r + Math.random() * (W - r * 2),
-    y: -30,
-    vy: ph.fall * (0.9 + Math.random() * 0.25) * speedMul,
-    vx: vx,
-    swift: swift,
-    r: r,
-    rot: (Math.random() - 0.5) * 0.35,
-    vr: (Math.random() - 0.5) * 0.7,
-    wob: Math.random() * Math.PI * 2
-  });
+  return target;
 }
-function spawnGoldPair(){
-  // 「金のシャンパン接近」イベント：左右に金のシャンパン、その間に空き瓶（欲張ると危険）
-  const vy = phaseAt(elapsed).fall * 1.05;
-  for (const fx of [0.26, 0.74]){
-    items.push({ type: 'gold', x: W * fx, y: -30 - Math.random() * 40, vy: vy, vx: 0, swift: false,
-      r: 17, rot: 0, vr: 0.3, wob: Math.random() * Math.PI * 2 });
+function onDrinkTap(id, btn){
+  if (state === 'title'){ return; }
+  if (state !== 'playing') return;
+  const g = findGuestFor(id);
+  if (!g){
+    combo = 0;
+    AudioSys.badSound();
+    const c = centerOf(btn);
+    addPopup(c.x, c.y - 40, '注文が入ってない…', 'bad');
+    btn.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 180 });
+    return;
   }
-  items.push({ type: 'empty', x: W * 0.5, y: -140, vy: vy, vx: 0, swift: false,
-    r: 17, rot: 0, vr: -0.4, wob: 1 });
-  addPopup(W / 2, 100, '✨ 金のシャンパン接近！ ✨', '#ffd94d');
+  if (id === 'bottle' || id === 'gold'){
+    startCall(g, id);
+    return;
+  }
+  serveDrink(g, id, 1, btn);
 }
-function burst(x, y, color, n){
-  for (let i = 0; i < n; i++){
-    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 130;
-    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.45 + Math.random() * 0.25, t: 0, color, r: 2 + Math.random() * 2.5 });
+function serveDrink(g, id, mul, fromEl){
+  const order = g.orders.find(o => !o.done && o.id === id);
+  if (!order) return;
+  order.done = true;
+  firstServeDone = true;
+  servedCount++;
+  combo++; if (combo > maxCombo) maxCombo = combo;
+  // 売上＝価格×コール倍率＋チップ（機嫌連動）。お水は小チップ＋機嫌回復
+  let pts = 0;
+  if (id === 'water'){
+    pts = CONFIG.waterTip;
+    g.mood = clamp(g.mood + CONFIG.waterMoodHeal, 0, 100);
+  } else {
+    const tipRate = CONFIG.tipMaxRate * (g.mood / 100) * GUEST_TYPES[g.type].tipMul;
+    pts = Math.round(CONFIG.price[id] * mul * (1 + tipRate) / 10) * 10;
+  }
+  let bonus = false;
+  if (combo % CONFIG.comboBonusEvery === 0){ pts += CONFIG.comboBonus; bonus = true; }
+  score += pts;
+  // 演出：ドリンクが席へ飛ぶ＋ポップ＋粒子＋音
+  const seatC = centerOf(seatEls[g.seat].guest);
+  if (fromEl){
+    const from = centerOf(fromEl);
+    const fly = document.createElement('div');
+    fly.className = 'fly'; fly.innerHTML = drinkSVG(id);
+    fly.style.left = (from.x - 15) + 'px'; fly.style.top = (from.y - 21) + 'px';
+    wrap.appendChild(fly);
+    requestAnimationFrame(() => {
+      fly.style.transform = 'translate(' + (seatC.x - from.x) + 'px,' + (seatC.y - from.y - 10) + 'px) scale(.85)';
+      fly.style.opacity = '0.25';
+    });
+    setTimeout(() => fly.remove(), 480);
+  }
+  if (id === 'glass') AudioSys.clinkSound(combo); else AudioSys.popSound(combo);
+  burst(seatC.x, seatC.y, id === 'gold' ? '#ffd94d' : '#ffe9a8', id === 'gold' ? 18 : 10);
+  addPopup(seatC.x, seatC.y - 56, '+' + yen(pts) + (mul > 1 ? ' コール×' + mul + '！' : '') + (bonus ? ' ボーナス！' : ''), mul > 1 ? 'big' : '');
+  if (combo >= 3) addPopup(seatC.x, seatC.y - 30, combo + '連続！', '');
+  seatEls[g.seat].guest.classList.remove('pop'); void seatEls[g.seat].guest.offsetWidth;
+  seatEls[g.seat].guest.classList.add('pop');
+  renderBubble(g);
+  seatEls[g.seat].guest.innerHTML = guestSVG(g);
+  if (Math.random() < 0.4) say(g.name, SERVE_LINES[(Math.random() * SERVE_LINES.length) | 0]);
+  if (g.orders.every(o => o.done)){
+    const doneSeat = g.seat, doneName = g.name;
+    setTimeout(() => {
+      if (guests[doneSeat] === g){
+        say(doneName, HAPPY_LINES[(Math.random() * HAPPY_LINES.length) | 0]);
+        burst(seatC.x, seatC.y, '#ff8fa3', 8);
+        clearSeat(doneSeat);
+      }
+    }, 650);
   }
 }
-function addPopup(x, y, text, color){
-  popups.push({ x, y, y0: y, text, color: color || '#ffd94d', t: 0, life: 0.85 });
+
+/* ================= Call mode ================= */
+const callScreen = document.getElementById('call-screen');
+const callWho = document.getElementById('call-who');
+const callDesc = document.getElementById('call-desc');
+const callMarker = document.getElementById('call-marker');
+const callZoneGood = document.getElementById('call-zone-good');
+const callZoneGreat = document.getElementById('call-zone-great');
+const callBtn = document.getElementById('call-btn');
+let callAnim = null;
+function startCall(g, id){
+  state = 'call';
+  const isGold = id === 'gold';
+  callCtx = { guest: g, id: id, t0: performance.now(), pos: 0, dir: 1, speed: isGold ? 165 : 135, done: false,
+              greatHalf: isGold ? 6 : 9, goodHalf: isGold ? 15 : 21 };
+  callWho.textContent = g.name + ' の ' + DRINKS[id].name + ' ' + yen(CONFIG.price[id]);
+  callDesc.textContent = isGold ? '金シャンパン！ピンクのド真ん中で売上1.5倍！' : 'ピンクのド真ん中で止めると売上1.5倍！';
+  callZoneGreat.style.left = (50 - callCtx.greatHalf) + '%';
+  callZoneGreat.style.width = (callCtx.greatHalf * 2) + '%';
+  callZoneGood.style.left = (50 - callCtx.goodHalf) + '%';
+  callZoneGood.style.width = (callCtx.goodHalf * 2) + '%';
+  callScreen.classList.remove('hidden');
+  AudioSys.callGoodSound();
+  say('', '＼ コール！ コール！ ／');
+  const step = (now) => {
+    if (!callCtx || callCtx.done) return;
+    const dt = Math.min(0.05, (now - (callCtx.last || now)) / 1000);
+    callCtx.last = now;
+    callCtx.pos += callCtx.dir * callCtx.speed * dt;
+    if (callCtx.pos > 100){ callCtx.pos = 100; callCtx.dir = -1; }
+    if (callCtx.pos < 0){ callCtx.pos = 0; callCtx.dir = 1; }
+    callMarker.style.left = callCtx.pos + '%';
+    if (now - callCtx.t0 > CONFIG.callTimeoutMs){ finishCall(null); return; }
+    callAnim = requestAnimationFrame(step);
+  };
+  callAnim = requestAnimationFrame(step);
 }
+function finishCall(forcedMul){
+  if (!callCtx || callCtx.done) return;
+  callCtx.done = true;
+  if (callAnim) cancelAnimationFrame(callAnim);
+  const { guest: g, id, pos } = callCtx;
+  let mul = 1, great = false, good = false;
+  if (forcedMul){ mul = forcedMul; }
+  else {
+    const d = Math.abs(pos - 50);
+    if (d <= callCtx.greatHalf){ mul = CONFIG.callGreatMul; great = true; }
+    else if (d <= callCtx.goodHalf){ mul = CONFIG.callGoodMul; good = true; }
+  }
+  callScreen.classList.add('hidden');
+  state = 'playing';
+  callCtx = null;
+  if (great){ AudioSys.callGreatSound(); say('', '＼＼ 大コール成功！！ ／／'); }
+  else if (good){ AudioSys.callGoodSound(); }
+  if (guests[g.seat] === g && g.orders.some(o => !o.done && o.id === id)){
+    serveDrink(g, id, mul, drinkBtns[id]);
+  }
+}
+callBtn.addEventListener('click', () => finishCall(null));
+document.getElementById('callbar').addEventListener('pointerdown', () => finishCall(null));
 
 /* ================= Flow ================= */
 const titleScreen = document.getElementById('title-screen');
@@ -471,7 +874,6 @@ const startBtn = document.getElementById('start-btn');
 const retryBtn = document.getElementById('retry-btn');
 const toTitleBtn = document.getElementById('to-title-btn');
 const muteBtn = document.getElementById('mute-btn');
-
 function lockBtn(btn, ms){
   btn.disabled = true;
   setTimeout(() => { btn.disabled = false; }, ms || 600);
@@ -487,41 +889,70 @@ function addRipple(btn, ev){
   btn.appendChild(rip);
   setTimeout(() => rip.remove(), 480);
 }
-document.querySelectorAll('.btn, #mute-btn').forEach(b => {
+document.querySelectorAll('.btn, #mute-btn, .drink').forEach(b => {
   b.addEventListener('pointerdown', e => addRipple(b, e));
 });
-
+function resetGame(){
+  guests = [null, null, null];
+  for (let i = 0; i < 3; i++) clearSeat(i);
+  score = 0; dispScore = 0; lives = CONFIG.lives; combo = 0; maxCombo = 0; servedCount = 0;
+  elapsed = 0; timeLeft = CONFIG.timeSec; spawnTimer = 300; firstServeDone = false; guestSeq = 0;
+  scoreEl.textContent = '¥0';
+  timeNumEl.textContent = CONFIG.timeSec;
+  timeNumEl.classList.remove('low');
+  timebarEl.style.width = '100%';
+  updateHud();
+  say('', 'クラブつきあかり、今夜も開店！');
+}
 function startGame(fromBtn){
-  if (state === 'playing') return;
+  if (state === 'playing' || state === 'call') return;
   if (fromBtn) lockBtn(fromBtn, 700);
   AudioSys.ensure(); AudioSys.startSound();
   resetGame();
-  state = 'playing'; attract = false;
+  state = 'playing';
   titleScreen.classList.add('hidden');
   overScreen.classList.add('hidden');
-  guideUntil = performance.now() + 4200;
+  // 最初の客はすぐ来店＆必ず「会社員×グラス1品」で負けない導入（最初の10秒）
+  spawnGuest(1, false, true);
+  spawnTimer = 1400;
   AudioSys.startBgm();
 }
-function gameOver(){
+function rankFor(v){
+  for (const r of CONFIG.ranks) if (v >= r.min) return r;
+  return CONFIG.ranks[CONFIG.ranks.length - 1];
+}
+function gameOver(reason){
+  if (callCtx){ callCtx.done = true; if (callAnim) cancelAnimationFrame(callAnim); callCtx = null; }
+  callScreen.classList.add('hidden');
   state = 'over';
   AudioSys.stopBgm(); AudioSys.overSound();
   const isNew = score > best;
   if (isNew) best = score;
+  document.getElementById('over-title').textContent = reason === 'lives' ? '評判が地に落ちて閉店…' : '閉店！おつかれさま';
   document.getElementById('final-score').textContent = yen(score);
+  document.getElementById('final-rank').textContent = rankFor(score).name;
+  let sub = '出したお酒 ' + servedCount + '杯　最大 ' + maxCombo + '連続';
+  const next = CONFIG.ranks.slice().reverse().find(r => r.min > score);
+  if (next) sub += '　／　' + next.name.split(' ')[1] + 'まで あと' + yen(next.min - score);
+  document.getElementById('final-sub').textContent = sub;
   document.getElementById('final-best').innerHTML =
-    'ベスト ' + yen(best) + (isNew && score > 0 ? '　<span class="newrec">★ 新記録！</span>' : '');
+    'ベスト ' + yen(best) + (isNew && score > 0 ? '　<span class="newrec">★ 新記録！</span>' : (best > score ? '（あと' + yen(best - score) + '）' : ''));
   overScreen.classList.remove('hidden');
   updateHud();
 }
 function toTitle(){
-  state = 'title'; attract = true;
-  basket.targetY = basket.baseY;
-  items = []; particles = []; popups = [];
+  state = 'title';
+  guests = [null, null, null];
+  for (let i = 0; i < 3; i++) clearSeat(i);
   overScreen.classList.add('hidden');
   titleScreen.classList.remove('hidden');
-  lives = CONFIG.lives; score = 0; dispScore = 0; combo = 0; elapsed = 0;
+  lives = CONFIG.lives; score = 0; dispScore = 0; combo = 0;
   scoreEl.textContent = '¥0';
+  timeNumEl.textContent = CONFIG.timeSec;
+  timebarEl.style.width = '100%';
   updateHud();
+  attractTimer = 0;
+  say('', 'クラブつきあかり、今夜も開店！');
 }
 startBtn.addEventListener('click', () => startGame(startBtn));
 retryBtn.addEventListener('click', () => startGame(retryBtn));
@@ -530,446 +961,137 @@ muteBtn.addEventListener('click', () => {
   AudioSys.muted = !AudioSys.muted;
   muteBtn.textContent = AudioSys.muted ? '🔇' : '🔊';
   if (AudioSys.muted) AudioSys.stopBgm();
-  else if (state === 'playing'){ AudioSys.ensure(); AudioSys.startBgm(); }
+  else if (state === 'playing' || state === 'call'){ AudioSys.ensure(); AudioSys.startBgm(); }
 });
-
-/* ================= Input (Pointer Events) ================= */
-let pointerDown = false;
-let grabDY = 0; // つかんだ瞬間の「指とトレイの縦のずれ」。ドラッグ中はこのずれを保って追従させる
-function setTarget(clientX){
-  const r = cv.getBoundingClientRect();
-  basket.targetX = Math.min(Math.max(clientX - r.left, basket.w / 2), W - basket.w / 2);
-}
-function setTargetY(clientY, useGrab){
-  const r = cv.getBoundingClientRect();
-  const py = clientY - r.top;
-  basket.targetY = clampY(useGrab ? py - grabDY : py - 8);
-}
-cv.addEventListener('pointerdown', e => {
-  pointerDown = true;
-  setTarget(e.clientX);
-  const r = cv.getBoundingClientRect();
-  grabDY = (e.clientY - r.top) - basket.y;
-  setTargetY(e.clientY, true);
-  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-});
-cv.addEventListener('pointermove', e => { if (pointerDown){ setTarget(e.clientX); setTargetY(e.clientY, true); } });
-cv.addEventListener('pointerup', () => { pointerDown = false; });
-cv.addEventListener('pointercancel', () => { pointerDown = false; });
-cv.addEventListener('mousemove', e => { if (state === 'playing' && !pointerDown){ setTarget(e.clientX); setTargetY(e.clientY, false); } });
 window.addEventListener('keydown', e => {
-  if (state === 'playing'){
-    if (e.key === 'ArrowLeft') basket.targetX = Math.max(basket.w / 2, basket.targetX - 34);
-    if (e.key === 'ArrowRight') basket.targetX = Math.min(W - basket.w / 2, basket.targetX + 34);
-    if (e.key === 'ArrowUp'){ basket.targetY = clampY(basket.targetY - 34); e.preventDefault(); }
-    if (e.key === 'ArrowDown'){ basket.targetY = clampY(basket.targetY + 34); e.preventDefault(); }
-  } else if (e.key === 'Enter' || e.key === ' '){
+  if (e.key === ' ' && state === 'call'){ e.preventDefault(); finishCall(null); }
+  else if (e.key === 'Enter' || e.key === ' '){
     if (state === 'title') startGame(startBtn);
     else if (state === 'over') startGame(retryBtn);
   }
 });
 
 /* ================= Update ================= */
-function loseLife(x, y, kind, now){
-  lives--; combo = 0; fever = 0;
+function guestLeavesAngry(g){
+  lives--; combo = 0;
   updateHud();
-  AudioSys.crashSound();
-  // §19 acting：ミスは一番重い接触として、長いフリーズ＋強いシェイクで「止め」を作る
-  hitstopUntil = now + CONFIG.hitstopMissMs;
-  startShake(CONFIG.shakeHeavyPx, CONFIG.shakeHeavyMs, now);
-  burst(x, y, '#dfe6ff', 14);
-  addPopup(x, Math.min(y, H - 70), kind === 'empty' ? '空き瓶…評判−1' : '割っちゃった…評判−1', '#ff8fa3');
-  if (lives <= 0){ gameOver(); }
+  AudioSys.angrySound();
+  const c = centerOf(seatEls[g.seat].guest);
+  addPopup(c.x, c.y - 50, '評判−1…', 'bad big');
+  say(g.name, ANGRY_LINES[(Math.random() * ANGRY_LINES.length) | 0]);
+  clearSeat(g.seat);
+  if (lives <= 0) gameOver('lives');
 }
-function catchItem(it, now){
-  const by = basket.y;
-  firstCatchDone = true;
-  if (it.type === 'water'){
-    combo = 0; fever = 0;
-    AudioSys.waterSound();
-    burst(it.x, by, '#9fd8ff', 7);
-    addPopup(it.x, by - 26, 'お水…コンボ終了', '#9fd8ff');
-    return;
-  }
-  combo++;
-  let pts = CONFIG.price[it.type] || CONFIG.price.glass;
-  let bonus = false;
-  if (combo % CONFIG.comboBonusEvery === 0){ pts += CONFIG.comboBonus; bonus = true; }
-  // 上キャッチ：可動範囲の上の方で受けるほど空き瓶に近づくが、ボーナスが付く
-  const high = basket.y < basket.minY + (basket.maxY - basket.minY) * 0.35;
-  if (high) pts += CONFIG.highBonus;
-  const feverActive = now < feverUntil;
-  if (feverActive) pts *= 2;
-  score += pts;
-  // §19 acting：接触の瞬間に短く止める。金・ミニは一段重く＋小シェイク、通常キャッチは軽く
-  if (it.type === 'gold' || it.type === 'mini'){
-    hitstopUntil = now + CONFIG.hitstopGoldMs;
-    startShake(CONFIG.shakeLightPx, CONFIG.shakeLightMs, now);
-  } else {
-    hitstopUntil = now + CONFIG.hitstopCatchMs;
-  }
-  // §19 パレット差し替え：FEVER中は粒子の色をFEVERランプから引く（コード無改変で色違い）
-  const rampCol = FEVER_RAMP[(Math.random() * FEVER_RAMP.length) | 0];
-  if (it.type === 'glass'){ AudioSys.clinkSound(combo); burst(it.x, by, feverActive ? rampCol : '#ffe9a8', 8); }
-  else if (it.type === 'gold' || it.type === 'mini'){ AudioSys.goldSound(); burst(it.x, by, '#ffd94d', it.type === 'gold' ? 18 : 12); }
-  else { AudioSys.popSound(combo); burst(it.x, by, feverActive ? rampCol : '#c8ffb0', 10); }
-  addPopup(it.x, by - 26, '+' + yen(pts) + (combo >= 2 ? ' ' + combo + '連続!' : '') + (bonus ? ' ボーナス!' : '') + (feverActive ? ' FEVER×2!' : ''), '#ffd94d');
-  if (high) addPopup(it.x, by - 56, '上キャッチ！', '#9fd8ff');
-  if (!feverActive){
-    fever++;
-    if (fever >= CONFIG.feverNeed){
-      fever = 0;
-      feverUntil = now + CONFIG.feverSec * 1000;
-      feverStartTs = now;
-      AudioSys.goldSound();
-      addPopup(W / 2, H * 0.38, '🔥 FEVER！ 売上2倍 🔥', '#ff8fa3');
-    }
-  }
-}
-function update(dt, now){
+function update(dt){
   for (const s of bgStars) s.tw += dt * 2;
-
-  if (state === 'title'){
-    spawnTimer -= dt * 1000;
-    if (spawnTimer <= 0){ spawnItem(true); spawnTimer = 900; }
-    let nearest = null, nd = 1e9;
-    for (const it of items){ if (it.type === 'water' || it.type === 'empty') continue; const d = Math.abs(it.x - basket.x); if (d < nd){ nd = d; nearest = it; } }
-    if (nearest) basket.targetX = nearest.x;
-    basket.targetY = basket.baseY; // アトラクト中はホームラインに留まる
-    stepItems(dt, now, true);
-    return;
-  }
-  if (state !== 'playing') return;
-
-  if (now < hitstopUntil) return;
-  elapsed += dt;
-  const ph = phaseAt(elapsed);
-  spawnTimer -= dt * 1000;
-  if (spawnTimer <= 0){ spawnItem(false); spawnTimer = ph.spawn * (0.75 + Math.random() * 0.5); }
-  if (elapsed >= CONFIG.goldPairFromSec){
-    goldPairTimer -= dt * 1000;
-    if (goldPairTimer <= 0){ spawnGoldPair(); goldPairTimer = 16000 + Math.random() * 9000; }
-  }
-  stepItems(dt, now, false);
-
-  if (dispScore < score){
-    // 120Hz固定ステップでも速さが変わらないよう、進みは dt 比例のレートで計算する
-    dispScore = Math.min(score, dispScore + Math.ceil(Math.max((score - dispScore) * 0.25, 2600 * dt)));
-    scoreEl.textContent = yen(dispScore);
-  }
-}
-function stepItems(dt, now, attractMode){
-  const by = basket.y;
-  for (let i = items.length - 1; i >= 0; i--){
-    const it = items[i];
-    it.y += it.vy * dt;
-    if (it.vx){
-      it.x += it.vx * dt;
-      if (it.x < it.r){ it.x = it.r; it.vx = Math.abs(it.vx); }
-      if (it.x > W - it.r){ it.x = W - it.r; it.vx = -Math.abs(it.vx); }
-    }
-    it.rot += it.vr * dt;
-    it.wob += dt * 3;
-    const inBasketX = Math.abs(it.x - basket.x) < basket.w / 2 + it.r * 0.4;
-    const inBasketY = it.y + 14 >= by - 8 && it.y - 14 <= by + basket.h + 10;
-    if (inBasketX && inBasketY){
-      items.splice(i, 1);
-      basket.squashT = 0.0001; // フォロースルー開始（描画側で easeOutBack のバネで戻す）
-      if (attractMode){
-        burst(it.x, by, '#ffe98a', 7);
-      } else if (it.type === 'empty'){
-        loseLife(it.x, by, 'empty', now);
-        if (state !== 'playing') return;
-      } else {
-        catchItem(it, now);
-      }
-      continue;
-    }
-    if (it.y - 20 > H){
-      items.splice(i, 1);
-      if (!attractMode && (it.type === 'bottle' || it.type === 'gold' || it.type === 'glass' || it.type === 'mini')){
-        loseLife(it.x, H - 10, 'drop', now);
-        if (state !== 'playing') return;
-      }
-    }
-  }
-  basket.x += (basket.targetX - basket.x) * Math.min(1, dt * 18);
-  basket.y += (basket.targetY - basket.y) * Math.min(1, dt * 18);
-  if (basket.squashT > 0){ basket.squashT += dt; if (basket.squashT > 0.34) basket.squashT = 0; }
   for (let i = particles.length - 1; i >= 0; i--){
     const p = particles[i]; p.t += dt;
     if (p.t >= p.life){ particles.splice(i, 1); continue; }
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt;
   }
-  for (let i = popups.length - 1; i >= 0; i--){
-    const p = popups[i]; p.t += dt; // 位置は描画側でイージング計算（y0 からの easeOutCubic）
-    if (p.t >= p.life) popups.splice(i, 1);
-  }
-}
-
-/* ================= Draw ================= */
-function drawBottle(x, y, rot, bodyColor, foilColor, scale){
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  if (scale) ctx.scale(scale, scale);
-  const bodyPath = () => {
-    ctx.beginPath();
-    ctx.moveTo(-4.5, -13);
-    ctx.quadraticCurveTo(-13, -8, -13, 2);
-    ctx.lineTo(-13, 20);
-    ctx.quadraticCurveTo(-13, 25, -8, 25);
-    ctx.lineTo(8, 25);
-    ctx.quadraticCurveTo(13, 25, 13, 20);
-    ctx.lineTo(13, 2);
-    ctx.quadraticCurveTo(13, -8, 4.5, -13);
-    ctx.closePath();
-  };
-  // 首
-  ctx.fillStyle = bodyColor;
-  ctx.fillRect(-4.5, -26, 9, 14);
-  // 肩〜胴（一般的なボトル形状、ラベルは無地＋オリジナルの三日月マーク）
-  bodyPath(); ctx.fillStyle = bodyColor; ctx.fill();
-  // 陰影：光源は左上に固定。右側を紫寄りに暗く、左端に黄色寄りの光（§16カラーランプ）
-  ctx.save();
-  bodyPath(); ctx.clip();
-  ctx.fillStyle = 'rgba(58,16,96,.30)';
-  ctx.fillRect(3, -14, 11, 40);
-  ctx.fillStyle = 'rgba(255,236,170,.16)';
-  ctx.fillRect(-13, -14, 5, 40);
-  ctx.restore();
-  // フォイル（首の包み）
-  ctx.fillStyle = foilColor;
-  ctx.fillRect(-5.5, -28, 11, 12);
-  ctx.beginPath(); ctx.arc(0, -28, 5.5, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = 'rgba(58,16,96,.22)';
-  ctx.fillRect(1.5, -28, 4, 12);
-  // 無地ラベル
-  ctx.fillStyle = '#f7ecd2';
-  ctx.fillRect(-13, 4, 26, 13);
-  ctx.fillStyle = 'rgba(90,40,0,.18)';
-  ctx.fillRect(-13, 15, 26, 2);
-  ctx.fillStyle = '#b8860b';
-  ctx.beginPath(); ctx.arc(2, 10.5, 4.2, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#f7ecd2';
-  ctx.beginPath(); ctx.arc(4.2, 9.2, 3.6, 0, Math.PI * 2); ctx.fill();
-  // ハイライト
-  ctx.fillStyle = 'rgba(255,255,255,.28)';
-  ctx.fillRect(-10, -4, 3.5, 26);
-  ctx.restore();
-}
-function drawGlass(x, y, rot){
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.strokeStyle = 'rgba(240,248,255,.9)'; ctx.lineWidth = 2;
-  ctx.fillStyle = 'rgba(255,214,120,.55)';
-  ctx.beginPath();
-  ctx.moveTo(-12, -16); ctx.lineTo(12, -16); ctx.lineTo(10, -2);
-  ctx.quadraticCurveTo(0, 5, -10, -2); ctx.closePath();
-  ctx.fill(); ctx.stroke();
-  // 右側に薄い影（光源は左上）
-  ctx.fillStyle = 'rgba(96,40,140,.18)';
-  ctx.beginPath();
-  ctx.moveTo(3, -16); ctx.lineTo(12, -16); ctx.lineTo(10, -2);
-  ctx.quadraticCurveTo(5, 2, 3, 0); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, 17); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-8, 19); ctx.lineTo(8, 19); ctx.stroke();
-  // 泡
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
-  ctx.beginPath(); ctx.arc(-5, -13, 2, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(1, -10, 1.6, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(6, -13.5, 1.8, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-function drawWater(x, y, rot){
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.fillStyle = 'rgba(150,205,255,.75)';
-  ctx.beginPath();
-  ctx.moveTo(-4, -22); ctx.lineTo(4, -22); ctx.lineTo(4, -15);
-  ctx.quadraticCurveTo(11, -11, 11, -2); ctx.lineTo(11, 18);
-  ctx.quadraticCurveTo(11, 23, 6, 23); ctx.lineTo(-6, 23);
-  ctx.quadraticCurveTo(-11, 23, -11, 18); ctx.lineTo(-11, -2);
-  ctx.quadraticCurveTo(-11, -11, -4, -15); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#3f8fe0'; ctx.fillRect(-4.5, -27, 9, 6);
-  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(-11, -2, 22, 10);
-  ctx.fillStyle = '#2b6cb0'; ctx.font = '900 9px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('水', 0, 6);
-  ctx.restore();
-}
-function drawEmpty(x, y, rot){
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.fillStyle = '#6b5136';
-  ctx.fillRect(-4, -24, 8, 12);
-  ctx.beginPath();
-  ctx.moveTo(-4, -13);
-  ctx.quadraticCurveTo(-12, -8, -12, 2);
-  ctx.lineTo(-12, 18);
-  ctx.quadraticCurveTo(-12, 23, -7, 23);
-  ctx.lineTo(7, 23);
-  ctx.quadraticCurveTo(12, 23, 12, 18);
-  ctx.lineTo(12, 2);
-  ctx.quadraticCurveTo(12, -8, 4, -13);
-  ctx.closePath(); ctx.fill();
-  // ヒビ
-  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(1, 8); ctx.lineTo(-2, 13); ctx.lineTo(3, 18); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(1, 8); ctx.lineTo(6, 11); ctx.stroke();
-  ctx.restore();
-}
-function draw(now){
-  ctx.clearRect(0, 0, W, H);
-  const shakeK = shakeDur > 0 ? Math.max(0, 1 - (now - shakeT0) / shakeDur) : 0;
-  if (shakeK > 0){
-    const m = shakeAmp * shakeK * shakeK; // 2次減衰：最初に強く、スッと止まる
-    ctx.save(); ctx.translate((Math.random() - 0.5) * 2 * m, (Math.random() - 0.5) * 2 * m);
-  }
-  // 背景のきらめき
-  for (const s of bgStars){
-    const a = 0.3 + 0.28 * Math.sin(s.tw);
-    ctx.globalAlpha = a; ctx.fillStyle = feverMix > 0.5 ? '#ffd94d' : '#ffd9ec';
-    ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // 左上からの色付き光（全素材を同じ空気で束ねる）
-  if (lightGrad){ ctx.fillStyle = lightGrad; ctx.fillRect(0, 0, W, H); }
-  // FEVERパレットの光を feverMix で重ねる（§19：パレット差し替えをクロスフェードで）
-  if (feverMix > 0.01 && feverLightGrad){
-    ctx.save(); ctx.globalAlpha = feverMix;
-    ctx.fillStyle = feverLightGrad; ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
-  // 床（店のフロア＋反射のグラデーション）
-  if (floorGrad){ ctx.fillStyle = floorGrad; ctx.fillRect(0, H - 52, W, 52); }
-  if (feverMix > 0.01 && feverFloorGrad){
-    ctx.save(); ctx.globalAlpha = feverMix;
-    ctx.fillStyle = feverFloorGrad; ctx.fillRect(0, H - 52, W, 52);
-    ctx.restore();
-  }
-  ctx.fillStyle = 'rgba(255,143,163,.16)';
-  ctx.fillRect(0, H - 10, W, 10);
-
-  for (const it of items){
-    const wobX = Math.sin(it.wob) * 3;
-    const x = it.x + wobX, y = it.y;
-    if (it.swift){ // 速い個体には残像ライン
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x - 7, y - 34); ctx.lineTo(x - 7, y - 52);
-      ctx.moveTo(x + 7, y - 30); ctx.lineTo(x + 7, y - 44);
-      ctx.stroke();
+  if (state === 'title'){
+    attractTimer -= dt * 1000;
+    if (attractTimer <= 0){
+      attractTimer = 2100;
+      const empty = [0, 1, 2].filter(i => !guests[i]);
+      const seated = [0, 1, 2].filter(i => guests[i]);
+      if (empty.length && (seated.length < 2 || Math.random() < 0.4)){
+        spawnGuest(empty[(Math.random() * empty.length) | 0], true);
+      } else if (seated.length){
+        const g = guests[seated[(Math.random() * seated.length) | 0]];
+        const o = g.orders.find(x => !x.done);
+        if (!o){ clearSeat(g.seat); }
+        else if (o){
+          if (o.id === 'bottle' || o.id === 'gold'){ o.done = true; renderBubble(g); }
+          else serveDrink(g, o.id, 1, null);
+          score = 0; dispScore = 0; scoreEl.textContent = '¥0';
+        }
+      }
     }
-    if (it.type === 'bottle') drawBottle(x, y, it.rot, '#14532d', '#c9a227');
-    else if (it.type === 'gold') drawBottle(x, y, it.rot, '#8a6d1f', '#ffe066');
-    else if (it.type === 'mini') drawBottle(x, y, it.rot, '#8e2a4e', '#ffb7c9', 0.62);
-    else if (it.type === 'glass') drawGlass(x, y, it.rot);
-    else if (it.type === 'water') drawWater(x, y, it.rot);
-    else if (it.type === 'empty') drawEmpty(x, y, it.rot);
+    for (let i = 0; i < 3; i++){
+      const g = guests[i];
+      if (g) seatEls[i].moodFill.style.width = '100%';
+    }
+    return;
   }
-  for (const p of particles){
-    ctx.globalAlpha = 1 - p.t / p.life;
-    ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // トレイ（お盆）
-  // §19 acting のフォロースルー：受けた瞬間に潰れ、easeOutBack で少し行き過ぎてから戻る
-  const sq = basket.squashT > 0 ? 1 - easeOutBack(Math.min(1, basket.squashT / 0.34)) : 0;
-  const bw = basket.w * (1 + 0.14 * sq), bh = basket.h * (1 - 0.2 * sq);
-  const bx = basket.x - bw / 2, by = basket.y + (basket.h - bh);
-  // 落影：床との距離で濃さと大きさが変わる（上にいるほど薄く小さい）
-  const dist = Math.max(0, (H - 10) - (basket.y + basket.h));
-  const shScale = Math.min(1, Math.max(0.55, 1 - dist * 0.0016));
-  ctx.save();
-  ctx.globalAlpha = Math.min(0.42, Math.max(0.16, 0.44 - dist * 0.0011));
-  ctx.fillStyle = '#05000d';
-  ctx.beginPath(); ctx.ellipse(basket.x, H - 5, bw * 0.55 * shScale, 6.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.save();
-  const trayGrad = ctx.createLinearGradient(0, by, 0, by + bh + 6);
-  trayGrad.addColorStop(0, '#a03a63');
-  trayGrad.addColorStop(1, '#571b35');
-  ctx.fillStyle = trayGrad;
-  ctx.beginPath();
-  ctx.moveTo(bx, by);
-  ctx.lineTo(bx + bw, by);
-  ctx.lineTo(bx + bw - 8, by + bh);
-  ctx.quadraticCurveTo(basket.x, by + bh + 6, bx + 8, by + bh);
-  ctx.closePath(); ctx.fill();
-  const rimGrad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-  rimGrad.addColorStop(0, '#e8a812');
-  rimGrad.addColorStop(0.35, '#ffe98a');
-  rimGrad.addColorStop(1, '#d99400');
-  ctx.fillStyle = rimGrad;
-  ctx.fillRect(bx - 3, by - 5, bw + 6, 7);
-  ctx.fillStyle = 'rgba(255,255,255,.4)';
-  ctx.fillRect(bx - 3, by - 5, bw + 6, 2.5);
-  ctx.restore();
-  // ポップアップ（§19：上昇・消滅・出現スケールを共通イージングで揃える）
-  ctx.textAlign = 'center';
-  for (const p of popups){
-    const pr = Math.min(1, p.t / p.life);
-    const yy = p.y0 - 48 * easeOutCubic(pr);            // 上昇は速く出てゆるやかに止まる
-    const sc = Math.max(0.01, easeOutBack(Math.min(1, pr * 3.2))); // 出現は行き過ぎてから収まる
-    ctx.save();
-    ctx.globalAlpha = 1 - easeOutCubic(pr) * 0.9;
-    ctx.translate(p.x, yy); ctx.scale(sc, sc);
-    ctx.font = '900 16px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,2,20,.85)';
-    ctx.strokeText(p.text, 0, 0);
-    ctx.fillStyle = p.color; ctx.fillText(p.text, 0, 0);
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
+  if (state !== 'playing' && state !== 'call') return;
 
-  // FEVER表示（上部中央：HUDの邪魔にならない位置）
+  elapsed += dt;
+  timeLeft = Math.max(0, CONFIG.timeSec - elapsed);
+  timeNumEl.textContent = Math.ceil(timeLeft);
+  timeNumEl.classList.toggle('low', timeLeft <= 10);
+  timebarEl.style.width = (timeLeft / CONFIG.timeSec * 100) + '%';
+  if (timeLeft <= 0){ gameOver('time'); return; }
+
+  const phase = phaseAt(elapsed);
+  // 来店
   if (state === 'playing'){
-    ctx.save(); ctx.textAlign = 'center';
-    if (now < feverUntil){
-      const remain = Math.max(0, (feverUntil - now) / (CONFIG.feverSec * 1000));
-      // 出現は easeOutBack で弾んでから、通常のパルスに合流（イージング統一）
-      const pulse = easeOutBack(Math.min(1, (now - feverStartTs) / 260)) * (1 + Math.sin(now / 90) * 0.045);
-      ctx.save();
-      ctx.translate(W / 2, 88); ctx.scale(pulse, pulse);
-      ctx.font = '900 17px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,2,20,.85)';
-      ctx.strokeText('🔥 FEVER 売上2倍！', 0, 0);
-      ctx.fillStyle = '#ff8fa3'; ctx.fillText('🔥 FEVER 売上2倍！', 0, 0);
-      ctx.restore();
-      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(W / 2 - 60, 98, 120, 6);
-      ctx.fillStyle = '#ff8fa3'; ctx.fillRect(W / 2 - 60, 98, 120 * remain, 6);
-    } else if (fever > 0){
-      ctx.globalAlpha = 0.85;
-      ctx.font = '900 12.5px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,2,20,.8)';
-      const msg = 'FEVERまで あと' + (CONFIG.feverNeed - fever) + 'キャッチ';
-      ctx.strokeText(msg, W / 2, 86);
-      ctx.fillStyle = '#ffd94d'; ctx.fillText(msg, W / 2, 86);
+    spawnTimer -= dt * 1000;
+    if (spawnTimer <= 0){
+      const empty = [0, 1, 2].filter(i => !guests[i]);
+      if (empty.length){
+        spawnGuest(empty[(Math.random() * empty.length) | 0], false);
+        spawnTimer = phase.spawn * (0.8 + Math.random() * 0.45);
+      } else {
+        spawnTimer = 600;
+      }
     }
-    ctx.restore();
   }
+  // 機嫌
+  for (let i = 0; i < 3; i++){
+    const g = guests[i];
+    if (!g) continue;
+    const inGrace = g.grace && elapsed < CONFIG.graceSec;
+    if (!inGrace){
+      g.mood -= (100 / GUEST_TYPES[g.type].moodSec) * phase.moodMul * dt;
+    }
+    if (g.mood <= 0){
+      guestLeavesAngry(g);
+      if (state === 'over') return;
+      continue;
+    }
+    const el = seatEls[i];
+    el.moodFill.style.width = g.mood + '%';
+    el.moodFill.style.background = g.mood > 50 ? '#7ee787' : g.mood > 25 ? '#ffd94d' : '#ff6b6b';
+    el.guest.classList.toggle('irritated', g.mood <= 25);
+    if (((g.mood * 2) | 0) !== ((g._moodStep || 0))) { g._moodStep = (g.mood * 2) | 0; el.guest.innerHTML = guestSVG(g); }
+  }
+  // スコアのカウントアップ
+  if (dispScore < score){
+    dispScore = Math.min(score, dispScore + Math.ceil(Math.max((score - dispScore) * 0.3, 5200 * dt)));
+    scoreEl.textContent = yen(dispScore);
+  }
+  refreshGuide();
+}
 
-  // ゴーストハンド風ガイド（最初のプレイだけ・初キャッチまで）
-  if (state === 'playing' && !firstCatchDone && now < guideUntil){
-    const t = (now % 1400) / 1400;
-    const gx = basket.x + Math.sin(t * Math.PI * 2) * 46;
-    const gy = basket.y + 52 + Math.sin(t * Math.PI * 2 + Math.PI / 2) * 20;
-    ctx.save();
-    ctx.globalAlpha = 0.95;
-    ctx.font = '28px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('👆', gx, gy);
-    ctx.font = '900 15px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,2,20,.9)';
-    const msg = 'ゆびでトレイをうごかそう！';
-    ctx.strokeText(msg, W / 2, basket.y - 44);
-    ctx.fillStyle = '#fff'; ctx.fillText(msg, W / 2, basket.y - 44);
-    ctx.restore();
+/* ================= Draw FX ================= */
+function makeBgStars(){
+  bgStars = [];
+  for (let i = 0; i < 60; i++){
+    bgStars.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + 0.4, tw: Math.random() * Math.PI * 2 });
   }
-  if (shakeK > 0) ctx.restore();
-  // 最終仕上げ：ビネット＋グレインで全体を束ねる（§16）
-  if (vigGrad){ ctx.fillStyle = vigGrad; ctx.fillRect(0, 0, W, H); }
-  if (!grainPat) makeGrain();
-  if (grainPat){
-    ctx.save(); ctx.globalAlpha = 0.05;
-    ctx.fillStyle = grainPat; ctx.fillRect(0, 0, W, H);
-    ctx.restore();
+}
+makeBgStars();
+function drawFx(){
+  fctx.clearRect(0, 0, W, H);
+  for (const s of bgStars){
+    fctx.globalAlpha = 0.26 + 0.24 * Math.sin(s.tw);
+    fctx.fillStyle = '#ffd9ec';
+    fctx.beginPath(); fctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); fctx.fill();
   }
+  fctx.globalAlpha = 1;
+  const lg = fctx.createRadialGradient(W * 0.22, H * 0.04, 10, W * 0.22, H * 0.04, Math.max(W, H) * 0.95);
+  lg.addColorStop(0, 'rgba(255,186,92,.16)'); lg.addColorStop(1, 'rgba(255,186,92,0)');
+  fctx.fillStyle = lg; fctx.fillRect(0, 0, W, H);
+  for (const p of particles){
+    fctx.globalAlpha = 1 - p.t / p.life;
+    fctx.fillStyle = p.color;
+    fctx.beginPath(); fctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); fctx.fill();
+  }
+  fctx.globalAlpha = 1;
+  const vg = fctx.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.42, W / 2, H * 0.52, Math.max(W, H) * 0.8);
+  vg.addColorStop(0, 'rgba(6,0,14,0)'); vg.addColorStop(1, 'rgba(6,0,14,.4)');
+  fctx.fillStyle = vg; fctx.fillRect(0, 0, W, H);
 }
 
 /* ================= Loop ================= */
@@ -977,22 +1099,11 @@ function loop(ts){
   if (!lastTs) lastTs = ts;
   let dt = (ts - lastTs) / 1000; lastTs = ts;
   if (dt > 0.06) dt = 0.06;
-  // FEVERパレットのクロスフェードはヒットストップ中も滑らかに進める（フリーズ中も色だけは動く）
-  const fTarget = (state === 'playing' && ts < feverUntil) ? 1 : 0;
-  feverMix += (fTarget - feverMix) * Math.min(1, dt * 5);
-  if (Math.abs(fTarget - feverMix) < 0.002) feverMix = fTarget;
-  // §19 PixelFX：シミュレーションは120Hz固定ステップで進める＝端末のfpsが変わっても落下速度・手触りが同じ
-  const STEP = 1 / 120;
-  let rest = dt;
-  while (rest > 0){
-    const s = Math.min(STEP, rest);
-    update(s, ts);
-    rest -= s;
-  }
-  draw(ts);
+  update(dt);
+  drawFx();
   requestAnimationFrame(loop);
 }
-resize();
+resizeFx();
 updateHud();
 requestAnimationFrame(loop);
 </script>
