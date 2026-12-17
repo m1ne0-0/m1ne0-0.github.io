@@ -143,6 +143,16 @@ select{border:2px solid var(--ink);font-weight:700}
 #nextSig{background:var(--ink);color:#fff;border-radius:999px;padding:7px 12px}
 #resEarnBig{color:var(--accent-d)}
 #resRank{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* ==== シートのドラッグ開閉（底シート化：高さ制御はJSのapplySheetに一本化） ==== */
+/* 地図の最小高44dvh＋シート実高が100dvhを超えるとシート下端が見切れるため、地図の最小高は小さくし、シート側に上限を持たせる */
+#mapWrap{min-height:160px}
+#sheet{display:flex;flex-direction:column;max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);transition:height .28s cubic-bezier(.32,.72,.24,1)}
+#sheet.dragging{transition:none}
+#sheetGrab{flex:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;padding:4px 0 2px}
+#sheetGrab:active{cursor:grabbing}
+#sheetBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+#sheetBody::-webkit-scrollbar{display:none}
+#sheet.peek #sheetBody{overflow:hidden}
 </style>
 </head>
 <body>
@@ -162,7 +172,8 @@ select{border:2px solid var(--ink);font-weight:700}
     <div id="coachHint">地図をタップして経由地を置こう</div>
   </div>
   <div id="sheet">
-    <div class="handle"></div>
+    <div id="sheetGrab"><div class="handle"></div></div>
+    <div id="sheetBody">
     <div id="statusTitle">配達ゲーム</div>
     <div id="etaLine">お届け時間 --:--</div>
     <div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div>
@@ -202,6 +213,7 @@ select{border:2px solid var(--ink);font-weight:700}
       <button id="goBtn" class="act primary">出発する！</button>
     </div>
       </div>
+    </div>
     </div>
   </div>
 </div>
@@ -881,6 +893,59 @@ $('rerouteClearBtn').onclick=()=>{ if(phase==='run'){ fetchRoadRoute([riderPos.s
 function setDetail(open){ const b=$('detailBody'); if(!b) return; b.style.display=open?'':'none'; $('detailChev').textContent=open?'⌄':'›'; }
 $('detailHead').onclick=()=>{ const b=$('detailBody'); setDetail(b.style.display==='none'); };
 $('helpClose').onclick=()=>{$('helpModal').style.display='none';};
+
+// ---------- シートのドラッグ開閉（底シート化：シートの高さ制御はここに一本化） ----------
+// 状態は2つ：open＝全内容が見える高さ（上限つき）／peek＝ハンドル＋タイトル＋お届け時間だけの高さ（地図が広がる）
+// 詳細カードの開閉やフェーズ変化で中身の高さが変わったら、openの間は高さを追随させる（MutationObserverで集約）
+const sheetEl=$('sheet'), sheetBodyEl=$('sheetBody'), grabEl=$('sheetGrab');
+let sheetMode='open', sheetDrag=null, sheetResizeRaf=false;
+function sheetMaxH(){ return Math.max(200, $('app').clientHeight-170); } // 地図は最低でも約190px（シートの重なり20px込み）残す
+function sheetPeekH(){ const st=sheetEl.getBoundingClientRect(), er=$('etaLine').getBoundingClientRect(), pb=parseFloat(getComputedStyle(sheetEl).paddingBottom)||0; return Math.round(er.bottom-st.top+pb); }
+function sheetOpenH(){ const prev=sheetEl.style.height; sheetEl.style.height='auto'; const h=sheetEl.offsetHeight; sheetEl.style.height=prev; return Math.min(h, sheetMaxH()); }
+function sheetMapResize(){ if(sheetResizeRaf) return; sheetResizeRaf=true; requestAnimationFrame(()=>{ sheetResizeRaf=false; try{ map.resize(); }catch(e){} }); }
+function applySheet(anim){
+  sheetEl.classList.toggle('peek', sheetMode==='peek');
+  const target=sheetMode==='peek'?sheetPeekH():sheetOpenH();
+  if(!anim) sheetEl.style.transition='none';
+  sheetEl.style.height=target+'px';
+  if(!anim){ void sheetEl.offsetHeight; sheetEl.style.transition=''; }
+  sheetMapResize();
+}
+// ハンドルのドラッグ：指に追従し、離したら近い方のスナップ位置へ。タップ（動かさず離す）でも開閉を切り替える
+grabEl.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  sheetDrag={id:e.pointerId, y:e.clientY, h:sheetEl.offsetHeight, moved:false};
+  try{ grabEl.setPointerCapture(e.pointerId); }catch(err){}
+  sheetEl.classList.add('dragging');
+});
+grabEl.addEventListener('pointermove',e=>{
+  if(!sheetDrag||e.pointerId!==sheetDrag.id) return;
+  const dy=e.clientY-sheetDrag.y;
+  if(Math.abs(dy)>4) sheetDrag.moved=true;
+  if(!sheetDrag.moved) return;
+  const h=Math.max(sheetPeekH(), Math.min(sheetMaxH(), sheetDrag.h-dy)); // 下へ引く＝畳む、上へ引く＝広げる
+  sheetEl.style.height=h+'px';
+  sheetMapResize();
+});
+function sheetDragEnd(e){
+  if(!sheetDrag||e.pointerId!==sheetDrag.id) return;
+  const wasDrag=sheetDrag.moved; sheetDrag=null;
+  sheetEl.classList.remove('dragging');
+  if(!wasDrag){ sheetMode=sheetMode==='peek'?'open':'peek'; }
+  else{ const h=sheetEl.offsetHeight, p=sheetPeekH(), o=sheetOpenH(); sheetMode=(h-p)<=(o-h)?'peek':'open'; }
+  applySheet(true);
+}
+grabEl.addEventListener('pointerup',sheetDragEnd);
+grabEl.addEventListener('pointercancel',sheetDragEnd);
+// 中身の高さ変化（詳細カード開閉・行の表示切替・バナーの文言変化など）を検知して、openの間だけ高さを追随させる
+let sheetObsT=null;
+new MutationObserver(()=>{
+  if(sheetMode!=='open'||sheetDrag) return;
+  clearTimeout(sheetObsT);
+  sheetObsT=setTimeout(()=>{ const t=sheetOpenH(); if(Math.abs(t-sheetEl.offsetHeight)>1){ sheetEl.style.height=t+'px'; sheetMapResize(); } },40);
+}).observe(sheetBodyEl,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','class']});
+requestAnimationFrame(()=>applySheet(false));
+window.addEventListener('resize',()=>{ if(!sheetDrag) applySheet(false); });
 
 // ---------- 倍速ボタン（全体の進行速度：1→2→3→1） ----------
 $('speedBtn').onclick=()=>{ gameSpeed=gameSpeed>=3?1:gameSpeed+1; setSpeedBtn(); seBlip(660); showToast('進行速度 '+gameSpeed+'倍',900); };
