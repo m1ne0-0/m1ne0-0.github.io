@@ -9,7 +9,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#dfe5e8;color:#000}
 #app{display:flex;flex-direction:column;height:100dvh}
-#mapWrap{flex:1 1 auto;position:relative;min-height:36dvh}
+#mapWrap{flex:1 1 auto;position:relative;min-height:46dvh}
 #map{position:absolute;inset:0;z-index:1}
 .floatTop{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;z-index:1000;pointer-events:none}
 .circleBtn{pointer-events:auto;width:42px;height:42px;border-radius:50%;background:#fff;border:0;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer}
@@ -56,6 +56,17 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
 .rider-icon div,.shop-icon div,.goal-icon div{font-size:30px;text-shadow:0 1px 5px rgba(0,0,0,.55)}
 #toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(0,0,0,.88);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;z-index:2500;display:none;white-space:nowrap}
 .maplibregl-ctrl-attrib{font-size:8px!important}.maplibregl-canvas{outline:none}
+#waitPill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:1200;background:#ef4444;color:#fff;font-size:19px;font-weight:800;padding:10px 20px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none;white-space:nowrap}
+#speedBtn{position:absolute;right:10px;top:calc(64px + env(safe-area-inset-top));z-index:1000}
+#runControls{display:none;gap:8px;margin-top:10px;align-items:stretch}
+.pedalBtn{flex:1;border:0;border-radius:16px;padding:16px 6px;font-size:16px;font-weight:800;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}
+#pedalBtn{background:#06c167}
+#brakeBtn{background:#f59e0b}
+.pedalBtn.on{filter:brightness(.8);transform:scale(.96)}
+#nextSig{font-size:15px;font-weight:800;margin-top:6px;display:none}
+#goBtn{flex:1 1 100%;padding:15px 16px;font-size:17px}
+.detailHead{cursor:pointer}
+.sig-dot{border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -70,6 +81,8 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
       </div>
     </div>
     <button class="locBtn" id="locBtn" aria-label="現在地">◎</button>
+    <button class="pillBtn" id="speedBtn">⏩ 1倍速</button>
+    <div id="waitPill">🚦 信号待ち</div>
   </div>
   <div id="sheet">
     <div class="handle"></div>
@@ -78,14 +91,22 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     <div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="statusNote" style="font-size:13.5px;color:#333;margin-top:8px"></div>
     <div id="banner">地図を読み込んでいます…</div>
-    <div class="detailCard">
-      <div class="detailHead">配達の詳細 <span>⌄</span></div>
+    <div id="nextSig"></div>
     <div id="hud">
       <span class="chip" id="hudMoney">売上 ¥0</span>
       <span class="chip" id="hudCount">配達 0件</span>
+      <span class="chip" id="hudStreak" style="display:none">🔥 連続0件</span>
       <span class="chip" id="hudPhase">準備中</span>
       <span class="chip" id="hudTimer"></span>
     </div>
+    <div id="runControls">
+      <button class="pedalBtn" id="pedalBtn">🚴 こぐ（長押し）</button>
+      <button class="pedalBtn" id="brakeBtn">✋ ブレーキ（長押し）</button>
+      <button class="act" id="rerouteClearBtn">目的地へ直行</button>
+    </div>
+    <div class="detailCard">
+      <div class="detailHead" id="detailHead">配達の詳細 <span id="detailChev">⌄</span></div>
+      <div id="detailBody">
     <div class="row" id="setupRow">
       <select id="areaSel">
         <option value="photo">📸 写真の場所（山形・小立）</option>
@@ -107,18 +128,19 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
       <button id="straightBtn" class="act">おすすめルート</button>
       <button id="goBtn" class="act primary">出発する！</button>
     </div>
-    <div class="row" id="runRow" style="display:none">
-      <span class="small">配達中は地図タップで寄り道ルートに変更できる（赤信号回避に使える）</span>
-      <button id="rerouteClearBtn" class="act">目的地へ直行</button>
-    </div>
-    <div class="small" id="infoLine" style="margin-top:8px">
-      遊び方：①お店が「商品まとめ中」の間に、地図をタップして自分でルートを決める ②信号は実時刻で青・黄・赤に変わる。赤が多い道は遅くなる ③到着したら注文票の番号を打ち込んで「伝える」と配達完了。
-      位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。地図：OpenStreetMap / OpenFreeMap
-    </div>
+      </div>
     </div>
   </div>
 </div>
 <div id="toast"></div>
+
+<div class="pin-modal" id="helpModal">
+  <div class="pin-box" style="text-align:left">
+    <h2>遊び方</h2>
+    <div class="small" style="font-size:12.5px">①お店が「商品まとめ中」の間に、地図をタップして自分でルートを決める ②信号は実時刻で青・黄・赤に変わる。赤が多い道は遅くなる ③配達中は「こぐ（長押し）」で加速、「ブレーキ（長押し）」で減速。信号の色を見て調整しよう ④地図右上の倍速ボタンで全体の進行速度を変えられる ⑤到着したら注文票の番号を打ち込んで「伝える」と配達完了。<br>位置情報はこの端末の中だけで使い、保存しません。周辺の施設と信号の取得にだけ OpenStreetMap のデータを使います。届け先は駅・公園・図書館など公共の場所のみ（個人の家は使いません）。地図：OpenStreetMap / OpenFreeMap</div>
+    <div class="row" style="justify-content:center;margin-top:14px"><button id="helpClose" class="primary">閉じる</button></div>
+  </div>
+</div>
 
 <div class="pin-modal" id="pinModal">
   <div class="pin-box">
@@ -175,6 +197,7 @@ function addCustomLayers(){
   }
   if(!map.getSource('route')){ map.addSource('route',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'route-line',type:'line',source:'route',paint:{'line-color':'#111111','line-width':5,'line-opacity':0.9},layout:{'line-cap':'round','line-join':'round'}}); }
   if(!map.getSource('wps')){ map.addSource('wps',{type:'geojson',data:wpGeo([])}); map.addLayer({id:'wps-dot',type:'circle',source:'wps',paint:{'circle-radius':6,'circle-color':'#ffffff','circle-stroke-color':'#111111','circle-stroke-width':2.5}}); }
+  if(!map.getSource('pickup')){ map.addSource('pickup',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'pickup-line',type:'line',source:'pickup',paint:{'line-color':'#1668e3','line-width':3,'line-opacity':0.85,'line-dasharray':[1.6,1.2]},layout:{'line-cap':'round','line-join':'round'}}); }
   redrawLines();
 }
 function wpGeo(pts){ return {type:'FeatureCollection',features:(pts||[]).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:toLL(p)}}))}; }
@@ -191,7 +214,7 @@ function redrawLines(){
 map.on('style.load', addCustomLayers);
 function viewAt(ll,zoom){ map.flyTo({center:toLL(ll), zoom:zoom||Math.max(map.getZoom(),16), pitch:38, duration:800}); }
 document.getElementById('locBtn').onclick=()=>{ if(riderPos) viewAt(riderPos,17); };
-document.getElementById('helpBtn').onclick=()=>showToast('まとめ中にルートを決めて、信号を避けて配達！',2600);
+document.getElementById('helpBtn').onclick=()=>{document.getElementById('helpModal').style.display='flex';};
 document.getElementById('backBtn').onclick=()=>showToast('ゲームはこのまま続けられます',1600);
 const $=id=>document.getElementById(id);
 const banner=$('banner'), toast=$('toast');
@@ -210,15 +233,16 @@ function fmtM(m){return m>=1000?(m/1000).toFixed(2)+'km':Math.round(m)+'m';}
 // ---------- 信号（実時刻で色が変わる） ----------
 function signalState(sig,nowSec){
   const cycle=40, off=sig.offset%cycle, t=(nowSec+off)%cycle;
-  if(t<22) return {color:'#22c55e',name:'青',wait:0};
-  if(t<25) return {color:'#eab308',name:'黄',wait:cycle-t}; // 黄は次に赤になるので止まる想定
-  return {color:'#ef4444',name:'赤',wait:cycle-t};
+  if(t<22) return {color:'#22c55e',name:'青',wait:0,until:22-t};
+  if(t<25) return {color:'#eab308',name:'黄',wait:cycle-t,until:25-t}; // 黄は次に赤になるので止まる想定
+  return {color:'#ef4444',name:'赤',wait:cycle-t,until:cycle-t};
 }
 let signals=[]; // {latlng, offset, marker}
-function makeSigMarker(ll){ const el=document.createElement('div'); el.className='sig-dot'; el.style.cssText='width:14px;height:14px;background:#22c55e'; const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); return {marker:m, el}; }
+function makeSigMarker(ll){ const el=document.createElement('div'); el.className='sig-dot'; el.style.cssText='width:18px;height:18px;background:#22c55e'; const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); return {marker:m, el}; }
 function refreshSignals(){
   const now=Date.now()/1000;
-  for(const s of signals){const st=signalState(s,now); if(s._c!==st.color){s._c=st.color; if(s.el) s.el.style.background=st.color;}}
+  for(const s of signals){const st=signalState(s,now); if(s._c!==st.color){s._c=st.color; if(s.el){ s.el.style.background=st.color;
+    s.el.style.boxShadow=st.color==='#ef4444'?'0 0 0 5px rgba(239,68,68,.35),0 0 6px rgba(0,0,0,.5)':'0 0 4px rgba(0,0,0,.5)'; }}}
 }
 setInterval(refreshSignals,500);
 
@@ -233,6 +257,11 @@ let routeLine=null;
 let rider=null, riderPos=null, runPath=[], runIdx=0, segT=0, waitUntil=0, waitSig=null;
 let planDeadline=0, orderStart=0, travelDist=0, waitedSec=0, waitStart=0;
 let money=0, deliveries=0, lastEarn=0, lastTime=0, lastStraight=0;
+let gameSpeed=1; // 倍速ボタン（1→2→3）：全体の進行速度
+let pedalFactor=1; // こぐ／ブレーキ：その中での加減速
+let gameElapsed=0; // ゲーム内経過秒（倍速込みで加算し、報酬計算を倍速に依らず公平にする）
+let pickupPath=[], pickupIdx=0, pickupDone=true, departRequested=false, pickupSeq=0; // 計画フェーズの受け取り移動
+let streak=0; // 信号待ち10秒以内の連続配達数
 let markers=[];
 
 function clearMarkers(){for(const m of markers) m.remove(); markers=[]; for(const s of signals) if(s.marker) s.marker.remove(); signals=[];}
@@ -355,14 +384,24 @@ function startOrder(){
   pinMarker(shop.ll,'🛍');
   goalMarker(goal.ll);
   if(rider) rider.remove();
-  riderPos=shop.ll.slice();
+  // ライダーはお店とは別の場所からスタートし、商品まとめ中の間に実際にお店へ受け取りに行く
+  const ang=Math.random()*Math.PI*2, pd=220+Math.random()*110; // お店から220〜330m離れた場所
+  const startPt=[shop.ll[0]+Math.cos(ang)*pd/111320, shop.ll[1]+Math.sin(ang)*pd/(111320*Math.cos(shop.ll[0]*Math.PI/180))];
+  riderPos=startPt.slice();
   rider=riderMarker(riderPos);
+  pickupDone=false; departRequested=false; pickupPath=[startPt.slice(), shop.ll.slice()]; pickupIdx=1; lastPickupTs=0;
+  const mySeq=++pickupSeq;
+  fetchRoadRoute([startPt, shop.ll]).then(pts=>{ if(mySeq!==pickupSeq) return; if(pts&&pts.length>1){ pickupPath=pts.map(p=>p.slice()); pickupIdx=1; } drawPickup(); });
+  drawPickup();
+  $('goBtn').textContent='出発する！'; $('goBtn').disabled=false;
+  requestAnimationFrame(pickupTick);
   roadPts=null; drawRoute(); computeRoute();
   phase='plan'; planDeadline=Date.now()+30000;
-  $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
+  $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runControls').style.display='none'; $('nextSig').style.display='none'; $('waitPill').style.display='none'; setDetail(true);
   $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品を受け取りに向かっています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, false, 'お店が商品をまとめ中。その間に地図をタップしてルートを決めてください。');
   banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして経由地を指定</b>すると、道に沿ったルートに組み直します。`;
-  map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:38,duration:900});
+  const fb=new maplibregl.LngLatBounds(); [startPt,shop.ll,goal.ll].forEach(p=>fb.extend(toLL(p)));
+  map.fitBounds(fb,{padding:{top:90,bottom:190,left:50,right:50},pitch:38,duration:900});
 }
 async function fetchRoadRoute(pts){
   const coords=pts.map(p=>p[1]+','+p[0]).join(';');
@@ -412,7 +451,7 @@ function drawRoute(){
   if(phase==='plan'){
     const st=routeStats(); const est=st.dist/9 + st.sigs.length*8;
     $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
-    banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）／商品：${orderItem}<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b><br>商品まとめ完了まで <b>残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒</b>（過ぎたら自動で出発）`;
+    banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）／商品：${orderItem}<br>計画ルート：<b>${fmtM(st.dist)}</b>／通る信号 <b>${st.sigs.length}個</b>／予想 約<b>${Math.round(est)}秒</b><br>商品まとめ完了まで <b>残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒</b>（過ぎたら自動で出発）<br>ライダー：${pickupDone?'<b>お店に到着済み</b>（受け取り完了）':`お店へ受け取りに向かい中（あと <b>${fmtM(hav(riderPos,shop.ll))}</b>）`}`;
   }
 }
 map.on('click',e=>{
@@ -428,6 +467,38 @@ map.on('click',e=>{
     });
   }
 });
+
+// ---------- 計画フェーズ：ライダーの受け取り移動 ----------
+function drawPickup(){
+  if(map.getSource('pickup')) map.getSource('pickup').setData(lineGeo((pickupDone||!riderPos)?[]:[riderPos,...pickupPath.slice(pickupIdx)]));
+}
+let lastPickupTs=0;
+function pickupTick(ts){
+  if(phase!=='plan'||pickupDone) return;
+  const dt=Math.min(0.05,(ts-(lastPickupTs||ts))/1000); lastPickupTs=ts;
+  let remain=9*gameSpeed*dt; // 受け取り移動も倍速の影響を受ける（全体の進行速度）
+  while(remain>0&&pickupIdx<pickupPath.length){
+    const target=pickupPath[pickupIdx]; const d=hav(riderPos,target);
+    if(d<remain){ riderPos=target.slice(); pickupIdx++; }
+    else{ const f=remain/d; riderPos=[riderPos[0]+(target[0]-riderPos[0])*f, riderPos[1]+(target[1]-riderPos[1])*f]; remain=0; }
+  }
+  if(rider) rider.setLngLat(toLL(riderPos));
+  const nt=pickupPath[pickupIdx]; if(nt) setRiderHeading(headingTo(riderPos,nt));
+  drawPickup();
+  const leftP=hav(riderPos,shop.ll);
+  $('hudPhase').textContent=leftP>20?`🛍 お店へ受け取り中（あと${fmtM(leftP)}）`:'🛍 お店に到着！';
+  if(pickupIdx>=pickupPath.length||leftP<12){ onPickupArrive(); return; }
+  requestAnimationFrame(pickupTick);
+}
+function onPickupArrive(){
+  pickupDone=true; riderPos=shop.ll.slice();
+  if(rider) rider.setLngLat(toLL(riderPos));
+  if(map.getSource('pickup')) map.getSource('pickup').setData(lineGeo([]));
+  showToast('🛍 お店に到着！商品を受け取りました',1600);
+  $('hudPhase').textContent='商品まとめ中＝ルート計画';
+  // 出発は「ライダー到着」と「まとめ完了」の遅い方に合わせる
+  if(departRequested||Date.now()>=planDeadline) depart();
+}
 
 // ---------- 配達走行 ----------
 let waitPoints=[]; // {at: latlng, sig}
@@ -447,17 +518,21 @@ function buildWaitPoints(){
 }
 async function depart(){
   if(phase!=='plan') return;
+  if(!pickupDone){ // ライダーがまだお店に着いていない場合は、到着を待ってから出発する
+    departRequested=true; $('goBtn').textContent='🛍 受け取り待ち…';
+    showToast('ライダーがお店に到着したら出発します',1500); return;
+  }
   if(!roadPts){ // 道路ルートがまだ無いまま直線で出発しないよう、ここで取り直す
     showToast('道路ルートを計算中…',1200);
     const pts=await fetchRoadRoute([shop.ll,...route,goal.ll]);
     if(phase!=='plan') return;
     if(pts&&pts.length>1) roadPts=pts;
   }
-  phase='run'; orderStart=Date.now();
+  phase='run'; orderStart=Date.now(); gameElapsed=0; lastSigTxt='';
   runPath=routePoints().map(p=>p.slice()); runIdx=1; segT=0;
   buildWaitPoints();
   if(runPath[1]) setRiderHeading(headingTo(riderPos,runPath[1]));
-  $('planRow').style.display='none'; $('runRow').style.display='flex';
+  $('planRow').style.display='none'; $('runControls').style.display='flex'; $('nextSig').style.display='block'; setDetail(false);
   $('hudPhase').textContent='配達中';
   banner.innerHTML=`出発！ <b>${goal.name}</b> へ配達中… 赤信号に当たると止まります。地図タップで回避ルートに変更OK。`;
   setStatus('お届け先に向かっています…', Math.max(1,Math.round(hav(riderPos,goal.ll)/9/60)+1), 4, false, '信号待ちが短いほど報酬ボーナスアップ！', '予定どおり・');
@@ -468,14 +543,18 @@ function tick(ts){
   if(phase!=='run') return;
   const dt=Math.min(0.05,(ts-(lastTs||ts))/1000); lastTs=ts;
   const now=Date.now();
-  if(now<waitUntil){ // 信号待ち
-    if(!waitStart) waitStart=now;
-    $('hudPhase').textContent=`🚦信号待ち 残り${Math.ceil((waitUntil-now)/1000)}秒`;
+  gameElapsed+=dt*gameSpeed;
+  if(now<waitUntil){ // 信号待ち（信号自体は実時刻で青になるのを待つ）
+    waitedSec+=dt*gameSpeed;
+    const leftW=Math.ceil((waitUntil-now)/1000);
+    $('hudPhase').textContent=`🚦信号待ち 残り${leftW}秒`;
+    const pill=$('waitPill'); pill.textContent=`🚦 信号待ち あと${leftW}秒`; pill.style.display='block';
     requestAnimationFrame(tick); return;
   }
-  if(waitStart){ waitedSec+=(now-waitStart)/1000; waitStart=0; $('hudPhase').textContent='配達中'; }
-  const SPEED=9; // m/s
-  let remain=SPEED*dt;
+  $('waitPill').style.display='none';
+  if($('hudPhase').textContent.indexOf('信号待ち')===0) $('hudPhase').textContent='配達中';
+  // 移動速度＝基本速度 × こぐ/ブレーキ × 倍速
+  let remain=9*pedalFactor*gameSpeed*dt;
   while(remain>0&&runIdx<runPath.length){
     const target=runPath[runIdx];
     // 信号チェック：このセグメントの待ちポイントに近づいたら
@@ -495,12 +574,15 @@ function tick(ts){
   if(map.getSource('route')) map.getSource('route').setData(lineGeo([riderPos,...runPath.slice(runIdx)]));
   const left=hav(riderPos,goal.ll);
   $('hudTimer').textContent=`目的地まで ${fmtM(left)}`;
+  updateNextSig();
   const mins=Math.max(1,Math.ceil(left/9/60)); if(etaBubbleEl&&mins!==etaBubbleMin){ etaBubbleMin=mins; etaBubbleEl.textContent=mins+'分後に到着'; }
   if(runIdx>=runPath.length||left<15){ arrive(); return; }
   requestAnimationFrame(tick);
 }
 function arrive(){
   phase='pin';
+  $('runControls').style.display='none'; $('nextSig').style.display='none'; $('waitPill').style.display='none';
+  seChime([880,1174.66]);
   $('pinShow').textContent=pin;
   entered='';
   renderPinEntry(); buildPinPad();
@@ -531,18 +613,22 @@ function pinKey(k){
 }
 function completeDelivery(){
   $('pinModal').style.display='none';
-  lastTime=(Date.now()-orderStart)/1000;
+  lastTime=gameElapsed;
   const st=routeStats(); const straight=hav(shop.ll,goal.ll);
   const base=300+Math.round(straight/10), timeBonus=Math.max(0,Math.round(200-lastTime*1.5)), waitPenalty=Math.round(waitedSec*5);
-  lastEarn=Math.max(150, base+timeBonus-waitPenalty); lastStraight=straight;
+  streak = waitedSec<=10 ? streak+1 : 0; // 信号待ち10秒以内で連続カウント
+  const streakBonus = streak>=2 ? 50*(streak-1) : 0;
+  lastEarn=Math.max(150, base+timeBonus-waitPenalty+streakBonus); lastStraight=straight;
   money+=lastEarn; deliveries++;
   $('hudMoney').textContent='売上 ¥'+money.toLocaleString();
   $('hudCount').textContent='配達 '+deliveries+'件';
+  const hs=$('hudStreak'); if(streak>=2){ hs.style.display=''; hs.textContent='🔥 連続'+streak+'件'; } else hs.style.display='none';
   $('hudPhase').textContent='配達完了'; setStatus('配達が完了しました', null, 5, false);
   phase='result';
+  seChime([523.25,659.25,783.99,1046.5]);
   const rank=deliveries>=5?'🏆 配達レジェンド':deliveries>=3?'⭐ ベテラン配達員':'🔰 見習い配達員';
-  $('resTitle').textContent='🎉 配達完了！';
-  $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br>今回の報酬 <b>¥${lastEarn.toLocaleString()}</b><br>累計：${deliveries}件／¥${money.toLocaleString()}<br>ランク：${rank}`;
+  $('resTitle').textContent=waitedSec===0?'🌟 ノーストップ配達！':(streak>=3?`🔥 ${streak}連続配達！`:'🎉 配達完了！');
+  $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br>内訳：基本 ¥${base.toLocaleString()} ／ 時間ボーナス +¥${timeBonus.toLocaleString()} ／ 信号待ち −¥${waitPenalty.toLocaleString()}${streakBonus?` ／ 🔥連続ボーナス +¥${streakBonus.toLocaleString()}`:''}<br>今回の報酬 <b>¥${lastEarn.toLocaleString()}</b><br>累計：${deliveries}件／¥${money.toLocaleString()}<br>ランク：${rank}`;
   $('resultModal').style.display='flex';
 }
 $('nextBtn').onclick=()=>{ $('resultModal').style.display='none'; startOrder(); };
@@ -556,8 +642,47 @@ $('straightBtn').onclick=()=>{route=[];computeRoute();showToast('おすすめル
 $('goBtn').onclick=depart;
 $('rerouteClearBtn').onclick=()=>{ if(phase==='run'){ fetchRoadRoute([riderPos.slice(),goal.ll]).then(pts=>{ if(phase!=='run')return; runPath=(pts&&pts.length>1)?pts:[riderPos.slice(),goal.ll]; runIdx=1; buildWaitPoints(); if(map.getSource('route')) map.getSource('route').setData(lineGeo(runPath)); showToast('目的地への道順ルート'); }); } };
 
+// ---------- 詳細カードの開閉 ----------
+function setDetail(open){ const b=$('detailBody'); if(!b) return; b.style.display=open?'':'none'; $('detailChev').textContent=open?'⌄':'›'; }
+$('detailHead').onclick=()=>{ const b=$('detailBody'); setDetail(b.style.display==='none'); };
+$('helpClose').onclick=()=>{$('helpModal').style.display='none';};
+
+// ---------- 倍速ボタン（全体の進行速度：1→2→3→1） ----------
+$('speedBtn').onclick=()=>{ gameSpeed=gameSpeed>=3?1:gameSpeed+1; $('speedBtn').textContent='⏩ '+gameSpeed+'倍速'; showToast('進行速度 '+gameSpeed+'倍',900); };
+
+// ---------- 次の信号の予告 ----------
+let lastSigTxt='';
+function updateNextSig(){
+  const wp=waitPoints.find(w=>!w.done);
+  let txt='';
+  if(wp){ const st=signalState(wp.sig,Date.now()/1000);
+    txt=st.name==='青'?`次の信号：🟢 青（あと${Math.ceil(st.until)}秒）`:st.name==='黄'?`次の信号：🟡 黄（あと${Math.ceil(st.until)}秒で赤）`:`次の信号：🔴 赤（あと${Math.ceil(st.until)}秒で青）`;
+  }
+  if(txt!==lastSigTxt){ lastSigTxt=txt; $('nextSig').textContent=txt; }
+}
+
+// ---------- こぐ／ブレーキ（長押しで加減速） ----------
+let pedalOn=false, brakeOn=false;
+function updPedal(){ pedalFactor=brakeOn?0.3:(pedalOn?1.9:1); }
+function holdBtn(id,fn){ const b=$(id); if(!b) return;
+  const on=e=>{e.preventDefault(); b.classList.add('on'); fn(true);};
+  const off=()=>{b.classList.remove('on'); fn(false);};
+  b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off);
+  b.addEventListener('pointercancel',off); b.addEventListener('pointerleave',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+}
+holdBtn('pedalBtn',v=>{pedalOn=v;updPedal();});
+holdBtn('brakeBtn',v=>{brakeOn=v;updPedal();});
+
+// ---------- 効果音（BGMと同じAudioContextで小さく鳴らす） ----------
+function seChime(freqs){ if(!actx||!bgmOn) return; try{ const t0=actx.currentTime+0.02; freqs.forEach((f,i)=>bgmTone(f,t0+i*0.09,0.25,'triangle',0.05)); }catch(e){} }
+
 // 計画タイマー
-setInterval(()=>{ if(phase==='plan'){ drawRoute(); if(Date.now()>=planDeadline){ showToast('まとめ完了！自動で出発します'); depart(); } } },500);
+setInterval(()=>{ if(phase==='plan'){ drawRoute();
+  if(Date.now()>=planDeadline){
+    if(pickupDone){ showToast('まとめ完了！自動で出発します'); depart(); }
+    else if(!departRequested){ departRequested=true; $('goBtn').textContent='🛍 受け取り待ち…'; showToast('まとめ完了！ライダーの到着を待っています'); }
+  } } },500);
 
 // ---------- BGM（Web Audio APIで生成する軽いループ。外部音源なし） ----------
 let actx=null, bgmGain=null, bgmTimer=null, bgmOn=true, bgmStep=0, bgmNextT=0;
