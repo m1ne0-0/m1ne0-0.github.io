@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>イルミナンパ｜あおの並木道</title>
+<style>
+  :root{
+    --ink:#eef2ff; --ink-dim:#aebadd;
+    --panel:rgba(16,22,48,.92); --panel-line:rgba(150,180,255,.35);
+    --accent:#ffd94d; --accent2:#7db4ff; --pink:#ff9ecb;
+    --btn:#26356e; --btn-hi:#35498f;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    background:#070b22; color:var(--ink); overflow:hidden;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  #app{position:relative; width:100%; height:100vh; height:100dvh; overflow:hidden}
+  canvas#game{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none}
+
+  /* ---- HUD ---- */
+  #hud{
+    position:absolute; top:0; left:0; right:0; z-index:5;
+    padding:calc(8px + env(safe-area-inset-top)) 12px 6px;
+    display:none; pointer-events:none;
+  }
+  #hud.on{display:block}
+  .hud-row{display:flex; align-items:center; gap:8px}
+  #timerWrap{flex:1; height:14px; background:rgba(10,14,34,.65); border:1px solid var(--panel-line); border-radius:8px; overflow:hidden}
+  #timerBar{height:100%; width:100%; background:linear-gradient(90deg,#7db4ff,#a8d8ff); border-radius:8px; transition:width .2s linear}
+  #timerBar.low{background:linear-gradient(90deg,#ff7d6b,#ffb36b)}
+  #timeNum{font-size:20px; font-weight:800; min-width:44px; text-align:right; text-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .hud-chip{
+    background:rgba(10,14,34,.65); border:1px solid var(--panel-line); border-radius:999px;
+    padding:3px 10px; font-size:14px; font-weight:700; white-space:nowrap;
+  }
+  .hud-chip b{color:var(--accent); font-size:16px}
+  #comboChip{color:var(--pink); opacity:0; transform:scale(.8); transition:all .18s ease-out}
+  #comboChip.on{opacity:1; transform:scale(1)}
+  #muteBtn{
+    pointer-events:auto; margin-left:auto; width:40px; height:40px; border-radius:50%;
+    border:1px solid var(--panel-line); background:rgba(10,14,34,.65); color:var(--ink);
+    font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  #muteBtn:active{transform:scale(.92)}
+
+  /* ---- coach hint ---- */
+  #coach{
+    position:absolute; left:50%; bottom:24%; transform:translateX(-50%) translateY(8px); z-index:6;
+    background:rgba(255,217,77,.95); color:#3a2c00; font-weight:800; font-size:15px;
+    padding:8px 14px; border-radius:999px; box-shadow:0 4px 14px rgba(0,0,0,.4);
+    opacity:0; pointer-events:none; transition:all .3s ease; white-space:nowrap;
+  }
+  #coach.on{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  /* ---- big banner (get / etc) ---- */
+  #banner{
+    position:absolute; left:50%; top:30%; transform:translate(-50%,-50%) scale(.6); z-index:8;
+    font-size:34px; font-weight:900; color:var(--accent); letter-spacing:.04em;
+    text-shadow:0 0 18px rgba(255,180,60,.55), 0 3px 0 #8a5a00, 0 6px 16px rgba(0,0,0,.6);
+    opacity:0; pointer-events:none; white-space:nowrap;
+  }
+  #banner.pop{animation:bannerPop 1.5s ease-out forwards}
+  @keyframes bannerPop{
+    0%{opacity:0; transform:translate(-50%,-50%) scale(.6)}
+    18%{opacity:1; transform:translate(-50%,-50%) scale(1.12)}
+    30%{transform:translate(-50%,-50%) scale(1)}
+    78%{opacity:1}
+    100%{opacity:0; transform:translate(-50%,-56%) scale(1)}
+  }
+
+  /* ---- screens ---- */
+  .screen{
+    position:absolute; inset:0; z-index:10; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding:20px 18px calc(18px + env(safe-area-inset-bottom));
+    text-align:center;
+  }
+  .hidden{display:none !important}
+  #titleScreen{background:linear-gradient(180deg, rgba(7,11,34,.25) 0%, rgba(7,11,34,.55) 62%, rgba(7,11,34,.88) 100%)}
+  .game-title{
+    font-size:44px; font-weight:900; letter-spacing:.05em; line-height:1.15;
+    color:#fff; text-shadow:0 0 22px rgba(125,180,255,.8), 0 0 46px rgba(125,180,255,.45), 0 4px 0 rgba(38,53,110,.9);
+  }
+  .game-title .yomi{font-size:15px; letter-spacing:.42em; color:var(--accent2); text-shadow:0 0 12px rgba(125,180,255,.8)}
+  .game-sub{margin-top:6px; font-size:15px; color:var(--ink); font-weight:700; text-shadow:0 2px 8px rgba(0,0,0,.7)}
+  .howto{
+    margin-top:16px; background:var(--panel); border:1px solid var(--panel-line); border-radius:14px;
+    padding:12px 16px; font-size:14px; line-height:1.75; color:var(--ink); max-width:340px; text-align:left;
+  }
+  .howto b{color:var(--accent)}
+  .big-btn{
+    position:relative; overflow:hidden; margin-top:20px; border:none; cursor:pointer;
+    background:linear-gradient(180deg,#ffdf6b,#ffb52e); color:#4a2f00;
+    font-size:20px; font-weight:900; letter-spacing:.06em;
+    padding:15px 44px; border-radius:999px; box-shadow:0 6px 0 #a86e00, 0 12px 24px rgba(0,0,0,.45);
+    font-family:inherit;
+  }
+  .big-btn:active{transform:translateY(3px) scale(.98); box-shadow:0 3px 0 #a86e00, 0 8px 16px rgba(0,0,0,.4)}
+  .sub-btn{
+    position:relative; overflow:hidden; margin-top:12px; cursor:pointer;
+    background:var(--btn); color:var(--ink); border:1px solid var(--panel-line);
+    font-size:15px; font-weight:700; padding:11px 30px; border-radius:999px; font-family:inherit;
+  }
+  .sub-btn:active{transform:scale(.96); background:var(--btn-hi)}
+  .ripple{position:absolute; border-radius:50%; background:rgba(255,255,255,.45); transform:scale(0); animation:rip .55s ease-out forwards; pointer-events:none}
+  @keyframes rip{to{transform:scale(2.6); opacity:0}}
+  .best-line{margin-top:14px; font-size:13px; color:var(--ink-dim)}
+
+  /* ---- result ---- */
+  #resultScreen{background:rgba(7,11,34,.72)}
+  .result-panel{
+    background:var(--panel); border:1px solid var(--panel-line); border-radius:18px;
+    padding:22px 26px 18px; width:min(92vw,360px); box-shadow:0 18px 40px rgba(0,0,0,.5);
+  }
+  .result-panel h2{font-size:22px; letter-spacing:.06em}
+  .result-score{font-size:52px; font-weight:900; color:var(--accent); line-height:1.1; margin-top:4px}
+  .result-score small{font-size:18px; color:var(--ink)}
+  .result-rows{margin-top:8px; font-size:14px; color:var(--ink-dim); line-height:1.8}
+  .result-rows b{color:var(--ink)}
+  .new-record{color:var(--pink); font-weight:800; font-size:14px; min-height:20px}
+
+  /* ---- encounter panel ---- */
+  #encounter{
+    position:absolute; left:0; right:0; bottom:0; z-index:9;
+    padding:0 10px calc(10px + env(safe-area-inset-bottom));
+    transform:translateY(105%); transition:transform .32s cubic-bezier(.2,.9,.25,1);
+  }
+  #encounter.on{transform:translateY(0)}
+  .enc-card{
+    background:var(--panel); border:1px solid var(--panel-line); border-radius:18px;
+    padding:12px 12px 12px; box-shadow:0 -8px 30px rgba(0,0,0,.5); backdrop-filter:blur(3px);
+  }
+  .enc-top{display:flex; gap:10px}
+  #portrait{width:104px; height:128px; border-radius:12px; background:linear-gradient(180deg,#1a2650,#0d1434); border:1px solid var(--panel-line); flex:none}
+  .enc-info{flex:1; min-width:0}
+  .enc-name{font-size:16px; font-weight:800}
+  .enc-hint{font-size:12.5px; color:var(--ink-dim); line-height:1.45; margin-top:2px; min-height:36px}
+  .stars-wrap{margin-top:4px}
+  .stars{position:relative; display:inline-block; font-size:24px; line-height:1; letter-spacing:2px}
+  .stars .base{color:#3d4a7a}
+  .stars .fill{position:absolute; left:0; top:0; color:var(--accent); overflow:hidden; white-space:nowrap; transition:width .45s cubic-bezier(.2,.9,.3,1.2); text-shadow:0 0 10px rgba(255,217,77,.6)}
+  .stars-label{font-size:11.5px; color:var(--ink-dim); margin-top:2px}
+  .stars-label b{color:var(--accent); font-size:13px}
+  #deltaPop{
+    position:absolute; right:14px; top:8px; font-size:20px; font-weight:900; color:var(--accent);
+    opacity:0; pointer-events:none; text-shadow:0 2px 8px rgba(0,0,0,.6);
+  }
+  #deltaPop.show{animation:deltaUp 1s ease-out forwards}
+  #deltaPop.neg{color:#8fb0ff}
+  @keyframes deltaUp{0%{opacity:0; transform:translateY(6px) scale(.8)}20%{opacity:1; transform:translateY(0) scale(1.15)}40%{transform:scale(1)}100%{opacity:0; transform:translateY(-16px)}}
+  .turn-dots{display:flex; gap:6px; margin-top:6px; align-items:center}
+  .turn-dots .dot{width:9px; height:9px; border-radius:50%; background:#3d4a7a}
+  .turn-dots .dot.done{background:var(--accent)}
+  .turn-dots .dot.now{background:var(--pink); box-shadow:0 0 8px rgba(255,158,203,.8)}
+  .turn-dots span{font-size:11.5px; color:var(--ink-dim); margin-left:4px}
+  #dialogue{
+    margin-top:10px; background:rgba(7,11,30,.75); border:1px solid rgba(150,180,255,.22); border-radius:12px;
+    padding:9px 12px; font-size:14.5px; line-height:1.55; min-height:52px; text-align:left;
+  }
+  #dialogue .who{font-size:11px; font-weight:800; color:var(--accent2); letter-spacing:.08em}
+  #dialogue.her .who{color:var(--pink)}
+  #choices{margin-top:10px; display:flex; flex-direction:column; gap:8px}
+  .choice-btn{
+    position:relative; overflow:hidden; text-align:left; cursor:pointer; font-family:inherit;
+    background:linear-gradient(180deg,#2c3d7d,#22315f); color:var(--ink);
+    border:1px solid var(--panel-line); border-radius:12px; padding:11px 13px;
+    font-size:14.5px; font-weight:700; line-height:1.4; min-height:48px;
+  }
+  .choice-btn:active{transform:scale(.98)}
+  .choice-btn:disabled{opacity:.55; cursor:default}
+  .choice-btn.picked{border-color:var(--accent); background:linear-gradient(180deg,#4a3d14,#3a2f0e); color:#ffe9a8}
+
+  /* grain + light finish */
+  #grain{position:absolute; inset:0; z-index:20; pointer-events:none; opacity:.16; mix-blend-mode:overlay}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-row">
+      <div id="timerWrap"><div id="timerBar"></div></div>
+      <div id="timeNum">60</div>
+    </div>
+    <div class="hud-row" style="margin-top:6px">
+      <div class="hud-chip">ゲット <b id="scoreNum">0</b> 人</div>
+      <div class="hud-chip" id="comboChip">コンボ ×<b id="comboNum">0</b></div>
+      <button id="muteBtn" aria-label="音のオン・オフ">♪</button>
+    </div>
+  </div>
+
+  <div id="coach">歩いてる子をタップして声をかけよう！</div>
+  <div id="banner"></div>
+
+  <div id="titleScreen" class="screen">
+    <div class="game-title"><span class="yomi">I L L U M I N A N P A</span><br>イルミナンパ</div>
+    <div class="game-sub">〜 あおの並木道、冬の夜 〜</div>
+    <div class="howto">
+      歩いてる子を<b>タップ</b>して声かけ。<br>
+      ★は「彼女から見たキミの第一印象」。<b>★5</b>まで上げれば連絡先ゲット！<br>
+      チャンスは<b>3ターン</b>。子のタイプに合うセリフを選ぼう。制限時間<b>60秒</b>。
+    </div>
+    <button class="big-btn" id="startBtn">声をかけにいく</button>
+    <div class="best-line" id="titleBest"></div>
+  </div>
+
+  <div id="encounter">
+    <div class="enc-card">
+      <div class="enc-top">
+        <canvas id="portrait" width="208" height="256"></canvas>
+        <div class="enc-info">
+          <div class="enc-name" id="encName">???</div>
+          <div class="enc-hint" id="encHint"></div>
+          <div class="stars-wrap">
+            <div class="stars"><span class="base">★★★★★</span><span class="fill" id="starFill">★★★★★</span></div>
+            <div class="stars-label">第一印象 <b id="starNum">★0.0</b> ／ ★5でゲット</div>
+          </div>
+          <div class="turn-dots" id="turnDots"></div>
+        </div>
+        <div id="deltaPop"></div>
+      </div>
+      <div id="dialogue"><span class="who">彼女</span><br><span id="dialogueText"></span></div>
+      <div id="choices"></div>
+    </div>
+  </div>
+
+  <div id="resultScreen" class="screen hidden">
+    <div class="result-panel">
+      <h2>今夜の結果</h2>
+      <div class="result-score"><span id="finalScore">0</span><small> 人ゲット</small></div>
+      <div class="new-record" id="newRecord"></div>
+      <div class="result-rows">
+        最大コンボ <b id="finalCombo">0</b><br>
+        ベスト <b id="finalBest">0</b> 人
+      </div>
+      <button class="big-btn" id="retryBtn">もう一度歩く</button><br>
+      <button class="sub-btn" id="toTitleBtn">タイトルへ</button>
+    </div>
+  </div>
+
+  <svg id="grain" xmlns="http://www.w3.org/2000/svg"><filter id="nz"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#nz)"/></svg>
+</div>
+
+<script>
+'use strict';
+/* ================= CONFIG ================= */
+const CONFIG = {
+  timeLimit: 60,          // 制限時間（秒）
+  turns: 3,               // 1人あたりのターン数
+  starMax: 5,             // ★満タン
+  spawnEvery: [2600, 4200], // 女の子の出現間隔ms（min,max）
+  maxGirls: 3,
+  reactMs: 1500,          // 反応表示の尺
+};
+/* 彼女のタイプ：セリフの「型」への反応（好感度★の増減） */
+const DELTA = { // [style][type]
+  funny:  { genki: 1.5, cool: -0.5, natural: 1.0, serious: 0.0 },
+  smooth: { genki: 0.5, cool: 1.5,  natural: 0.0, serious: 0.5 },
+  gentle: { genki: 0.5, cool: 0.0,  natural: 1.5, serious: 1.0 },
+  polite: { genki: -0.5, cool: 1.0, natural: 0.5, serious: 1.5 },
+};
+const TYPES = {
+  genki:   { label: 'ノリ良し', hints: [
+    '友達と電話で大笑いしながら歩いてきた',
+    'イルミネーションよりテンション高め。ノリの良さそうな雰囲気',
+    '自撮りしながら「やばーい！」を連呼している' ] },
+  cool:    { label: 'クール', hints: [
+    'イヤホンで音楽を聴きながら、颯爽と歩いている',
+    '表情は静か。視線はまっすぐ前だけを見ている',
+    '黒いコートを着こなす、近寄りがたいオーラ' ] },
+  natural: { label: '天然', hints: [
+    'イルミネーションを見上げて「わぁ…」と口が開いている',
+    '温かい飲み物を両手で持って、ほわほわ歩いている',
+    '雪だるまの飾りをじーっと見つめている' ] },
+  serious: { label: '真面目', hints: [
+    '分厚い本を小脇に抱えて歩いている',
+    '時計をちらちら確認しながら、きびきび歩いている',
+    'メモ帳に何か書き込みながら歩く、しっかり者な雰囲気' ] },
+};
+/* 3段階の選択肢（style＝型、text＝セリフ） */
+const STAGES = [
+  { name: '声かけ', choices: [
+    { style: 'funny',  text: '「ねえ、落とし物したよ…僕の“運命”、拾わなかった？」' },
+    { style: 'smooth', text: '「この並木、毎年見てるけど…今日は隣に誰かいる方が綺麗に見えそうで」' },
+    { style: 'gentle', text: '「寒くない？ よかったら温かいココア、奢らせて」' },
+    { style: 'polite', text: '「すみません、写真を撮ってもらえませんか？ …僕じゃなくて、イルミネーションの」' },
+  ]},
+  { name: '会話', choices: [
+    { style: 'funny',  text: '「じゃあ勝負！ 目をつぶって10秒で、光の粒いくつ数えられるか。負けたら僕がココア奢る」' },
+    { style: 'smooth', text: '「あっちのベンチ、特等席が空いてるよ。少し座ってく？」' },
+    { style: 'gentle', text: '「無理にとは言わないよ。5分だけ、一緒に歩かない？」' },
+    { style: 'polite', text: '「立ち話もなんですし、よければ近くのカフェで…セット1,280円のケーキ、美味しいらしいです」' },
+  ]},
+  { name: '仕上げ', choices: [
+    { style: 'funny',  text: '「最後に一言。君の笑顔、イルミネーションより点滅してた」' },
+    { style: 'smooth', text: '「今日の続きは、また今度。…ね？」' },
+    { style: 'gentle', text: '「一緒に歩いてくれてありがとう。すごく楽しかった」' },
+    { style: 'polite', text: '「よかったら連絡先を教えてください。返信は急がなくて大丈夫です」' },
+  ]},
+];
+/* 彼女の反応（tier: great=+1.5 / good=プラス / bad=マイナス） */
+const REACT = {
+  great: {
+    genki:   ['「えっ、なにそれ面白い！！ もっと聞かせて！」', '「きゃー！ ノリいいね、キミ！」'],
+    cool:    ['「…ふふ、悪くない」頬が少し緩んだ', '「へえ…ちょっと、話してみてもいいかも」'],
+    natural: ['「わぁ…！ なんか、どきどきする…」', '「えへへ、ありがとう…！」顔がぱっと明るくなった'],
+    serious: ['「…丁寧な人ですね。少し、話してみましょうか」', '「ふふ、真面目なところ、嫌いじゃないです」'],
+  },
+  good: ['「うん、悪くないかも」', '「へえ…」少し興味を持った様子', '「ふふ、ありがとう」小さく笑った'],
+  bad:  ['「えっと…ごめんなさい、急いでて」視線が泳いだ', '「あ、はい…」一歩、距離を取られた', '「…（苦笑い）」空気が少し凍った'],
+  open: ['「…え、私？」立ち止まってこちらを見た', '「はい…？」少し驚いた顔で振り向いた', '「な、何ですか…？」警戒しつつも足は止まった'],
+  win:  ['「…うん、いいよ。連絡先、交換しよ！」', '「今夜は、当たりの日だったみたい」笑顔でスマホを取り出した', '「特別だよ？ ほら、登録して」'],
+  lose: ['「ごめんね、今日はここまで」手を振って歩いていった', '「じゃあね…」人混みに消えていった', '「うーん、ごめん！」小走りで去っていった'],
+};
+/* 見た目のバリエーション */
+const GIRL_LOOKS = [
+  { hair: '#5a3a22', hairStyle: 'long',     coat: '#b8452f', bottom: '#3a3f5c' },
+  { hair: '#2b2b33', hairStyle: 'bob',      coat: '#33507a', bottom: '#22242e' },
+  { hair: '#8a5a2b', hairStyle: 'twin',     coat: '#c96f9a', bottom: '#5c3a4a' },
+  { hair: '#6e4a7a', hairStyle: 'ponytail', coat: '#3f7a5e', bottom: '#2e3a33' },
+  { hair: '#a03a3a', hairStyle: 'long',     coat: '#d8d3c8', bottom: '#4a3a3a' },
+  { hair: '#3a3a3a', hairStyle: 'bob',      coat: '#7a6a2f', bottom: '#33302a' },
+  { hair: '#7a4a2b', hairStyle: 'ponytail', coat: '#5b7fa6', bottom: '#31404f' },
+  { hair: '#4a2f4f', hairStyle: 'twin',     coat: '#e0e4ee', bottom: '#4f4460' },
+];
+const NAMES = ['赤いマフラーの子', '白いコートの子', '大きなトートバッグの子', '編み物帽子の子', 'チェック柄スカートの子', 'ロングブーツの子', '手袋を片方なくした子', 'ホットココアを買ったばかりの子'];
+const FIRST_STARS = [2.0, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.5];
+
+/* ================= AUDIO（全部自前合成） ================= */
+let actx = null, muted = false;
+function ac() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(freq, t0, dur, type, vol, slideTo) {
+  if (muted || !ac()) return;
+  const c = actx, o = c.createOscillator(), g = c.createGain();
+  const start = c.currentTime + t0;
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, start);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, start + dur);
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(vol, start + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(g).connect(c.destination);
+  o.start(start); o.stop(start + dur + 0.05);
+}
+const jit = f => f * (1 + (Math.random() - 0.5) * 0.06); // ピッチのばらつき
+function sfx(name) {
+  if (muted) return;
+  switch (name) {
+    case 'tap':   tone(jit(660), 0, 0.08, 'triangle', 0.15); break;
+    case 'pick':  tone(jit(520), 0, 0.07, 'triangle', 0.14); tone(jit(780), 0.05, 0.09, 'triangle', 0.12); break;
+    case 'good':  tone(jit(587), 0, 0.1, 'sine', 0.16); tone(jit(880), 0.08, 0.14, 'sine', 0.16); break;
+    case 'great': [523, 659, 784, 1047].forEach((f, i) => tone(jit(f), i * 0.07, 0.16, 'sine', 0.16)); break;
+    case 'bad':   tone(220, 0, 0.22, 'sawtooth', 0.06, 160); break;
+    case 'win':   [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(jit(f), i * 0.09, 0.22, 'triangle', 0.17)); break;
+    case 'lose':  [392, 370, 349, 311].forEach((f, i) => tone(f, i * 0.13, 0.2, 'triangle', 0.1)); break;
+    case 'start': tone(jit(440), 0, 0.09, 'triangle', 0.14); tone(jit(660), 0.07, 0.12, 'triangle', 0.14); break;
+  }
+}
+
+/* ================= STATE ================= */
+const $ = id => document.getElementById(id);
+const canvas = $('game'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1, groundY = 0;
+let state = 'title'; // title | play | encounter | result
+let timeLeft = CONFIG.timeLimit, lastTs = 0, elapsed = 0;
+let score = 0, combo = 0, maxCombo = 0, encounters = 0;
+let best = 0;
+try { best = parseInt(localStorage.getItem('illuminanpa_best') || '0', 10) || 0; } catch (e) { best = 0; }
+let girls = [], passers = [], particles = [], scrollX = 0, spawnTimer = 1200, coachDone = false;
+let enc = null; // {girl, turn, stars, busy}
+let shake = 0, freeze = 0;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  groundY = Math.round(H * 0.78);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
+</script>
+<script>
+/* ================= DRAW HELPERS ================= */
+function shade(hex, f) { // f<1で暗く（青紫寄り）、f>1で明るく（黄寄り）
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  if (f < 1) { r *= f; g *= f; b = Math.min(255, b * (f + 0.12)); }
+  else { r = Math.min(255, r + (255 - r) * (f - 1) * 0.7); g = Math.min(255, g + (255 - g) * (f - 1) * 0.7); b = Math.min(255, b * (2 - f)); }
+  return `rgb(${r|0},${g|0},${b|0})`;
+}
+function hash(i) { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+
+/* イルミネーションツリーのスプライト（事前描画） */
+const treeSprite = (() => {
+  const c = document.createElement('canvas'); c.width = 220; c.height = 300;
+  const g = c.getContext('2d');
+  g.strokeStyle = '#241a12'; g.lineWidth = 9; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(110, 298); g.quadraticCurveTo(106, 220, 110, 150); g.stroke();
+  g.lineWidth = 5;
+  g.beginPath(); g.moveTo(109, 210); g.quadraticCurveTo(70, 180, 48, 138); g.stroke();
+  g.beginPath(); g.moveTo(109, 190); g.quadraticCurveTo(150, 160, 172, 118); g.stroke();
+  const cols = ['#bfe0ff', '#8fc4ff', '#e8f4ff', '#ffd94d', '#a8d8ff'];
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.pow(Math.random(), 0.6) * 86;
+    const x = 110 + Math.cos(a) * r, y = 92 + Math.sin(a) * r * 0.78;
+    if (y > 210) continue;
+    const col = cols[Math.floor(Math.random() * cols.length)];
+    const gr = g.createRadialGradient(x, y, 0, x, y, 9);
+    gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(120,170,255,0)');
+    g.globalAlpha = 0.5 + Math.random() * 0.5;
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill();
+    g.globalAlpha = 1; g.fillStyle = '#fff';
+    g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill();
+  }
+  return c;
+})();
+
+function drawPerson(c, o) {
+  // o: {x, y(足元), h, look, hero, expr, phase, dark}
+  const h = o.h, x = o.x, feet = o.y + Math.abs(Math.sin(o.phase)) * -h * 0.012;
+  const legLen = h * 0.30, bodyLen = h * 0.40, headR = h * 0.115;
+  const hipY = feet - legLen, shoulderY = hipY - bodyLen, headCY = shoulderY - headR * 0.92;
+  const sw = Math.sin(o.phase) * h * 0.045;
+  const look = o.look, dark = o.dark ? 0.45 : 1;
+  const col = hex => o.dark ? shade(hex, 0.4) : hex;
+  c.save();
+  // 落影
+  c.fillStyle = 'rgba(0,0,10,0.35)';
+  c.beginPath(); c.ellipse(x, o.y + 3, h * 0.20, h * 0.035, 0, 0, 7); c.fill();
+  // 脚
+  c.strokeStyle = col(look.bottom); c.lineWidth = h * 0.055; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - h * 0.05, hipY); c.lineTo(x - h * 0.05 + sw, feet); c.stroke();
+  c.beginPath(); c.moveTo(x + h * 0.05, hipY); c.lineTo(x + h * 0.05 - sw, feet); c.stroke();
+  // 靴
+  c.fillStyle = col('#2a2a33');
+  c.beginPath(); c.ellipse(x - h * 0.05 + sw, feet, h * 0.045, h * 0.02, 0, 0, 7); c.fill();
+  c.beginPath(); c.ellipse(x + h * 0.05 - sw, feet, h * 0.045, h * 0.02, 0, 0, 7); c.fill();
+  // 後ろ髪（long）
+  if (!o.hero && look.hairStyle === 'long') {
+    c.fillStyle = col(look.hair);
+    c.beginPath(); c.ellipse(x, headCY + headR * 1.5, headR * 1.12, headR * 2.1, 0, 0, 7); c.fill();
+  }
+  // 腕
+  c.strokeStyle = col(look.coat); c.lineWidth = h * 0.05;
+  c.beginPath(); c.moveTo(x - h * 0.115, shoulderY + bodyLen * 0.12); c.lineTo(x - h * 0.15, hipY - sw * 0.7); c.stroke();
+  c.beginPath(); c.moveTo(x + h * 0.115, shoulderY + bodyLen * 0.12); c.lineTo(x + h * 0.15, hipY + sw * 0.7); c.stroke();
+  // 体（コート／ジャケット）：3段シェーディング
+  const bw = h * 0.15;
+  c.beginPath();
+  c.moveTo(x - bw * 0.72, shoulderY);
+  c.lineTo(x + bw * 0.72, shoulderY);
+  c.lineTo(x + bw, hipY + 2);
+  c.lineTo(x - bw, hipY + 2);
+  c.closePath();
+  c.fillStyle = col(look.coat); c.fill();
+  c.beginPath(); // 右側＝影（青紫寄り）
+  c.moveTo(x + bw * 0.25, shoulderY); c.lineTo(x + bw * 0.72, shoulderY);
+  c.lineTo(x + bw, hipY + 2); c.lineTo(x + bw * 0.3, hipY + 2); c.closePath();
+  c.fillStyle = o.dark ? 'rgba(20,26,54,0.55)' : shade(look.coat, 0.72);
+  c.fill();
+  c.beginPath(); // 左端＝ハイライト
+  c.moveTo(x - bw * 0.72, shoulderY); c.lineTo(x - bw * 0.5, shoulderY);
+  c.lineTo(x - bw * 0.62, hipY + 2); c.lineTo(x - bw, hipY + 2); c.closePath();
+  c.fillStyle = o.dark ? 'rgba(20,26,54,0.3)' : shade(look.coat, 1.18);
+  c.fill();
+  // マフラー（彼女のみ・差し色）
+  if (!o.hero) {
+    c.fillStyle = col('#e8e4da');
+    c.fillRect(x - headR * 0.95, shoulderY - headR * 0.28, headR * 1.9, headR * 0.42);
+    c.fillStyle = o.dark ? 'rgba(20,26,54,0.4)' : shade('#e8e4da', 0.8);
+    c.fillRect(x + headR * 0.3, shoulderY - headR * 0.28, headR * 0.65, headR * 0.42);
+  }
+  // 頭
+  c.fillStyle = col('#f6cfae');
+  c.beginPath(); c.arc(x, headCY, headR, 0, 7); c.fill();
+  // 髪
+  c.fillStyle = col(look.hair);
+  const st = o.hero ? 'short' : look.hairStyle;
+  if (st === 'bob') {
+    c.beginPath(); c.arc(x, headCY + headR * 0.08, headR * 1.18, Math.PI * 0.95, Math.PI * 2.05); c.fill();
+    c.fillRect(x - headR * 1.18, headCY, headR * 0.34, headR * 1.15);
+    c.fillRect(x + headR * 0.84, headCY, headR * 0.34, headR * 1.15);
+  } else if (st === 'twin') {
+    c.beginPath(); c.arc(x, headCY, headR * 1.08, Math.PI, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(x - headR * 1.25, headCY + headR * 0.7, headR * 0.34, headR * 0.95, 0.25, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(x + headR * 1.25, headCY + headR * 0.7, headR * 0.34, headR * 0.95, -0.25, 0, 7); c.fill();
+  } else if (st === 'ponytail') {
+    c.beginPath(); c.arc(x, headCY, headR * 1.08, Math.PI, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(x + headR * 1.3, headCY + headR * 0.75, headR * 0.36, headR * 1.0, -0.3, 0, 7); c.fill();
+  } else { // long front / short
+    c.beginPath(); c.arc(x, headCY, headR * 1.08, Math.PI * 0.98, Math.PI * 2.02); c.fill();
+    if (st === 'long') { c.fillRect(x - headR * 1.08, headCY, headR * 0.3, headR * 1.0); c.fillRect(x + headR * 0.78, headCY, headR * 0.3, headR * 1.0); }
+  }
+  // 顔
+  const ey = headCY + headR * 0.05, ex = headR * 0.38;
+  c.strokeStyle = '#33302e'; c.fillStyle = '#33302e'; c.lineWidth = Math.max(1.4, h * 0.008); c.lineCap = 'round';
+  if (o.expr === 'smile') {
+    c.beginPath(); c.arc(x - ex, ey + 2, headR * 0.17, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+    c.beginPath(); c.arc(x + ex, ey + 2, headR * 0.17, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+    c.beginPath(); c.arc(x, ey + headR * 0.34, headR * 0.3, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+  } else if (o.expr === 'awkward') {
+    c.beginPath(); c.arc(x - ex, ey, headR * 0.09, 0, 7); c.fill();
+    c.beginPath(); c.arc(x + ex, ey, headR * 0.09, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x - headR * 0.22, ey + headR * 0.42);
+    c.quadraticCurveTo(x - headR * 0.08, ey + headR * 0.3, x, ey + headR * 0.42);
+    c.quadraticCurveTo(x + headR * 0.08, ey + headR * 0.54, x + headR * 0.22, ey + headR * 0.42); c.stroke();
+    // 汗
+    c.fillStyle = '#9fd0ff';
+    c.beginPath(); c.moveTo(x + headR * 1.15, headCY - headR * 0.25);
+    c.quadraticCurveTo(x + headR * 1.42, headCY + headR * 0.18, x + headR * 1.15, headCY + headR * 0.3);
+    c.quadraticCurveTo(x + headR * 0.88, headCY + headR * 0.18, x + headR * 1.15, headCY - headR * 0.25); c.fill();
+  } else {
+    c.beginPath(); c.arc(x - ex, ey, headR * 0.09, 0, 7); c.fill();
+    c.beginPath(); c.arc(x + ex, ey, headR * 0.09, 0, 7); c.fill();
+    c.beginPath(); c.arc(x, ey + headR * 0.26, headR * 0.16, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
+  }
+  // 頬
+  if (o.expr === 'smile' || o.expr === 'normal') {
+    c.fillStyle = 'rgba(255,130,150,0.35)';
+    c.beginPath(); c.ellipse(x - headR * 0.62, ey + headR * 0.3, headR * 0.2, headR * 0.11, 0, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(x + headR * 0.62, ey + headR * 0.3, headR * 0.2, headR * 0.11, 0, 0, 7); c.fill();
+  }
+  c.restore();
+}
+const HERO_LOOK = { hair: '#2e2a26', hairStyle: 'short', coat: '#31456e', bottom: '#23232c' };
+
+/* ================= PARTICLES / SNOW ================= */
+function burst(x, y, type, n) {
+  for (let i = 0; i < n; i++) {
+    particles.push({ x, y, vx: rand(-46, 46), vy: rand(-95, -25), life: rand(0.6, 1.1), t: 0, type, size: rand(4, 8) });
+  }
+}
+function drawHeart(c, x, y, s, color, alpha) {
+  c.save(); c.globalAlpha = alpha; c.fillStyle = color; c.translate(x, y); c.scale(s / 10, s / 10);
+  c.beginPath(); c.moveTo(0, 3);
+  c.bezierCurveTo(-6, -3, -3, -8, 0, -4.5);
+  c.bezierCurveTo(3, -8, 6, -3, 0, 3); c.fill(); c.restore();
+}
+let snows = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), r: rand(1, 2.6), s: rand(6, 16), ph: rand(0, 6) }));
+
+/* ================= SCENE ================= */
+function drawScene(dt) {
+  ctx.save();
+  if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+  // 空
+  const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+  sky.addColorStop(0, '#060a24'); sky.addColorStop(0.6, '#14224e'); sky.addColorStop(1, '#27397a');
+  ctx.fillStyle = sky; ctx.fillRect(-10, -10, W + 20, groundY + 10);
+  // 月
+  const mx = W * 0.82, my = H * 0.13;
+  const mg = ctx.createRadialGradient(mx, my, 0, mx, my, 60);
+  mg.addColorStop(0, 'rgba(240,246,255,0.9)'); mg.addColorStop(0.25, 'rgba(200,220,255,0.35)'); mg.addColorStop(1, 'rgba(200,220,255,0)');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, 60, 0, 7); ctx.fill();
+  ctx.fillStyle = '#f4f8ff'; ctx.beginPath(); ctx.arc(mx, my, 17, 0, 7); ctx.fill();
+  // 建物シルエット（パララックス）
+  ctx.fillStyle = '#0a1030';
+  const bw = 92, off = (scrollX * 0.3) % bw;
+  for (let i = -1; i < W / bw + 1; i++) {
+    const bx = i * bw - off, bh = 60 + hash(i + Math.floor(scrollX * 0.3 / bw)) * 110;
+    ctx.fillRect(bx, groundY - bh, bw - 10, bh);
+    ctx.fillStyle = 'rgba(255,205,110,0.5)';
+    for (let wI = 0; wI < 4; wI++) {
+      if (hash(i * 7 + wI * 13) > 0.45) ctx.fillRect(bx + 10 + hash(i + wI) * 58, groundY - bh + 12 + wI * 26, 5, 7);
+    }
+    ctx.fillStyle = '#0a1030';
+  }
+  // 地面
+  const gr = ctx.createLinearGradient(0, groundY, 0, H);
+  gr.addColorStop(0, '#232c56'); gr.addColorStop(0.25, '#171f42'); gr.addColorStop(1, '#0a0f2a');
+  ctx.fillStyle = gr; ctx.fillRect(-10, groundY, W + 20, H - groundY + 10);
+  ctx.fillStyle = 'rgba(150,190,255,0.20)'; ctx.fillRect(-10, groundY, W + 20, 3);
+  // 木と光の反射
+  const tw = 170, toff = scrollX % tw;
+  for (let i = -1; i < W / tw + 1; i++) {
+    const tx = i * tw - toff;
+    const th = Math.min(300, H * 0.52), sc = th / 300;
+    ctx.save();
+    const rg = ctx.createRadialGradient(tx + 110 * sc, groundY + 8, 0, tx + 110 * sc, groundY + 8, 90 * sc);
+    rg.addColorStop(0, 'rgba(130,180,255,0.20)'); rg.addColorStop(1, 'rgba(130,180,255,0)');
+    ctx.fillStyle = rg; ctx.fillRect(tx, groundY - 4, 220 * sc, 60);
+    ctx.translate(tx, groundY - th + 6); ctx.scale(sc, sc);
+    ctx.drawImage(treeSprite, 0, 0);
+    ctx.restore();
+  }
+  // 通行人（奥）
+  for (const p of passers) drawPerson(ctx, { x: p.x, y: groundY + 14, h: p.h, look: p.look, expr: 'normal', phase: p.phase, dark: true });
+  // 彼女たち
+  for (const g of girls) {
+    drawPerson(ctx, { x: g.x, y: groundY + 26, h: g.h, look: g.look, expr: g.expr, phase: g.phase });
+    if (!coachDone && state === 'play' && g === girls[0]) { // 最初の子に光る輪
+      ctx.strokeStyle = `rgba(255,217,77,${0.55 + Math.sin(elapsed * 5) * 0.3})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(g.x, groundY + 28, 40, 10, 0, 0, 7); ctx.stroke();
+    }
+  }
+  // 主人公
+  drawPerson(ctx, { x: W * 0.20, y: groundY + 26, h: Math.min(168, H * 0.315), look: HERO_LOOK, hero: true, expr: state === 'encounter' ? 'smile' : 'normal', phase: elapsed * 7 });
+  // パーティクル
+  for (const p of particles) {
+    const a = 1 - p.t / p.life;
+    if (p.type === 'heart') drawHeart(ctx, p.x, p.y, p.size, '#ff7daf', a);
+    else { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#ffe98a'; ctx.translate(p.x, p.y); ctx.rotate(p.t * 3); ctx.fillRect(-p.size / 2, -1, p.size, 2); ctx.fillRect(-1, -p.size / 2, 2, p.size); ctx.restore(); }
+  }
+  // 雪
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  for (const s of snows) {
+    const sx = ((s.x * W + Math.sin(elapsed * 0.7 + s.ph) * 14) % W + W) % W;
+    const sy = ((s.y * H + elapsed * s.s) % (H + 10)) - 5;
+    ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, 7); ctx.fill();
+  }
+  // 色付き光（左上）＋ビネット
+  const lg = ctx.createRadialGradient(W * 0.12, -H * 0.1, 0, W * 0.12, -H * 0.1, W * 1.05);
+  lg.addColorStop(0, 'rgba(150,190,255,0.13)'); lg.addColorStop(1, 'rgba(150,190,255,0)');
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+  const vg = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.35, W / 2, H * 0.5, H * 0.95);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,4,16,0.42)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+/* ================= UPDATE ================= */
+function spawnGirl() {
+  const type = pick(Object.keys(TYPES));
+  girls.push({
+    x: W + 50, type, firstStars: pick(FIRST_STARS),
+    look: pick(GIRL_LOOKS), name: pick(NAMES), hint: pick(TYPES[type].hints),
+    h: Math.min(160, H * 0.30) * rand(0.94, 1.03), phase: rand(0, 6), expr: 'normal', mode: 'walk',
+  });
+}
+function spawnPasser() {
+  passers.push({ x: W + 40, look: pick(GIRL_LOOKS), h: Math.min(150, H * 0.28), phase: rand(0, 6), hero: Math.random() < 0.5 });
+}
+function update(dt) {
+  if (freeze > 0) { freeze -= dt; return; }
+  if (state === 'title' || state === 'play') {
+    scrollX += 55 * dt;
+    spawnTimer -= dt * 1000;
+    if (spawnTimer <= 0) {
+      if (girls.length < CONFIG.maxGirls) spawnGirl();
+      spawnTimer = rand(CONFIG.spawnEvery[0], CONFIG.spawnEvery[1]);
+    }
+    if (Math.random() < dt * 0.25 && passers.length < 2) spawnPasser();
+  }
+  for (const g of girls) {
+    g.phase += dt * 6;
+    if (g.mode === 'walk') g.x -= 46 * dt;
+    else if (g.mode === 'won') { g.x += 95 * dt; if (Math.random() < dt * 6) burst(g.x, groundY - g.h * 0.8, 'heart', 1); }
+    else if (g.mode === 'left') g.x -= 105 * dt;
+  }
+  girls = girls.filter(g => g.x > -70 && g.x < W + 90);
+  for (const p of passers) { p.phase += dt * 6.4; p.x -= 74 * dt; }
+  passers = passers.filter(p => p.x > -60);
+  for (const p of particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt; }
+  particles = particles.filter(p => p.t < p.life);
+  if (shake > 0) shake = Math.max(0, shake - dt * 26);
+  if (state === 'play' || state === 'encounter') {
+    timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft = 0; finishGame(); }
+  }
+}
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+  lastTs = ts; elapsed += dt;
+  update(dt);
+  drawScene(dt);
+  // HUD
+  if (state === 'play' || state === 'encounter') {
+    $('timerBar').style.width = (timeLeft / CONFIG.timeLimit * 100) + '%';
+    $('timerBar').classList.toggle('low', timeLeft <= 10);
+    $('timeNum').textContent = Math.ceil(timeLeft);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+<script>
+/* ================= ENCOUNTER FLOW ================= */
+const pctx = $('portrait').getContext('2d');
+function drawPortrait(expr) {
+  if (!enc) return;
+  pctx.clearRect(0, 0, 208, 256);
+  const gr = pctx.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#1d2a58'); gr.addColorStop(1, '#0c1332');
+  pctx.fillStyle = gr; pctx.fillRect(0, 0, 208, 256);
+  for (let i = 0; i < 16; i++) {
+    const x = hash(i * 3 + 1) * 208, y = hash(i * 7 + 2) * 150, r = 3 + hash(i) * 7;
+    const rg = pctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
+    rg.addColorStop(0, 'rgba(160,205,255,0.8)'); rg.addColorStop(1, 'rgba(160,205,255,0)');
+    pctx.fillStyle = rg; pctx.beginPath(); pctx.arc(x, y, r * 2.4, 0, 7); pctx.fill();
+  }
+  drawPerson(pctx, { x: 104, y: 250, h: 218, look: enc.girl.look, expr, phase: 0 });
+}
+function setDialogue(who, text, isHer) {
+  const d = $('dialogue');
+  d.classList.toggle('her', !!isHer);
+  d.querySelector('.who').textContent = who;
+  $('dialogueText').textContent = text;
+}
+function updateStars(animateDelta) {
+  $('starFill').style.width = (enc.stars / CONFIG.starMax * 100) + '%';
+  $('starNum').textContent = '★' + enc.stars.toFixed(1);
+  if (animateDelta !== undefined && animateDelta !== 0) {
+    const pop = $('deltaPop');
+    pop.textContent = (animateDelta > 0 ? '+' : '') + animateDelta.toFixed(1) + '★';
+    pop.classList.toggle('neg', animateDelta < 0);
+    pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show');
+  }
+}
+function updateTurnDots() {
+  const wrap = $('turnDots'); wrap.innerHTML = '';
+  for (let i = 0; i < CONFIG.turns; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < enc.turn ? ' done' : i === enc.turn ? ' now' : '');
+    wrap.appendChild(d);
+  }
+  const s = document.createElement('span');
+  s.textContent = `ターン ${Math.min(enc.turn + 1, CONFIG.turns)}/${CONFIG.turns} ・ ${STAGES[Math.min(enc.turn, 2)].name}`;
+  wrap.appendChild(s);
+}
+function renderChoices() {
+  const stage = STAGES[enc.turn];
+  const bestStyle = Object.keys(DELTA).reduce((a, b) => DELTA[a][enc.girl.type] > DELTA[b][enc.girl.type] ? a : b);
+  const others = shuffle(stage.choices.filter(c => c.style !== bestStyle)).slice(0, 2);
+  const list = shuffle([stage.choices.find(c => c.style === bestStyle), ...others]);
+  const wrap = $('choices'); wrap.innerHTML = '';
+  for (const ch of list) {
+    const b = document.createElement('button');
+    b.className = 'choice-btn'; b.textContent = ch.text;
+    b.addEventListener('click', () => choose(ch, b));
+    wrap.appendChild(b);
+  }
+  updateTurnDots();
+}
+function startEncounter(girl) {
+  state = 'encounter';
+  girl.mode = 'talk'; girl.expr = 'normal';
+  enc = { girl, turn: 0, stars: girl.firstStars, busy: false };
+  encounters++;
+  if (!coachDone) { coachDone = true; $('coach').classList.remove('on'); }
+  $('encName').textContent = girl.name;
+  $('encHint').textContent = girl.hint;
+  drawPortrait('normal');
+  updateStars();
+  setDialogue('彼女', pick(REACT.open), true);
+  renderChoices();
+  $('encounter').classList.add('on');
+  sfx('tap');
+}
+function choose(ch, btn) {
+  if (!enc || enc.busy) return;
+  enc.busy = true;
+  document.querySelectorAll('.choice-btn').forEach(b => { b.disabled = true; });
+  btn.classList.add('picked');
+  sfx('pick');
+  setDialogue('あなた', ch.text, false);
+  setTimeout(() => {
+    if (!enc) return;
+    const delta = DELTA[ch.style][enc.girl.type];
+    enc.stars = Math.max(0, Math.min(CONFIG.starMax, enc.stars + delta));
+    const tier = delta >= 1.5 ? 'great' : delta > 0 ? 'good' : 'bad';
+    const line = tier === 'great' ? pick(REACT.great[enc.girl.type]) : pick(REACT[tier]);
+    enc.girl.expr = tier === 'bad' ? 'awkward' : 'smile';
+    drawPortrait(enc.girl.expr);
+    updateStars(delta);
+    setDialogue('彼女', line, true);
+    if (tier === 'great') { sfx('great'); freeze = 0.09; burst(enc.girl.x, groundY - enc.girl.h * 0.75, 'heart', 7); burst(enc.girl.x, groundY - enc.girl.h * 0.6, 'spark', 5); }
+    else if (tier === 'good') { sfx('good'); burst(enc.girl.x, groundY - enc.girl.h * 0.75, 'heart', 3); }
+    else { sfx('bad'); shake = 3; }
+    setTimeout(() => {
+      if (!enc) return;
+      if (enc.stars >= CONFIG.starMax) return winEncounter();
+      enc.turn++;
+      if (enc.turn >= CONFIG.turns) return loseEncounter();
+      enc.busy = false;
+      setDialogue('—', enc.turn === 1 ? '会話が始まった。次はどうする？' : 'ラストチャンス。仕上げの一手を！', false);
+      renderChoices();
+    }, CONFIG.reactMs);
+  }, 620);
+}
+function closeEncounter() {
+  $('encounter').classList.remove('on');
+  enc = null;
+  if (state === 'encounter') state = 'play';
+}
+function winEncounter() {
+  const g = enc.girl;
+  sfx('win');
+  score++; combo++; maxCombo = Math.max(maxCombo, combo);
+  $('scoreNum').textContent = score;
+  $('comboNum').textContent = combo;
+  $('comboChip').classList.toggle('on', combo >= 2);
+  setDialogue('彼女', pick(REACT.win), true);
+  drawPortrait('smile');
+  burst(g.x, groundY - g.h * 0.8, 'heart', 12); burst(g.x, groundY - g.h * 0.5, 'spark', 8);
+  freeze = 0.12;
+  const b = $('banner');
+  b.textContent = '連絡先ゲット！';
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  $('choices').innerHTML = '';
+  g.mode = 'won'; g.expr = 'smile';
+  setTimeout(closeEncounter, 1350);
+}
+function loseEncounter() {
+  const g = enc.girl;
+  sfx('lose');
+  combo = 0; $('comboChip').classList.remove('on');
+  setDialogue('彼女', pick(REACT.lose), true);
+  drawPortrait('awkward');
+  $('choices').innerHTML = '';
+  g.mode = 'left'; g.expr = 'awkward';
+  setTimeout(closeEncounter, 1250);
+}
+
+/* ================= GAME FLOW ================= */
+function startGame() {
+  score = 0; combo = 0; maxCombo = 0; encounters = 0;
+  timeLeft = CONFIG.timeLimit; girls = []; passers = []; particles = [];
+  spawnTimer = 500; enc = null; coachDone = false;
+  $('scoreNum').textContent = '0';
+  $('comboChip').classList.remove('on');
+  $('encounter').classList.remove('on');
+  $('titleScreen').classList.add('hidden');
+  $('resultScreen').classList.add('hidden');
+  $('hud').classList.add('on');
+  $('coach').classList.add('on');
+  state = 'play';
+  sfx('start');
+}
+function finishGame() {
+  if (state === 'result') return;
+  state = 'result';
+  $('encounter').classList.remove('on');
+  enc = null;
+  $('hud').classList.remove('on');
+  $('coach').classList.remove('on');
+  const prevBest = best;
+  if (score > best) { best = score; try { localStorage.setItem('illuminanpa_best', String(best)); } catch (e) {} }
+  $('finalScore').textContent = score;
+  $('finalCombo').textContent = maxCombo;
+  $('finalBest').textContent = best;
+  $('newRecord').textContent = (score > prevBest && score > 0) ? '★ ベスト更新！' : '';
+  $('resultScreen').classList.remove('hidden');
+  if (score >= 3) sfx('win'); else sfx('start');
+}
+function showTitle() {
+  state = 'title';
+  $('resultScreen').classList.add('hidden');
+  $('hud').classList.remove('on');
+  $('titleScreen').classList.remove('hidden');
+  $('titleBest').textContent = best > 0 ? `ベスト： ${best}人ゲット` : '';
+}
+showTitle();
+
+/* ================= INPUT ================= */
+canvas.addEventListener('pointerdown', e => {
+  ac();
+  if (state !== 'play') return;
+  const x = e.clientX, y = e.clientY;
+  let target = null, bestDx = 1e9;
+  for (const g of girls) {
+    if (g.mode !== 'walk') continue;
+    const dx = Math.abs(x - g.x), top = groundY + 26 - g.h;
+    if (dx < 52 && y > top - 14 && y < groundY + 40 && dx < bestDx) { target = g; bestDx = dx; }
+  }
+  if (target) startEncounter(target);
+});
+function spawnRipple(btn, clientX, clientY) {
+  const r = btn.getBoundingClientRect();
+  const s = document.createElement('span');
+  const size = Math.max(r.width, r.height);
+  s.className = 'ripple';
+  s.style.width = s.style.height = size + 'px';
+  s.style.left = (clientX - r.left - size / 2) + 'px';
+  s.style.top = (clientY - r.top - size / 2) + 'px';
+  btn.appendChild(s);
+  setTimeout(() => s.remove(), 600);
+}
+function addRipple(btn) {
+  btn.addEventListener('pointerdown', e => spawnRipple(btn, e.clientX, e.clientY));
+}
+document.querySelectorAll('.big-btn, .sub-btn').forEach(addRipple);
+$('choices').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.choice-btn');
+  if (b && !b.disabled) spawnRipple(b, e.clientX, e.clientY);
+});
+$('startBtn').addEventListener('click', () => { ac(); startGame(); });
+$('retryBtn').addEventListener('click', () => { ac(); startGame(); });
+$('toTitleBtn').addEventListener('click', () => { ac(); showTitle(); });
+$('muteBtn').addEventListener('click', () => {
+  muted = !muted;
+  $('muteBtn').textContent = muted ? '✕' : '♪';
+  $('muteBtn').style.opacity = muted ? 0.55 : 1;
+  if (!muted) sfx('tap');
+});
+document.addEventListener('pointerdown', () => ac(), { once: true });
+</script>
+</body>
+</html>
