@@ -7,67 +7,70 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#dfe5e8;color:#000}
+:root{--ink:#111418;--accent:#06c167;--accent-d:#05a657;--line:#e2e7eb;--mut:#5f6b72;--chip:#f0f3f5;--sh-float:0 1px 2px rgba(16,24,40,.08),0 4px 14px rgba(16,24,40,.14)}
+html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#dfe5e8;color:var(--ink)}
 #app{display:flex;flex-direction:column;height:100dvh}
 #mapWrap{flex:1 1 auto;position:relative;min-height:46dvh}
 #map{position:absolute;inset:0;z-index:1}
 .floatTop{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;z-index:1000;pointer-events:none}
-.circleBtn{pointer-events:auto;width:42px;height:42px;border-radius:50%;background:#fff;border:0;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer}
-.pillBtn{pointer-events:auto;background:#fff;border:0;border-radius:999px;padding:0 16px;height:42px;font-size:14px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer}
-.locBtn{position:absolute;right:12px;bottom:14px;z-index:1000;width:46px;height:46px;border-radius:50%;background:#fff;border:0;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
-#sheet{background:#fff;border-radius:22px 22px 0 0;margin-top:-20px;z-index:1100;position:relative;padding:4px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px rgba(0,0,0,.22);flex:none}
+.circleBtn{pointer-events:auto;width:42px;height:42px;border-radius:50%;background:#fff;border:0;font-size:18px;box-shadow:var(--sh-float);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+.pillBtn{pointer-events:auto;background:#fff;border:0;border-radius:999px;padding:0 16px;height:42px;font-size:14px;font-weight:600;box-shadow:var(--sh-float);cursor:pointer;color:var(--ink)}
+.locBtn{position:absolute;right:12px;bottom:14px;z-index:1000;width:46px;height:46px;border-radius:50%;background:#fff;border:0;box-shadow:var(--sh-float);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+#sheet{background:#fff;border-radius:22px 22px 0 0;margin-top:-20px;z-index:1100;position:relative;padding:4px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 rgba(17,20,24,.04),0 -10px 28px rgba(16,24,40,.14);flex:none}
 .handle{width:44px;height:5px;border-radius:99px;background:#d7dde1;margin:4px auto 8px}
 #statusTitle{font-size:19px;font-weight:800;line-height:1.35}
-#etaLine{color:#5f6b72;font-size:14px;margin-top:2px}
-#banner{font-size:12px;color:#3c474e;line-height:1.5;margin-top:4px}
-#banner b{color:#000}
+#etaLine{color:var(--mut);font-size:14px;margin-top:2px}
+#banner{font-size:12.5px;color:#3c474e;line-height:1.55;margin-top:4px}
+#banner b{color:var(--ink)}
 .segs{display:flex;gap:5px;margin:8px 0 2px}
 .segs i{flex:1;height:4px;border-radius:99px;background:#e3e8eb}
-.segs i.on{background:#a67c00}
+.segs i.on{background:var(--ink)}
 .rider-marker{background:none;border:none}
 .rider-rot{width:40px;height:40px;transition:transform .12s linear;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .rider-rot svg{display:block}
-.detailCard{border:1.5px solid #dfe4e8;border-radius:16px;padding:10px 12px;margin-top:10px}
-.detailHead{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;font-weight:700}
+.detailCard{border:1.5px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:10px}
+.detailHead{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;font-weight:700;cursor:pointer}
 .detailHead span{color:#8a959c;font-size:18px}
-#etaLine{text-align:center}
-#statusTitle{font-size:19px}
 #hud{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.chip{background:#eef4f7;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
+.chip{background:var(--chip);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 #sheet button{border:0;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;background:#e7edf1;color:#000;cursor:pointer}
 button.act{border:0;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;background:#e7edf1;color:#000;cursor:pointer}
-button.primary{background:#06c167!important;color:#fff}
-button.blue{background:#1668e3!important;color:#fff}
+button.primary{background:var(--ink)!important;color:#fff}
+button.blue{background:var(--ink)!important;color:#fff}
+#shareBtn{background:#e7edf1!important;color:var(--ink)}
 button.act:active{transform:scale(.97)}
 button.act:disabled{opacity:.45}
 select{font-size:16px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;max-width:52vw;background:#fff}
-.small{font-size:11px;color:#5a6b78;line-height:1.5}
-.sig-dot{border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)}
+.small{font-size:12px;color:#5a6b78;line-height:1.55}
 .pin-modal{position:fixed;inset:0;background:rgba(10,20,30,.55);display:none;align-items:center;justify-content:center;z-index:3000;padding:16px}
 .pin-box{background:#fff;border-radius:16px;padding:20px;width:min(92vw,360px);text-align:center}
 .pin-box h2{margin:0 0 6px;font-size:19px}
 .pin-opts{display:flex;gap:8px;justify-content:center;margin-top:14px}
-.pin-opts button{font-size:20px;letter-spacing:2px;padding:12px 14px;background:#1668e3;color:#fff;border:0;border-radius:10px;font-weight:800;cursor:pointer}
-.rider-icon,.shop-icon,.goal-icon{background:none;border:none}
-.rider-icon div,.shop-icon div,.goal-icon div{font-size:30px;text-shadow:0 1px 5px rgba(0,0,0,.55)}
+.pin-opts button{font-size:20px;letter-spacing:2px;padding:12px 14px;background:var(--ink);color:#fff;border:0;border-radius:12px;font-weight:800;cursor:pointer}
 #toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(0,0,0,.88);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:700;z-index:2500;display:none;white-space:nowrap}
 .maplibregl-ctrl-attrib{font-size:8px!important}.maplibregl-canvas{outline:none}
 /* 読み込み中のスケルトン（実レイアウトと同じ大きさで跳ねない）＆結果画面のベスト表示 */
 .skel{display:inline-block;height:11px;border-radius:6px;background:linear-gradient(90deg,#e6ecef 25%,#f4f8fa 50%,#e6ecef 75%);background-size:200% 100%;animation:skelMove 1.1s linear infinite;vertical-align:-1px}
 @keyframes skelMove{to{background-position:-200% 0}}
-#resBest{font-size:12.5px;font-weight:800;color:#8a5a00;background:#fdf3d7;border-radius:999px;padding:3px 10px;display:none;margin-top:8px}
-#waitPill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:1200;background:#ef4444;color:#fff;font-size:19px;font-weight:800;padding:10px 20px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none;white-space:nowrap}
+#resBest{font-size:12.5px;font-weight:700;color:var(--ink);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 10px;display:none;margin-top:8px}
+#resEarnBig{font-size:36px;font-weight:800;letter-spacing:-.5px;line-height:1.15;margin:4px 0 2px}
+#resRank{display:inline-block;font-size:12px;font-weight:700;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin-top:6px}
+#waitPill{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:1200;background:var(--ink);color:#fff;font-size:17px;font-weight:800;padding:10px 18px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none;white-space:nowrap;align-items:center;gap:9px}
+.wpDot{width:11px;height:11px;border-radius:50%;background:#ef4444;flex:none;animation:wpPulse 1s ease-in-out infinite}
+@keyframes wpPulse{0%,100%{opacity:1}50%{opacity:.35}}
 #speedBtn{position:absolute;right:10px;top:calc(64px + env(safe-area-inset-top));z-index:1000}
 #runControls{display:none;gap:8px;margin-top:10px;align-items:stretch}
 .pedalBtn{flex:1;border:0;border-radius:16px;padding:16px 6px;font-size:16px;font-weight:800;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;color:#fff}
-#pedalBtn{background:#06c167}
-#brakeBtn{background:#f59e0b}
+#pedalBtn{background:var(--accent)}
+#brakeBtn{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px #cfd8de}
 .pedalBtn.on{filter:brightness(.8);transform:scale(.96)}
 #nextSig{font-size:15px;font-weight:800;margin-top:6px;display:none}
 #goBtn{flex:1 1 100%;padding:15px 16px;font-size:17px}
-.detailHead{cursor:pointer}
-.sig-dot{border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5)}
+.sig-dot{border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(16,24,40,.45)}
+.sigDotIn{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:6px;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.12)}
+#hud,#etaLine,#resBody,.chip,#nextSig{font-variant-numeric:tabular-nums}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* ==== ポリッシュ（TIPS適用：ボタンの名前付き反応・ジュース・導線） ==== */
 button{transition:transform .12s ease-out,filter .15s ease,background-color .15s ease,opacity .15s ease}
 .circleBtn,.pillBtn,#sheet button,.pin-box .row button{position:relative;overflow:hidden}
@@ -111,16 +114,16 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
   <div id="mapWrap">
     <div id="map"></div>
     <div class="floatTop">
-      <button class="circleBtn" id="backBtn" aria-label="戻る">✕</button>
+      <button class="circleBtn" id="backBtn" aria-label="戻る"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       <div style="display:flex;gap:8px">
-        <button class="pillBtn" id="helpBtn">？ ヘルプ</button>
-        <button class="circleBtn" id="bgmBtn" aria-label="BGMオン・オフ">🔇</button>
+        <button class="pillBtn" id="helpBtn">? ヘルプ</button>
+        <button class="circleBtn" id="bgmBtn" aria-label="BGMオン・オフ"></button>
       </div>
     </div>
-    <button class="locBtn" id="locBtn" aria-label="現在地">◎</button>
-    <button class="pillBtn" id="speedBtn">⏩ 1倍速</button>
-    <div id="waitPill">🚦 信号待ち</div>
-    <div id="coachHint">👆 地図をタップして経由地を置こう</div>
+    <button class="locBtn" id="locBtn" aria-label="現在地"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
+    <button class="pillBtn" id="speedBtn">1倍速</button>
+    <div id="waitPill"><span class="wpDot"></span>信号待ち</div>
+    <div id="coachHint">地図をタップして経由地を置こう</div>
   </div>
   <div id="sheet">
     <div class="handle"></div>
@@ -133,13 +136,13 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
     <div id="hud">
       <span class="chip" id="hudMoney">売上 ¥0</span>
       <span class="chip" id="hudCount">配達 0件</span>
-      <span class="chip" id="hudStreak" style="display:none">🔥 連続0件</span>
+      <span class="chip" id="hudStreak" style="display:none">連続0件</span>
       <span class="chip" id="hudPhase">準備中</span>
       <span class="chip" id="hudTimer"></span>
     </div>
     <div id="runControls">
-      <button class="pedalBtn" id="pedalBtn">🚴 こぐ（長押し）</button>
-      <button class="pedalBtn" id="brakeBtn">✋ ブレーキ（長押し）</button>
+      <button class="pedalBtn" id="pedalBtn">こぐ（長押し）</button>
+      <button class="pedalBtn" id="brakeBtn">ブレーキ（長押し）</button>
       <button class="act" id="rerouteClearBtn">目的地へ直行</button>
     </div>
     <div class="detailCard">
@@ -147,8 +150,8 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
       <div id="detailBody">
     <div class="row" id="setupRow">
       <select id="areaSel">
-        <option value="photo">📸 写真の場所（山形・小立）</option>
-        <option value="loc">📍 現在地で遊ぶ</option>
+        <option value="photo">写真の場所（山形・小立）</option>
+        <option value="loc">現在地で遊ぶ</option>
         <option value="yamagata">山形駅（写真のあたり）</option>
         <option value="tokyo">東京駅</option>
         <option value="sendai">仙台駅</option>
@@ -182,9 +185,9 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
 
 <div class="pin-modal" id="pinModal">
   <div class="pin-box">
-    <h2>📦 到着！番号を「伝える」</h2>
+    <h2>到着！番号を「伝える」</h2>
     <div class="small">お届け先で、注文票の配達用暗証番号を打ち込んで伝えてください（覚える必要はありません）</div>
-    <div style="background:#1668e3;color:#fff;border-radius:10px;padding:10px;margin-top:12px;font-weight:700">配達用暗証番号を伝える <span id="pinShow" style="letter-spacing:4px;font-size:19px"></span></div>
+    <div style="background:var(--ink);color:#fff;border-radius:12px;padding:10px;margin-top:12px;font-weight:700">配達用暗証番号を伝える <span id="pinShow" style="letter-spacing:4px;font-size:19px"></span></div>
     <div id="pinEntry" style="display:flex;gap:6px;justify-content:center;margin-top:14px"></div>
     <div id="pinPad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px"></div>
     <div class="small" id="pinMsg" style="margin-top:10px"></div>
@@ -194,6 +197,8 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
 <div class="pin-modal" id="resultModal">
   <div class="pin-box">
     <h2 id="resTitle">結果</h2>
+    <div id="resEarnBig">¥0</div>
+    <div><span id="resRank"></span></div>
     <div id="resBody" style="font-size:14px;line-height:1.7"></div>
     <div><span id="resBest"></span></div>
     <div class="row" style="justify-content:center;margin-top:14px">
@@ -236,12 +241,12 @@ function addCustomLayers(){
     let labelId=null;
     for(const l of map.getStyle().layers){ if(l.type==='symbol'&&l.layout&&l.layout['text-field']){ labelId=l.id; break; } }
     try{ map.addLayer({id:'bldg-3d', source:'openmaptiles', 'source-layer':'building', type:'fill-extrusion', minzoom:14,
-      paint:{'fill-extrusion-color':'#e3e6e8','fill-extrusion-height':['coalesce',['get','render_height'],8],
+      paint:{'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],8],0,'#eef1f3',18,'#e2e7ea',45,'#d3dade'],'fill-extrusion-height':['coalesce',['get','render_height'],8],
              'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':0.92}}, labelId||undefined); }catch(e){}
   }
   if(!map.getSource('route')){ map.addSource('route',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'route-line',type:'line',source:'route',paint:{'line-color':'#111111','line-width':5,'line-opacity':0.9},layout:{'line-cap':'round','line-join':'round'}}); }
   if(!map.getSource('wps')){ map.addSource('wps',{type:'geojson',data:wpGeo([])}); map.addLayer({id:'wps-dot',type:'circle',source:'wps',paint:{'circle-radius':6,'circle-color':'#ffffff','circle-stroke-color':'#111111','circle-stroke-width':2.5}}); }
-  if(!map.getSource('pickup')){ map.addSource('pickup',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'pickup-line',type:'line',source:'pickup',paint:{'line-color':'#1668e3','line-width':3,'line-opacity':0.85,'line-dasharray':[1.6,1.2]},layout:{'line-cap':'round','line-join':'round'}}); }
+  if(!map.getSource('pickup')){ map.addSource('pickup',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'pickup-line',type:'line',source:'pickup',paint:{'line-color':'#06c167','line-width':3,'line-opacity':0.85,'line-dasharray':[1.6,1.2]},layout:{'line-cap':'round','line-join':'round'}}); }
   redrawLines();
 }
 function wpGeo(pts){ return {type:'FeatureCollection',features:(pts||[]).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:toLL(p)}}))}; }
@@ -261,6 +266,11 @@ document.getElementById('locBtn').onclick=()=>{ if(riderPos) viewAt(riderPos,17)
 document.getElementById('helpBtn').onclick=()=>{document.getElementById('helpModal').style.display='flex';};
 document.getElementById('backBtn').onclick=()=>showToast('ゲームはこのまま続けられます',1600);
 const $=id=>document.getElementById(id);
+// 統一線幅のSVGアイコン（絵文字の代わり。stroke 2 / round cap で揃える）
+const ICON_SND_ON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6.5 9H3v6h3.5L11 19V5z" fill="currentColor" stroke="none"/><path d="M15 9.5a4 4 0 010 5M17.6 7a7.6 7.6 0 010 10"/></svg>';
+const ICON_SND_OFF='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6.5 9H3v6h3.5L11 19V5z" fill="currentColor" stroke="none"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>';
+const ICON_FF='<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-2px;margin-right:5px"><path d="M4 5.5v13l8-6.5zM12 5.5v13l8-6.5z"/></svg>';
+function setSpeedBtn(){ $('speedBtn').innerHTML=ICON_FF+gameSpeed+'倍速'; }
 const banner=$('banner'), toast=$('toast');
 
 function setStatus(title,etaMin,seg,pinShow,note,etaPrefix){
@@ -331,13 +341,13 @@ let bestMoney=0, bestCount=0; // セッション内のベスト（累計売上�
 let markers=[];
 
 function clearMarkers(){for(const m of markers) m.remove(); markers=[]; for(const s of signals) if(s.marker) s.marker.remove(); signals=[];}
-function pinMarker(ll,emoji){const el=document.createElement('div'); el.style.cssText='width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#5f6a72;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center'; el.innerHTML=`<span style="transform:rotate(45deg);font-size:16px">${emoji}</span>`; const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
+function pinMarker(ll){const el=document.createElement('div'); el.style.cssText='width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#111418;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center'; el.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(45deg)"><path d="M5.5 8h13l-1.2 12.5H6.7L5.5 8z"/><path d="M8.8 10.5V6.8a3.2 3.2 0 016.4 0v3.7"/></svg>'; const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
 let etaBubbleEl=null, etaBubbleMin=-1;
 function goalMarker(ll){
   const el=document.createElement('div'); el.style.cssText='display:flex;flex-direction:column;align-items:center';
   etaBubbleEl=document.createElement('div'); etaBubbleEl.style.cssText='background:#fff;font-weight:800;font-size:15px;padding:7px 12px;box-shadow:0 2px 7px rgba(0,0,0,.3);margin-bottom:5px;white-space:nowrap'; etaBubbleEl.textContent='―分後に到着';
   const pin=document.createElement('div'); pin.style.cssText='width:26px;height:26px;border-radius:50%;background:#111;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center';
-  pin.innerHTML='<span style="width:11px;height:11px;border-radius:50%;background:#1a73e8;display:block"></span>';
+  pin.innerHTML='<span style="width:11px;height:11px;border-radius:50%;background:#06c167;display:block"></span>';
   el.appendChild(etaBubbleEl); el.appendChild(pin);
   const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;
 }
@@ -432,12 +442,12 @@ async function loadArea(c){
   const near=shops.slice(0,3).map(x=>x.name).join('・');
   if(realShops===0&&realGoals===0){
     // 空状態／エラー：実データが1件も取れなかった（通信失敗・対象外エリア等）。理由と次の手（再試行）を出す
-    banner.innerHTML=`⚠ 周辺データが取得できませんでした（通信エラーの可能性があります）。<br>擬似スポットで遊べますが、実在のお店で遊びたい場合は再試行してください。<button id="retryAreaBtn" class="act blue" style="margin-left:6px;padding:7px 14px;min-height:40px">↻ 再試行する</button>`;
+    banner.innerHTML=`周辺データが取得できませんでした（通信エラーの可能性があります）。<br>擬似スポットで遊べますが、実在のお店で遊びたい場合は再試行してください。<button id="retryAreaBtn" class="act blue" style="margin-left:6px;padding:7px 14px;min-height:40px">↻ 再試行する</button>`;
     const rb=$('retryAreaBtn'); if(rb) rb.onclick=()=>{ window._areaLoading=false; loadArea(lastAreaCenter||c); };
   } else {
     banner.innerHTML=`読み込み完了（実データ）：お店 <b>${realShops}件</b>／届け先 <b>${realGoals}件</b>／信号 <b>${realSigs}件</b>${sigFallback?'（信号の一部は擬似配置）':''}<br>近くのお店：${near} など`;
   }
-  $('setupRow').innerHTML='<button id="startBtn" class="primary ctaPulse" style="flex:1">📦 注文を受ける</button><button id="reAreaBtn">エリアを変える</button>';
+  $('setupRow').innerHTML='<button id="startBtn" class="primary ctaPulse" style="flex:1">注文を受ける</button><button id="reAreaBtn">エリアを変える</button>';
   $('setupRow').style.display='flex';
   $('startBtn').onclick=startOrder;
   $('reAreaBtn').onclick=()=>location.reload();
@@ -458,7 +468,7 @@ function startOrder(){
   pin=String(Math.floor(1000+Math.random()*9000));
   route=[]; roadPts=null; travelDist=0; waitedSec=0;
   for(const m of markers) m.remove(); markers=[];
-  pinMarker(shop.ll,'🛍');
+  pinMarker(shop.ll);
   goalMarker(goal.ll);
   if(rider) rider.remove();
   // ライダーはお店とは別の場所からスタートし、商品まとめ中の間に実際にお店へ受け取りに行く
@@ -502,7 +512,7 @@ async function computeRoute(){
   if(seq!==routeSeq) return; // 古い結果は捨てる
   roadPts=pts; // nullなら道路ルート未取得（線は引かず経由点ドットのみ。出発時に取り直す）
   drawRoute();
-  if(!pts&&phase==='plan') showToast('⚠ 道路ルートが取得できませんでした。出発時に取り直します',1800);
+  if(!pts&&phase==='plan') showToast('道路ルートが取得できませんでした。出発時に取り直します',1800);
 }
 function routePoints(){ return roadPts&&roadPts.length>1 ? roadPts : [shop.ll, ...route, goal.ll]; }
 let statsCache={key:'',val:null};
@@ -566,7 +576,7 @@ function pickupTick(ts){
   const nt=pickupPath[pickupIdx]; if(nt) setRiderHeading(headingTo(riderPos,nt));
   drawPickup();
   const leftP=hav(riderPos,shop.ll);
-  $('hudPhase').textContent=leftP>20?`🛍 お店へ受け取り中（あと${fmtM(leftP)}）`:'🛍 お店に到着！';
+  $('hudPhase').textContent=leftP>20?`お店へ受け取り中（あと${fmtM(leftP)}）`:'お店に到着！';
   if(pickupIdx>=pickupPath.length||leftP<12){ onPickupArrive(); return; }
   requestAnimationFrame(pickupTick);
 }
@@ -574,7 +584,7 @@ function onPickupArrive(){
   pickupDone=true; riderPos=shop.ll.slice();
   if(rider) rider.setLngLat(toLL(riderPos));
   if(map.getSource('pickup')) map.getSource('pickup').setData(lineGeo([]));
-  showToast('🛍 お店に到着！商品を受け取りました',1600);
+  showToast('お店に到着！商品を受け取りました',1600);
   $('hudPhase').textContent='商品まとめ中＝ルート計画';
   // 出発は「ライダー到着」と「まとめ完了」の遅い方に合わせる
   if(departRequested||Date.now()>=planDeadline) depart();
@@ -600,13 +610,13 @@ function buildWaitPoints(){
 async function depart(){
   if(phase!=='plan'||departing) return; // 二度押し防止
   if(!pickupDone){ // ライダーがまだお店に着いていない場合は、到着を待ってから出発する
-    departRequested=true; $('goBtn').textContent='🛍 受け取り待ち…';
+    departRequested=true; $('goBtn').textContent='受け取り待ち…';
     showToast('ライダーがお店に到着したら出発します',1500); return;
   }
   departing=true;
   $('coachHint').style.display='none';
   if(!roadPts){ // 道路ルートがまだ無いまま直線で出発しないよう、ここで取り直す
-    $('goBtn').disabled=true; $('goBtn').textContent='🛣 ルート計算中…'; // 処理中表示にして即ロック
+    $('goBtn').disabled=true; $('goBtn').textContent='ルート計算中…'; // 処理中表示にして即ロック
     showToast('道路ルートを計算中…',1200);
     const pts=await fetchRoadRoute([shop.ll,...route,goal.ll]);
     if(phase!=='plan'){ departing=false; return; }
@@ -620,7 +630,7 @@ async function depart(){
   if(runPath[1]) setRiderHeading(headingTo(riderPos,runPath[1]));
   $('planRow').style.display='none'; $('runControls').style.display='flex'; $('nextSig').style.display='block'; setDetail(false);
   $('hudPhase').textContent='配達中'; bgmSetIntensity(1);
-  banner.innerHTML=`出発！ <b>${goal.name}</b> へ配達中… 赤信号に当たると止まります。地図タップで回避ルートに変更OK。${departFailed?'<br>⚠ 道路ルートを取得できなかったため、今回は目安の直線ルートです。':''}`;
+  banner.innerHTML=`出発！ <b>${goal.name}</b> へ配達中… 赤信号に当たると止まります。地図タップで回避ルートに変更OK。${departFailed?'<br>道路ルートを取得できなかったため、今回は目安の直線ルートです。':''}`;
   departFailed=false;
   setStatus('お届け先に向かっています…', Math.max(1,Math.round(hav(riderPos,goal.ll)/CONFIG.speed.base/60)+1), 4, false, '信号待ちが短いほど報酬ボーナスアップ！', '順調に配達中・');
   requestAnimationFrame(tick);
@@ -634,8 +644,8 @@ function tick(ts){
   if(now<waitUntil){ // 信号待ち（信号自体は実時刻で青になるのを待つ）
     waitedSec+=dt*gameSpeed;
     const leftW=Math.ceil((waitUntil-now)/1000);
-    $('hudPhase').textContent=`🚦信号待ち 残り${leftW}秒`;
-    const pill=$('waitPill'); pill.textContent=`🚦 信号待ち あと${leftW}秒`; pill.style.display='block';
+    $('hudPhase').textContent=`信号待ち 残り${leftW}秒`;
+    const pill=$('waitPill'); pill.innerHTML=`<span class="wpDot"></span>信号待ち あと${leftW}秒`; pill.style.display='flex';
     bgmSetIntensity(0); // 信号待ちは静かなレイヤーに戻す
     requestAnimationFrame(tick); return;
   }
@@ -651,7 +661,7 @@ function tick(ts){
     // 信号チェック：このセグメントの待ちポイントに近づいたら
     const wp=waitPoints.find(w=>!w.done&&w.seg===runIdx&&hav(riderPos,w.ll)<30);
     if(wp){ wp.done=true; const st=signalState(wp.sig,Date.now()/1000);
-      if(st.color!=='#22c55e'){ waitUntil=Date.now()+st.wait*1000; showToast(`🚦${st.name}信号！ ${st.wait}秒待ち`,1500); break; }
+      if(st.color!=='#22c55e'){ waitUntil=Date.now()+st.wait*1000; showToast(`${st.name}信号！ ${st.wait}秒待ち`,1500); break; }
     }
     const d=hav(riderPos,target);
     if(d<remain){ travelDist+=d; runTravel+=d; riderPos=target.slice(); runIdx++; }
@@ -685,13 +695,13 @@ function arrive(){
 }
 let entered='';
 function renderPinEntry(){
-  $('pinEntry').innerHTML=[0,1,2,3].map(i=>`<span class="pinDigit${entered[i]?' filled':''}" style="width:44px;height:52px;border-radius:8px;background:${entered[i]?'#0d4fae':'#eef2f5'};color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center">${entered[i]||''}</span>`).join('');
+  $('pinEntry').innerHTML=[0,1,2,3].map(i=>`<span class="pinDigit${entered[i]?' filled':''}" style="width:44px;height:52px;border-radius:12px;background:${entered[i]?'#111418':'#eef2f5'};color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center">${entered[i]||''}</span>`).join('');
 }
 function buildPinPad(){
   const pad=$('pinPad'); pad.innerHTML='';
   for(const k of ['1','2','3','4','5','6','7','8','9','','0','⌫']){
     const b=document.createElement('button'); b.textContent=k; b.className='padKey';
-    b.style.cssText='font-size:21px;font-weight:800;padding:13px 0;border:0;border-radius:10px;background:#eef2f5;cursor:pointer';
+    b.style.cssText='font-size:21px;font-weight:800;padding:13px 0;border:0;border-radius:12px;background:#eef2f5;cursor:pointer';
     if(k==='') b.style.visibility='hidden';
     b.onclick=()=>pinKey(k); pad.appendChild(b);
   }
@@ -720,23 +730,24 @@ function completeDelivery(){
   const hm=$('hudMoney'); hm._cv=money-lastEarn; countUp(hm,money,v=>'売上 ¥'+v.toLocaleString(),800); // 売上はカウントアップ＋チップのポップで反映を見せる
   hm.classList.remove('chipPop'); void hm.offsetWidth; hm.classList.add('chipPop');
   $('hudCount').textContent='配達 '+deliveries+'件';
-  const hs=$('hudStreak'); if(streak>=2){ hs.style.display=''; hs.textContent='🔥 連続'+streak+'件'; } else hs.style.display='none';
+  const hs=$('hudStreak'); if(streak>=2){ hs.style.display=''; hs.textContent='連続'+streak+'件'; } else hs.style.display='none';
   $('hudPhase').textContent='配達完了'; setStatus('配達が完了しました', null, 5, false);
   phase='result';
   const isBest=money>bestMoney; bestMoney=Math.max(bestMoney,money); bestCount=Math.max(bestCount,deliveries); // セッションベスト更新判定
   seChime([523.25,659.25,783.99,1046.5], Math.pow(1+CONFIG.streakChimeStep, Math.min(4,Math.max(0,streak-1)))); // 連続配達が続くほど完了チャイムの音程が上がる
-  const rank=deliveries>=5?'🏆 配達レジェンド':deliveries>=3?'⭐ ベテラン配達員':'🔰 見習い配達員';
-  $('resTitle').textContent=waitedSec===0?'🌟 ノーストップ配達！':(streak>=3?`🔥 ${streak}連続配達！`:'🎉 配達完了！');
-  $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br>内訳：基本 ¥${base.toLocaleString()} ／ 時間ボーナス +¥${timeBonus.toLocaleString()} ／ 信号待ち −¥${waitPenalty.toLocaleString()}${streakBonus?` ／ 🔥連続ボーナス +¥${streakBonus.toLocaleString()}`:''}<br>今回の報酬 <b id="resEarn">¥0</b><br>累計：${deliveries}件／¥${money.toLocaleString()}<br>ランク：${rank}`;
+  const rank=deliveries>=5?'配達レジェンド':deliveries>=3?'ベテラン配達員':'見習い配達員';
+  $('resTitle').textContent=waitedSec===0?'ノーストップ配達！':(streak>=3?`${streak}連続配達！`:'配達完了！');
+  $('resRank').textContent='ランク：'+rank;
+  $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br><span style="color:#5f6b72">基本 ¥${base.toLocaleString()} ／ 時間ボーナス +¥${timeBonus.toLocaleString()} ／ 信号待ち −¥${waitPenalty.toLocaleString()}${streakBonus?` ／ 連続ボーナス +¥${streakBonus.toLocaleString()}`:''}</span><br>累計：${deliveries}件／¥${money.toLocaleString()}`;
   const rb=$('resBest'); // スコアとベストを並べる（TIPS §6）。新記録のときだけ目立たせる
-  if(deliveries>1||isBest){ rb.style.display='inline-block'; rb.textContent=isBest?`🏅 ベスト更新！ 累計 ¥${bestMoney.toLocaleString()}／${bestCount}件`:`ベスト：累計 ¥${bestMoney.toLocaleString()}／${bestCount}件`; }
+  if(deliveries>1||isBest){ rb.style.display='inline-block'; rb.textContent=isBest?`ベスト更新！ 累計 ¥${bestMoney.toLocaleString()}／${bestCount}件`:`ベスト：累計 ¥${bestMoney.toLocaleString()}／${bestCount}件`; }
   else rb.style.display='none';
   $('resultModal').style.display='flex';
-  countUp($('resEarn'),lastEarn,v=>'¥'+v.toLocaleString(),900); // 報酬額をカウントアップで見せる
+  const reb=$('resEarnBig'); reb._cv=0; countUp(reb,lastEarn,v=>'¥'+v.toLocaleString(),900); // 報酬額を大きくカウントアップで見せる
 }
 $('nextBtn').onclick=()=>{ $('resultModal').style.display='none'; startOrder(); };
 $('shareBtn').onclick=()=>{
-  const txt=`ルート配達！で${deliveries}件配達して¥${money.toLocaleString()}稼いだ🛵 信号を避けるルート選びが勝負！ #ルート配達`;
+  const txt=`ルート配達！で${deliveries}件配達して¥${money.toLocaleString()}稼いだ。信号を避けるルート選びが勝負！ #ルート配達`;
   window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(location.href),'_blank');
 };
 $('undoBtn').onclick=()=>{route.pop();drawRoute();computeRoute();};
@@ -751,7 +762,7 @@ $('detailHead').onclick=()=>{ const b=$('detailBody'); setDetail(b.style.display
 $('helpClose').onclick=()=>{$('helpModal').style.display='none';};
 
 // ---------- 倍速ボタン（全体の進行速度：1→2→3→1） ----------
-$('speedBtn').onclick=()=>{ gameSpeed=gameSpeed>=3?1:gameSpeed+1; $('speedBtn').textContent='⏩ '+gameSpeed+'倍速'; seBlip(660); showToast('進行速度 '+gameSpeed+'倍',900); };
+$('speedBtn').onclick=()=>{ gameSpeed=gameSpeed>=3?1:gameSpeed+1; setSpeedBtn(); seBlip(660); showToast('進行速度 '+gameSpeed+'倍',900); };
 
 // ---------- 次の信号の予告 ----------
 let lastSigTxt='';
@@ -759,9 +770,10 @@ function updateNextSig(){
   const wp=waitPoints.find(w=>!w.done);
   let txt='';
   if(wp){ const st=signalState(wp.sig,Date.now()/1000);
-    txt=st.name==='青'?`次の信号：🟢 青（あと${Math.ceil(st.until)}秒）`:st.name==='黄'?`次の信号：🟡 黄（あと${Math.ceil(st.until)}秒で赤）`:`次の信号：🔴 赤（あと${Math.ceil(st.until)}秒で青）`;
+    const dot=`<span class="sigDotIn" style="background:${st.color}"></span>`;
+    txt=st.name==='青'?`次の信号：${dot}青（あと${Math.ceil(st.until)}秒）`:st.name==='黄'?`次の信号：${dot}黄（あと${Math.ceil(st.until)}秒で赤）`:`次の信号：${dot}赤（あと${Math.ceil(st.until)}秒で青）`;
   }
-  if(txt!==lastSigTxt){ lastSigTxt=txt; $('nextSig').textContent=txt; }
+  if(txt!==lastSigTxt){ lastSigTxt=txt; $('nextSig').innerHTML=txt; }
 }
 
 // ---------- こぐ／ブレーキ（長押しで加減速） ----------
@@ -787,7 +799,7 @@ function bgmDuck(ratio,ms){ if(!bgmGain||!actx) return; const t=actx.currentTime
 setInterval(()=>{ if(phase==='plan'){ drawRoute();
   if(Date.now()>=planDeadline){
     if(pickupDone){ showToast('まとめ完了！自動で出発します'); depart(); }
-    else if(!departRequested){ departRequested=true; $('goBtn').textContent='🛍 受け取り待ち…'; showToast('まとめ完了！ライダーの到着を待っています'); }
+    else if(!departRequested){ departRequested=true; $('goBtn').textContent='受け取り待ち…'; showToast('まとめ完了！ライダーの到着を待っています'); }
   } } },500);
 
 // ---------- BGM（Web Audio APIで生成する軽いループ。外部音源なし） ----------
@@ -831,15 +843,15 @@ function initBgm(){
     sfxBus=actx.createGain(); sfxBus.gain.value=1.0; sfxBus.connect(bgmGain);
     bgmStep=0; bgmNextT=actx.currentTime+0.1;
     bgmTimer=setInterval(bgmTick,120);
-    $('bgmBtn').textContent=bgmOn?'🔊':'🔇';
+    $('bgmBtn').innerHTML=bgmOn?ICON_SND_ON:ICON_SND_OFF;
   }catch(e){}
 }
 // 自動再生制限対策：最初のタップ等をきっかけに開始する
 document.addEventListener('pointerdown',()=>{ if(bgmOn) initBgm(); },{passive:true});
 $('bgmBtn').onclick=e=>{
   e.stopPropagation(); bgmOn=!bgmOn;
-  if(bgmOn){ initBgm(); if(actx&&actx.state==='suspended') actx.resume(); if(bgmGain) bgmGain.gain.value=0.9; $('bgmBtn').textContent='🔊'; }
-  else{ if(bgmGain) bgmGain.gain.value=0; $('bgmBtn').textContent='🔇'; }
+  if(bgmOn){ initBgm(); if(actx&&actx.state==='suspended') actx.resume(); if(bgmGain) bgmGain.gain.value=0.9; $('bgmBtn').innerHTML=ICON_SND_ON; }
+  else{ if(bgmGain) bgmGain.gain.value=0; $('bgmBtn').innerHTML=ICON_SND_OFF; }
 };
 
 // ---------- エリア選択 ----------
@@ -857,6 +869,7 @@ $('loadBtn').onclick=async()=>{
 };
 $('centerBtn').onclick=()=>{ const c=map.getCenter(); loadArea([c.lat,c.lng]); };
 // 初期表示
+$('bgmBtn').innerHTML=ICON_SND_OFF; setSpeedBtn();
 banner.innerHTML='エリアを選んで「このエリアで開始」を押してください。おすすめは <b>現在地</b> か、写真の <b>山形駅</b>。';
 </script>
 </body>
