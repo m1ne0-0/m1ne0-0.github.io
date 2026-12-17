@@ -12,7 +12,7 @@
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{margin:0;background:radial-gradient(110% 60% at 50% -10%,rgba(95,212,255,.16) 0%,rgba(95,212,255,0) 55%),linear-gradient(180deg,#0a1830 0%,#081226 48%,var(--sky0) 100%);color:var(--ink);font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;height:100dvh;overflow:hidden}
   .wrap{max-width:860px;margin:0 auto;padding:8px 10px calc(6px + env(safe-area-inset-bottom,0px));height:100dvh;display:flex;flex-direction:column;gap:6px}
-  .kicker{color:var(--acc);letter-spacing:.45em;font-size:9px;text-align:center;text-indent:.45em;font-weight:700}
+  .kicker{color:var(--acc);letter-spacing:.34em;font-size:9px;text-align:center;text-indent:.34em;font-weight:700}
   h1.title{font-size:clamp(20px,6vw,30px);font-weight:900;line-height:1.15;text-align:center;letter-spacing:.03em;background:linear-gradient(180deg,#fff 25%,#7fdcff 95%);-webkit-background-clip:text;background-clip:text;color:transparent;margin:1px 0 2px}
   .sub{color:#c3d5ef;font-size:11px;line-height:1.45;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .panel{background:linear-gradient(180deg,rgba(21,42,76,.88),rgba(10,24,48,.92));border:1px solid rgba(126,196,255,.28);border-radius:14px;padding:10px;box-shadow:0 10px 28px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);display:flex;flex-direction:column;gap:6px;min-height:0;flex:1}
@@ -30,7 +30,7 @@
   .todaybox b{color:var(--ink)}
   .titem{display:inline-block;white-space:nowrap;margin-right:10px}
   .titem:last-child{margin-right:0}
-  .rblock{border:1.5px solid rgba(255,255,255,.4);border-radius:10px;color:#07263f;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:2px;overflow:hidden;min-width:0;box-shadow:0 3px 10px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .08s,box-shadow .12s,filter .12s}
+  .rblock{border:1px solid rgba(7,30,55,.35);border-radius:10px;color:#07263f;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:2px;overflow:hidden;min-width:0;background-image:linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.10) 42%,rgba(7,30,55,0) 62%,rgba(7,30,55,.18) 100%);box-shadow:0 3px 8px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -6px 10px rgba(7,30,55,.12);transition:transform .08s,box-shadow .12s,filter .12s}
   .rblock:hover{filter:brightness(1.08)}
   .rblock:active{transform:scale(.96)}
   .rblock .rn{font-size:clamp(12px,3.4vw,17px);font-weight:900;pointer-events:none;letter-spacing:.02em;white-space:nowrap}
@@ -244,6 +244,20 @@
   /* ラウンド9: 高さ圧縮メディアクエリの margin 一括指定で消えてしまうタイトル保護マージンを最後尾で再保証する
      （低い画面で音ボタンがタイトル文字に被る事故の再発防止） */
   .kicker,h1.title{margin-right:118px}
+  /* ===== ラウンド11: §16「見た目の塩梅」— 全体を1つの仕上げで束ねる =====
+     ①色付き光（左上＝光源統一）＋グレインを全画面に同設定で被せ、素材の出自差を消す
+     ②ボタンの階層（主役は通常スタート1つ、デイリーは一段軽く）
+     ③情報の階層（TOP5帯と結果の副ボックスを一段落とす） */
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:
+    radial-gradient(90% 46% at 18% -6%,rgba(255,196,107,.10) 0%,rgba(255,196,107,0) 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E")}
+  .wrap{position:relative;z-index:1}
+  #dailyBtn{padding:8px 16px;font-size:13.5px;letter-spacing:.02em;box-shadow:0 3px 0 #8c4d12}
+  #dailyBtn:active{box-shadow:0 1px 0 #8c4d12}
+  #powerBox{background:transparent;border-color:transparent;padding:1px 8px 0}
+  .psil{display:inline-block;vertical-align:-4px;margin-right:5px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+  .fighter .nm .psil{vertical-align:-3px;margin-right:4px}
+  #resultPanel #bracketBox,#resultPanel #highlightBox{background:rgba(16,34,64,.30);border-color:rgba(126,196,255,.15)}
 </style>
 </head>
 <body>
@@ -562,14 +576,70 @@ const FALLBACK_CODE = {}; // フォールバック時の天気コード
 PREFS.forEach((p,i)=>{ FALLBACK_CODE[p[0]] = (i<7?71 : (i%9===4?61:2)); });
 /* カードの色バー: 気温で色が変わる */
 function tempColor(t){
-  if(t<=0) return "#8fd0ff"; if(t<=6) return "#5db9e8"; if(t<=12) return "#4fc98a";
-  if(t<=18) return "#ffd94d"; if(t<=24) return "#ffab4a"; return "#ff5d73";
+  if(t<=0) return "#84c8f7"; if(t<=6) return "#53aede"; if(t<=12) return "#47bd82";
+  if(t<=18) return "#f5c94c"; if(t<=24) return "#f59f45"; return "#f0566e";
 }
 /* 技エフェクトのパーティクル色: 天気種別で変える（晴=金/雨=青/雪=白/雷=紫/曇=灰） */
 const WEATHER_PC={sunny:"#ffd94d",rain:"#5fb8ff",snow:"#ffffff",thunder:"#c99aff",cloudy:"#b8c4d4"};
 function skillColor(f){ return WEATHER_PC[wKind(f.code)]||"#7fdcff"; }
 /* 固有技専用色: 県名ハッシュから決まる県色 */
 function prefColor(name){ return "hsl("+(hashStr(name)%360)+",85%,68%)"; }
+/* ラウンド11追加: 県シルエット（地理的輪郭を大幅に単純化して自作したポリゴン。0-100座標、[x:西→東, y:北→南]、離島は複数ポリゴン） */
+const PREF_SHAPES={
+"北海道":[[[30,6],[58,2],[80,8],[94,22],[88,38],[92,54],[78,66],[64,64],[54,74],[40,82],[30,86],[26,70],[14,58],[12,42],[20,28],[16,14]]],
+"青森":[[[8,38],[20,14],[30,6],[36,22],[34,34],[46,30],[52,12],[64,4],[72,16],[66,34],[78,40],[84,56],[72,78],[50,88],[28,84],[14,66],[6,52]]],
+"岩手":[[[30,4],[58,2],[76,16],[70,34],[80,52],[72,72],[76,92],[52,98],[30,90],[20,66],[26,40],[18,18]]],
+"宮城":[[[14,22],[44,10],[66,20],[84,36],[72,50],[82,66],[60,84],[32,88],[14,66],[8,42]]],
+"秋田":[[[24,6],[56,4],[74,20],[68,44],[76,68],[64,92],[36,96],[20,74],[26,48],[14,24]]],
+"山形":[[[16,20],[48,8],[78,16],[86,44],[74,74],[44,88],[18,72],[10,44]]],
+"福島":[[[8,26],[36,10],[68,8],[92,24],[88,52],[94,74],[64,90],[30,92],[10,64],[4,44]]],
+"茨城":[[[26,6],[58,4],[78,18],[72,38],[86,56],[78,78],[82,96],[54,90],[36,66],[18,44],[22,22]]],
+"栃木":[[[28,8],[60,4],[84,22],[88,52],[70,84],[40,92],[16,68],[10,36]]],
+"群馬":[[[10,30],[34,10],[62,18],[88,12],[92,40],[72,58],[80,82],[48,94],[20,76],[6,52]]],
+"埼玉":[[[6,36],[30,18],[62,14],[90,28],[94,56],[66,76],[34,80],[10,64]]],
+"千葉":[[[30,4],[58,10],[82,26],[92,48],[80,72],[62,96],[44,80],[40,56],[22,34],[18,14]]],
+"東京":[[[8,34],[38,20],[70,22],[92,40],[84,66],[50,78],[18,66],[6,50]]],
+"神奈川":[[[6,18],[38,8],[64,20],[78,42],[94,58],[80,70],[84,88],[66,80],[48,92],[30,72],[8,52],[4,32]]],
+"新潟":[[[52,4],[76,10],[84,28],[70,44],[76,62],[58,78],[36,92],[16,84],[24,62],[14,44],[30,26],[34,10]],[[8,30],[20,26],[22,36],[10,40]]],
+"富山":[[[14,26],[44,10],[76,16],[88,38],[70,54],[74,78],[44,90],[16,70],[8,46]]],
+"石川":[[[40,52],[52,30],[50,10],[60,2],[68,14],[62,34],[74,48],[86,66],[72,90],[42,94],[22,74],[24,58]]],
+"福井":[[[8,44],[30,26],[52,36],[72,24],[92,38],[84,62],[60,72],[66,90],[38,88],[14,68]]],
+"山梨":[[[24,14],[52,6],[80,20],[90,46],[72,72],[76,94],[46,88],[18,70],[10,40]]],
+"長野":[[[30,4],[60,2],[82,20],[88,48],[74,76],[78,96],[48,92],[22,74],[12,44],[18,18]]],
+"岐阜":[[[28,6],[58,4],[84,18],[90,46],[76,74],[80,96],[48,92],[20,72],[12,38]]],
+"静岡":[[[6,30],[32,16],[58,22],[72,36],[86,30],[90,52],[78,76],[82,94],[64,84],[58,58],[36,52],[12,48]]],
+"愛知":[[[14,18],[46,10],[78,20],[88,44],[70,58],[76,78],[56,72],[44,90],[30,70],[10,44]]],
+"三重":[[[36,4],[64,10],[84,30],[76,52],[88,74],[70,96],[42,90],[24,62],[28,30]]],
+"滋賀":[[[26,8],[46,6],[50,26],[62,8],[80,14],[88,40],[74,72],[46,92],[20,70],[12,36]]],
+"京都":[[[34,6],[58,2],[76,14],[70,32],[86,50],[78,76],[82,96],[52,92],[28,70],[20,38],[24,16]]],
+"大阪":[[[16,22],[48,10],[80,22],[88,48],[68,78],[36,88],[14,60]]],
+"兵庫":[[[6,26],[30,12],[58,18],[86,10],[94,32],[76,48],[88,68],[64,86],[34,84],[12,58]],[[38,88],[56,86],[58,96],[40,97]]],
+"奈良":[[[24,16],[58,8],[84,24],[88,56],[64,86],[32,88],[12,54]]],
+"和歌山":[[[20,10],[52,4],[82,18],[94,44],[82,72],[58,94],[32,84],[12,52],[14,26]]],
+"鳥取":[[[4,38],[28,24],[58,20],[92,28],[94,54],[62,72],[28,70],[6,56]]],
+"島根":[[[2,40],[26,26],[54,30],[82,22],[96,38],[84,62],[50,72],[18,64],[4,54]],[[64,6],[80,4],[84,14],[68,16]]],
+"岡山":[[[16,14],[50,8],[82,18],[90,46],[74,78],[42,90],[14,64],[8,36]]],
+"広島":[[[10,20],[42,10],[74,16],[92,36],[80,58],[88,78],[58,90],[24,82],[8,52]]],
+"山口":[[[26,8],[54,14],[78,30],[92,52],[74,66],[78,86],[52,80],[34,96],[20,72],[4,50],[10,24]]],
+"徳島":[[[12,22],[44,10],[78,18],[92,40],[78,70],[46,88],[16,66],[6,42]]],
+"香川":[[[10,30],[40,16],[74,18],[92,36],[78,62],[44,74],[14,56]]],
+"愛媛":[[[2,44],[20,34],[24,20],[36,32],[62,24],[90,30],[94,54],[64,72],[30,68],[8,58]]],
+"高知":[[[6,26],[36,14],[64,20],[88,14],[94,36],[76,52],[84,74],[60,68],[44,92],[28,70],[8,50]]],
+"福岡":[[[14,14],[46,6],[78,14],[92,36],[78,64],[46,84],[16,66],[6,38]]],
+"佐賀":[[[12,20],[46,12],[80,24],[88,48],[64,64],[70,86],[40,80],[14,54]]],
+"長崎":[[[30,26],[48,14],[58,28],[46,40],[60,52],[48,66],[56,84],[38,78],[28,58],[14,46],[20,32]],[[58,4],[74,2],[78,12],[62,14]],[[10,8],[24,6],[26,16],[12,18]]],
+"熊本":[[[22,10],[54,6],[82,20],[88,48],[70,66],[78,90],[48,94],[24,72],[30,48],[12,28]],[[6,52],[20,50],[22,62],[8,64]]],
+"大分":[[[20,8],[48,2],[64,16],[58,32],[82,40],[90,64],[68,90],[36,92],[14,62],[10,32]]],
+"宮崎":[[[30,4],[60,6],[80,22],[74,48],[82,74],[64,96],[34,88],[18,58],[20,28]]],
+"鹿児島":[[[16,8],[44,4],[72,14],[86,36],[72,54],[80,76],[86,96],[66,88],[58,62],[44,80],[38,98],[22,84],[26,58],[8,36]]],
+"沖縄":[[[16,74],[30,58],[48,44],[66,30],[84,12],[94,14],[88,30],[70,46],[52,60],[34,76],[22,86]],[[8,88],[20,86],[20,95],[9,96]]]
+};
+function prefPolys(name){ return PREF_SHAPES[name]||null; }
+function prefSvg(name,color,size){
+  const polys=prefPolys(name); if(!polys) return "";
+  const pts=polys.map(p=>"<polygon points='"+p.map(pt=>pt[0]+","+pt[1]).join(" ")+"'/>").join("");
+  return "<svg class='psil' width='"+size+"' height='"+size+"' viewBox='0 0 100 100' fill='"+color+"' aria-hidden='true'>"+pts+"</svg>";
+}
 
 let W = {}; // 名前 -> {temp,max,min,code,wind,hum}
 function setFallback(){
@@ -713,7 +783,7 @@ function renderRegionMap(){
     const b=document.createElement("button");
     b.className="rblock"+(myPref&&regionOf(myPref)===r?" sel":"");
     b.style.gridArea=REGION_POS[r.id];
-    b.style.background=tempColor(avg);
+    b.style.backgroundColor=tempColor(avg);
     b.title=r.label+"（平均 "+Math.round(avg)+"℃）";
     const posParts=REGION_POS[r.id].split("/");
     const colsW=parseInt(posParts[3],10)-parseInt(posParts[1],10);
@@ -733,7 +803,7 @@ function openRegionPop(id){
     const b=document.createElement("button");
     b.className="ppref"+(myPref===name?" sel":"");
     b.style.borderLeftColor=tempColor(w.temp);
-    b.innerHTML=name+"<small>"+Math.round(w.temp)+"℃ ・ "+WLABEL[wKind(w.code)]+(w.fallback?"（標準値）":"")+"</small>";
+    b.innerHTML=prefSvg(name,tempColor(w.temp),20)+name+"<small>"+Math.round(w.temp)+"℃ ・ "+WLABEL[wKind(w.code)]+(w.fallback?"（標準値）":"")+"</small>";
     b.onclick=()=>selectPref(name);
     grid.appendChild(b);
   });
@@ -845,7 +915,7 @@ function renderDexPop(){
   PREFS.forEach(p=>{
     const name=p[0], d=dex[name];
     const cell=document.createElement("div");
-    if(d){ cell.className="dexcell got"; cell.innerHTML="🏆 "+name+"<small>最高グレード "+(d.grade||"-")+" ・ "+(d.date||"")+" 制覇</small>"; }
+    if(d){ cell.className="dexcell got"; cell.innerHTML=prefSvg(name,"#ffd94d",20)+name+"<small>最高グレード "+(d.grade||"-")+" ・ "+(d.date||"")+" 制覇</small>"; }
     else{ cell.className="dexcell miss"; cell.innerHTML="？？？<small>"+(regionOf(name)? regionOf(name).label:"")+" ― 未制覇</small>"; }
     grid.appendChild(cell);
   });
@@ -1134,7 +1204,7 @@ function buildFighters(opp){
 }
 function vsColHtml(f, mine){
   const rows=[["HP",f.hp,240],["攻撃",f.atk,140],["防御",f.def,140],["速度",f.spd,140]];
-  let h="<div class='vn'>"+(mine?"🟦 ":"🟥 ")+f.name+"</div><div class='vt'>"+Math.round(f.temp)+"℃ ・ "+WLABEL[wKind(f.code)]+"</div>";
+  let h="<div class='vn'>"+prefSvg(f.name, mine?"#3fa9ff":"#ff5d73", 22)+f.name+"</div><div class='vt'>"+Math.round(f.temp)+"℃ ・ "+WLABEL[wKind(f.code)]+"</div>";
   if(mine) h+="<div class='vt'>💪 全国パワーランク 第"+powerRankOf(f.name).rank+"位／47県</div>";
   rows.forEach(r=>{ h+="<div class='vsrow'><span class='vk2'>"+r[0]+"</span><span class='vbar'><div style='width:"+Math.min(100,Math.round(r[1]/r[2]*100))+"%;background:"+(mine?"#3fa9ff":"#ff5d73")+"'></div></span><span class='vv'>"+r[1]+"</span></div>"; });
   return h;
@@ -1222,8 +1292,8 @@ function updateHp(){
     document.getElementById(bar).style.width=p+"%";
     document.getElementById(bar).className="hpfill"+(p<=30?" low":"");
     document.getElementById(num).textContent="HP "+Math.max(0,Math.ceil(f.hp))+"/"+f.maxHp+" 攻"+f.atk+" 防"+f.def+" 速"+f.spd; };
-  document.getElementById("nameA").textContent="🟦 "+b.me.name+"（自分）";
-  document.getElementById("nameB").textContent="🟥 "+b.en.name+"（会場）";
+  document.getElementById("nameA").innerHTML=prefSvg(b.me.name,"#3fa9ff",17)+b.me.name+"（自分）";
+  document.getElementById("nameB").innerHTML=prefSvg(b.en.name,"#ff5d73",17)+b.en.name+"（会場）";
   set(b.me,"hpA","hpNumA"); set(b.en,"hpB","hpNumB");
 }
 function dmgCalc(att,def,isSkill){
@@ -1407,7 +1477,7 @@ function draw(){
   ctx.fillStyle="#0e2a1c"; ctx.fillRect(-14,cv.height-60,cv.width+28,74);
   ctx.fillStyle="#ffffff"; ctx.font="13px sans-serif";
   ctx.fillText("会場:"+b.venue+" "+WLABEL[vk]+" "+Math.round(W[b.venue].temp)+"℃（風速"+Math.round(W[b.venue].wind)+"km/h）",12,22);
-  if(b.boostT>0){ ctx.beginPath(); ctx.arc(b.xA,150,38,0,7); ctx.strokeStyle="#ffd94d"; ctx.lineWidth=3; ctx.stroke(); }
+  if(b.boostT>0){ ctx.beginPath(); ctx.arc(b.xA,150,44,0,7); ctx.strokeStyle="#ffd94d"; ctx.lineWidth=3; ctx.stroke(); }
   /* 勝者ポーズ: KO後は勝者が跳ねて金のリングで光り、敗者は薄くなる */
   let yA=150, yB=150;
   if(b.ko){
@@ -1416,9 +1486,9 @@ function draw(){
     const wIsMe=b.koWinner===b.me.name;
     if(wIsMe) yA-=jump; else yB-=jump;
     const wx=wIsMe? b.xA : b.xB, wy=wIsMe? yA : yB;
-    ctx.beginPath(); ctx.arc(wx,wy,37+3*Math.sin(wt*7),0,7);
+    ctx.beginPath(); ctx.arc(wx,wy,43+3*Math.sin(wt*7),0,7);
     ctx.strokeStyle="rgba(255,217,77,"+(0.55+0.35*Math.sin(wt*7)).toFixed(3)+")"; ctx.lineWidth=3; ctx.stroke();
-    ctx.beginPath(); ctx.arc(wx,wy,44+5*Math.sin(wt*3.5),0,7);
+    ctx.beginPath(); ctx.arc(wx,wy,51+5*Math.sin(wt*3.5),0,7);
     ctx.strokeStyle="rgba(255,255,255,.28)"; ctx.lineWidth=2; ctx.stroke();
   }
   if(b.ko&&b.koWinner!==b.me.name) ctx.globalAlpha=0.55;
@@ -1443,10 +1513,24 @@ function draw(){
   ctx.restore();
 }
 function drawFighter(f,x,y,color,flash){
-  ctx.beginPath(); ctx.arc(x,y,30,0,7); ctx.fillStyle=flash?"#ffffff":color; ctx.fill();
-  ctx.lineWidth=3; ctx.strokeStyle="#081226"; ctx.stroke();
-  ctx.fillStyle="#081226"; ctx.font="bold 15px sans-serif"; ctx.textAlign="center";
-  ctx.fillText(f.name.slice(0,2),x,y+5); ctx.textAlign="left";
+  /* ラウンド11: 県は丸でなく「県の形」シルエットで表示。落影＋上からの光グラデ（§16 光源統一） */
+  ctx.beginPath(); ctx.ellipse(x,187,27,6,0,0,7); ctx.fillStyle="rgba(2,8,20,.4)"; ctx.fill();
+  const polys=prefPolys(f.name);
+  const S=76, x0=x-S/2, y0=y-S/2+2;
+  const g=ctx.createLinearGradient(0,y0,0,y0+S);
+  if(flash){ g.addColorStop(0,"#ffffff"); g.addColorStop(.55,"#eef4fb"); g.addColorStop(1,"#aebfd4"); }
+  else if(color==="#3fa9ff"){ g.addColorStop(0,"#a8d8ff"); g.addColorStop(.45,"#3fa9ff"); g.addColorStop(1,"#155a8c"); }
+  else { g.addColorStop(0,"#ffb3bf"); g.addColorStop(.45,"#ff5d73"); g.addColorStop(1,"#a32438"); }
+  ctx.beginPath();
+  if(polys){
+    polys.forEach(poly=>{ poly.forEach((pt,i)=>{ const px=x0+pt[0]/100*S, py=y0+pt[1]/100*S; if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); }); ctx.closePath(); });
+  } else { ctx.arc(x,y,30,0,7); }
+  ctx.fillStyle=g; ctx.fill();
+  ctx.lineWidth=2; ctx.strokeStyle="rgba(6,16,34,.55)"; ctx.stroke();
+  ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
+  ctx.lineWidth=3.5; ctx.strokeStyle="rgba(4,10,22,.75)";
+  ctx.strokeText(f.name.slice(0,2),x,y+5);
+  ctx.fillStyle="#ffffff"; ctx.fillText(f.name.slice(0,2),x,y+5); ctx.textAlign="left";
   ctx.font="12px sans-serif"; ctx.fillStyle="#eaf4ff";
   ctx.fillText(f.name+" "+Math.max(0,Math.ceil(f.hp))+"HP",x-30,y+52);
 }
