@@ -53,11 +53,12 @@
   .chip .k{font-size:9px;color:var(--acc);letter-spacing:.15em;font-weight:700}
   .chip .v{font-size:17px;font-weight:900;color:#fff;line-height:1.25}
   .chip .why{font-size:9px;color:var(--mut);line-height:1.3;min-height:24px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  button.main{display:block;width:100%;background:linear-gradient(180deg,#4fc3ff,#2196e8);color:#fff;border:none;border-radius:999px;padding:11px 20px;font-size:15.5px;font-weight:900;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 0 #14568c;transition:transform .08s,box-shadow .08s;font-family:inherit;flex:none}
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  button.main{position:relative;overflow:hidden;display:block;width:100%;background:linear-gradient(180deg,#4fc3ff,#2196e8);color:#fff;border:none;border-radius:999px;padding:11px 20px;font-size:15.5px;font-weight:900;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 0 #14568c;transition:transform .08s,box-shadow .08s;font-family:inherit;flex:none}
   button.main:active{transform:translateY(3px);box-shadow:0 1px 0 #14568c}
   button.main:disabled{opacity:.4;cursor:default;box-shadow:none}
-  button.sub2{background:rgba(20,44,80,.4);color:#cfeaff;border:1.5px solid rgba(126,196,255,.55);border-radius:999px;padding:6px 14px;font-size:12.5px;cursor:pointer;font-family:inherit}
-  button.sub2:active{background:rgba(126,196,255,.18)}
+  button.sub2{position:relative;overflow:hidden;transition:transform .08s,background .12s;background:rgba(20,44,80,.4);color:#cfeaff;border:1.5px solid rgba(126,196,255,.55);border-radius:999px;padding:6px 14px;font-size:12.5px;cursor:pointer;font-family:inherit}
+  button.sub2:active{background:rgba(126,196,255,.18);transform:scale(.96)}
   .adapt{background:rgba(10,32,54,.85);border:1px solid rgba(95,212,255,.5);border-radius:10px;padding:6px 9px;font-size:11.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .adapt b{color:#9fdcff}
   canvas{width:100%;height:auto;background:linear-gradient(#12233f,#081226);border:1px solid rgba(126,196,255,.35);border-radius:10px;display:block}
@@ -79,7 +80,7 @@
   /* ラウンド9: 結果パネルでも子要素を縮ませない（低い画面ではパネルがスクロールして全内容に届く） */
   #resultPanel>*{flex:none}
   #resultPanel .summarybox{display:block}
-  #resultPanel #copyBtn{margin-top:auto}
+  #resultPanel #rematchBtn{margin-top:auto}
   #skillBanner{text-align:center;font-size:clamp(16px,4.6vw,22px);font-weight:900;letter-spacing:.02em;color:#aee6ff;text-shadow:0 0 16px rgba(95,212,255,.65),0 2px 6px #000;min-height:26px;opacity:0;transform:scale(.92);transition:opacity .12s,transform .12s}
   #skillBanner.show{opacity:1;transform:scale(1)}
   #roundTitle{display:block;width:fit-content;max-width:100%;margin:0 auto;background:rgba(10,24,48,.92);border:1px solid rgba(95,212,255,.5);border-radius:999px;padding:4px 14px;font-size:13px;font-weight:900;color:var(--ink);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -186,6 +187,21 @@
   #dexSummary b{color:#ffd94d}
   #dexBox{font-size:13px;font-weight:900;color:#cfeaff;line-height:1.4}
   #dexBox .dexnew{display:inline-block;color:#ffd94d;font-size:16px;text-shadow:0 0 12px rgba(255,180,0,.75);animation:bestpop .5s ease}
+  /* ===== ラウンド10: TIPS適用（§1リップル／§4コーチング／§6リトライ最優先） ===== */
+  .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);transform:scale(0);animation:ripAnim .45s ease-out forwards;pointer-events:none;z-index:0}
+  @keyframes ripAnim{to{transform:scale(1);opacity:0}}
+  @keyframes ctaPulse{0%{box-shadow:0 4px 0 #14568c,0 0 0 0 rgba(95,212,255,.55)}70%{box-shadow:0 4px 0 #14568c,0 0 0 10px rgba(95,212,255,0)}100%{box-shadow:0 4px 0 #14568c,0 0 0 0 rgba(95,212,255,0)}}
+  button.main.cta{animation:ctaPulse 1.5s ease-out infinite}
+  #coachHint{font-size:11.5px;font-weight:900;color:var(--sun);text-align:center;line-height:1.35}
+  #coachHint b{color:#fff}
+  .coach-arrow{display:inline-block;animation:coachBounce 1s ease-in-out infinite}
+  @keyframes coachBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+  @keyframes mapGlow{0%,100%{box-shadow:0 0 0 rgba(95,212,255,0)}50%{box-shadow:0 0 20px rgba(95,212,255,.4)}}
+  #homePanel.needpick #regionMap{animation:mapGlow 1.8s ease-in-out infinite;border-radius:12px}
+  #resultPanel>#rematchBtn{flex:none}
+  #rematchBtn{background:linear-gradient(180deg,#ffb84d,#e07f21);box-shadow:0 4px 0 #8c4d12}
+  #rematchBtn:active{box-shadow:0 1px 0 #8c4d12}
+  @media (prefers-reduced-motion:reduce){ button.main.cta{animation:none} #homePanel.needpick #regionMap{animation:none} .coach-arrow{animation:none} }
   .hidden{display:none}
   #muteBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:60;background:rgba(8,20,40,.78);color:var(--ink);border:1.5px solid rgba(126,196,255,.5);border-radius:999px;padding:4px 13px;font-size:12px;cursor:pointer;font-family:inherit}
   #muteBtn:active{background:rgba(126,196,255,.18)}
@@ -209,6 +225,7 @@
     button.main{padding:9px 18px;font-size:14.5px}
     button.sub2{padding:5px 12px;font-size:12px}
     #bestLine{font-size:10px}
+    #coachHint{font-size:10.5px}
     #homeScroll>#regionMap{min-height:92px}
   }
   @media (max-height:690px){
@@ -238,7 +255,7 @@
     <div class="sub">今日の天気・気温で47県が自動バトル！地図で地方を押して県を選ぼう</div>
   </div>
 
-  <div class="panel" id="homePanel">
+  <div class="panel needpick" id="homePanel">
     <div id="homeScroll">
     <div class="statusrow"><span id="dataStatus">天気データを取得中…</span><span class="legend">地方の色＝平均気温（青:寒→赤:暖）</span></div>
     <div class="todaybox" id="todayBox"></div>
@@ -250,6 +267,7 @@
     <div class="dexrow"><button class="sub2" id="dexBtn">📖 制覇図鑑 <span id="dexCount">0/47県</span></button><span id="dexHint">優勝した県が図鑑に登録される！</span></div>
     </div>
     <div id="startDock">
+    <div id="coachHint"><span class="coach-arrow">👆</span> まずは地図の地方をタップして、県を選ぼう！</div>
     <button class="main" id="startBtn" disabled>県を選んでください</button>
     <button class="main" id="dailyBtn" disabled>📅 デイリー大会</button>
     </div>
@@ -292,9 +310,10 @@
     <p class="summarybox" id="resultDetail"></p>
     <p class="summarybox" id="bracketBox"></p>
     <p class="summarybox" id="highlightBox"></p>
+    <button class="main" id="rematchBtn">🔁 もう一度！同じ県で再戦</button>
     <textarea id="shareText" readonly></textarea>
     <button class="main" id="copyBtn">📋 X共有用テキストをコピー</button>
-    <div class="controls"><button class="sub2" id="cardBtn">🖼️ 結果カードを保存</button><button class="sub2" id="rematchBtn">🔁 同じ県でもう一度</button><button class="sub2 ghost" id="againBtn">もう一度遊ぶ</button></div>
+    <div class="controls"><button class="sub2" id="cardBtn">🖼️ 結果カードを保存</button><button class="sub2 ghost" id="againBtn">県を選び直す</button></div>
   </div>
 
   <div id="vsOverlay" class="hidden">
@@ -354,7 +373,7 @@ function beep(freq, dur, type, vol, slideTo){
     if(AC.state !== "running") AC.resume();
     const t = AC.currentTime;
     const o = AC.createOscillator(), g = AC.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
+    o.type = type; o.frequency.setValueAtTime(freq * (1 + (Math.random() * 0.03 - 0.015)), t);
     if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -372,6 +391,19 @@ function uiBlip(low){
 document.addEventListener("pointerdown", (e) => {
   const t = e.target && e.target.closest ? e.target.closest("button") : null;
   if(!t) return;
+  /* ラウンド10 §1「リップル」: 押した所から波紋を広げる（main/sub2のみ、無効ボタンは除く） */
+  if(!t.disabled && (t.classList.contains("main") || t.classList.contains("sub2"))){
+    try{
+      const r = t.getBoundingClientRect();
+      const d = Math.max(r.width, r.height) * 2.2;
+      const sp = document.createElement("span");
+      sp.className = "rip"; sp.style.width = sp.style.height = d + "px";
+      sp.style.left = ((e.clientX || (r.left + r.width / 2)) - r.left - d / 2) + "px";
+      sp.style.top = ((e.clientY || (r.top + r.height / 2)) - r.top - d / 2) + "px";
+      t.appendChild(sp);
+      setTimeout(() => { if(sp.parentNode) sp.parentNode.removeChild(sp); }, 480);
+    }catch(err){}
+  }
   if(t.id === "muteBtn") return;
   resumeAudio(); ensureBgm();
   uiBlip(t.classList && t.classList.contains("ghost"));
@@ -615,7 +647,7 @@ function skillName(f){
 const SIG_SKILLS={
 "北海道":"流氷クラッシュ","青森":"ねぶた乱舞","岩手":"わんこそば連打","宮城":"仙台七夕ストーム","秋田":"なまはげクラッシュ",
 "山形":"さくらんぼラッシュ","福島":"赤べこチャージ","茨城":"納豆ネバネバアタック","栃木":"宇都宮餃子スマッシュ","群馬":"草津湯けむりバースト",
-"埼玉":"草加せんべい手裏剣","千葉":"落花生ボンバー","東京":"スカイツリー・スパイク","神奈川":"江ノ島ウェーブ","新潟":"佐渡金山ハンマー",
+"埼玉":"草加せんべい手裏剣","千葉":"落花生ボンバー","東京":"そびえタワー・スパイク","神奈川":"江ノ島ウェーブ","新潟":"佐渡金山ハンマー",
 "富山":"立山サンダー","石川":"金沢金箔プレス","福井":"恐竜クラッシュ","山梨":"甲州ぶどうボンバー","長野":"信州そば切りラッシュ",
 "岐阜":"白川郷合掌ドロップ","静岡":"富士山エラプション","愛知":"シャチホコ・ダイブ","三重":"伊賀忍者手裏剣","滋賀":"琵琶湖ウェーブ",
 "京都":"嵐山竹林斬","大阪":"たこ焼きボンバー","兵庫":"姫路城ホワイトキャノン","奈良":"大仏パーム","和歌山":"みかんボンバー",
@@ -715,6 +747,11 @@ function updateStart(){
   const sb=document.getElementById("startBtn");
   sb.disabled=!myPref;
   sb.textContent=myPref? ("🏆 "+myPref+"でトーナメント開始") : "県を選んでください";
+  /* ラウンド10 §4 最初の10秒: 次に押す場所を一言＋光で示すコーチング */
+  const hp=document.getElementById("homePanel"), ch=document.getElementById("coachHint");
+  if(hp) hp.classList.toggle("needpick", !myPref);
+  if(ch) ch.innerHTML= myPref? "あとは <b>スタート</b> を押すだけ！" : "<span class=\"coach-arrow\">👆</span> まずは地図の地方をタップして、県を選ぼう！";
+  sb.classList.toggle("cta", !!myPref);
   const db=document.getElementById("dailyBtn");
   if(db){ db.disabled=!myPref; db.textContent=myPref? ("📅 デイリー大会（"+dailyInfoNow().label+"）を "+myPref+" で戦う") : "📅 デイリー大会（県を選んでください）"; }
 }
@@ -884,10 +921,22 @@ function startTournament(mode){
   TSTAT={maxDmg:0, fever:0, events:0, comeback:false, cheer:0, sig:0, wins:0, lastRemain:0, sudden:0, close:0, minRemain:1};
   document.getElementById("battlePanel").classList.remove("hidden");
   document.getElementById("resultPanel").classList.add("hidden");
+  updateStart(); /* ホームに戻った時に開始ボタンが「開始中」のまま残らないよう復旧 */
   nextRound();
 }
-document.getElementById("startBtn").onclick=()=>{ resumeAudio(); ensureBgm(); startTournament("normal"); };
-document.getElementById("dailyBtn").onclick=()=>{ resumeAudio(); ensureBgm(); startTournament("daily"); };
+let starting=false;
+function beginStart(mode, btn){
+  if(starting || !myPref) return;
+  starting=true;
+  resumeAudio(); ensureBgm();
+  const other=document.getElementById(mode==="daily"? "startBtn" : "dailyBtn");
+  if(btn){ btn.disabled=true; btn.textContent="⏳ 開始中…"; }
+  if(other){ other.disabled=true; }
+  sfxBoost();
+  setTimeout(()=>{ starting=false; startTournament(mode); }, 180);
+}
+document.getElementById("startBtn").onclick=function(){ beginStart("normal", this); };
+document.getElementById("dailyBtn").onclick=function(){ beginStart("daily", this); };
 function nextRound(){
   round++;
   const pairs=[], next=[];
@@ -1504,7 +1553,8 @@ function finish(won, lostTo){
   if(TSTAT){
     const score=Math.round(TSTAT.wins*300 + TSTAT.maxDmg*2 + TSTAT.fever*150 + TSTAT.events*40 + TSTAT.cheer*120 + TSTAT.sig*100 + (TSTAT.comeback?250:0) + TSTAT.sudden*150 + (won?500:0) + TSTAT.lastRemain*200);
     const grade= score>=3000? "S" : score>=2100? "A" : score>=1200? "B" : "C";
-    document.getElementById("gradeBox").innerHTML="グレード <span class='grade'>"+grade+"</span>　スコア <span class='gscore'>"+score.toLocaleString()+"</span> 点";
+    document.getElementById("gradeBox").innerHTML="グレード <span class='grade'>"+grade+"</span>　スコア <span class='gscore' id='gscoreNum'>0</span> 点";
+    countUpScore(score);
     lastResult={won:won, pref:myPref, temp:W[myPref].temp, code:W[myPref].code, score:score, grade:grade, title:myTitle, path:myPath.slice(), roundName:ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)]};
     /* 制覇図鑑: 優勝したら県を登録（新規なら見せ場演出）。端末内のみ保存 */
     if(won){
@@ -1545,6 +1595,18 @@ function finish(won, lostTo){
   document.getElementById("shareText").value=share;
   renderDexLine();
   window.scrollTo({top:0});
+}
+let cufId=null;
+function countUpScore(target){
+  const el=document.getElementById("gscoreNum"); if(!el) return;
+  if(cufId) cancelAnimationFrame(cufId);
+  const t0=performance.now(), dur=650;
+  const step=(t)=>{
+    const k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,3);
+    el.textContent=Math.round(target*e).toLocaleString();
+    if(k<1) cufId=requestAnimationFrame(step); else el.textContent=target.toLocaleString();
+  };
+  cufId=requestAnimationFrame(step);
 }
 document.getElementById("copyBtn").onclick=async function(){
   const t=document.getElementById("shareText");
