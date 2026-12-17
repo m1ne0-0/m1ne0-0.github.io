@@ -266,7 +266,7 @@
   <div id="homeHead">
     <div class="kicker">WEATHER TOURNAMENT</div>
     <h1 class="title">🌦️ 天気トーナメント</h1>
-    <div class="sub">今日の天気・気温で47県が自動バトル！地図で地方を押して県を選ぼう</div>
+    <div class="sub">今日の天気で47県が自動バトル！地方を押して県を選ぼう</div>
   </div>
 
   <div class="panel needpick" id="homePanel">
@@ -278,7 +278,7 @@
     <div class="gacharow"><button class="sub2" id="gachaBtn">🎲 おまかせで選ぶ</button><span id="gachaName"></span></div>
     <div id="myStats"></div>
     <div id="bestLine"></div>
-    <div class="dexrow"><button class="sub2" id="dexBtn">📖 制覇図鑑 <span id="dexCount">0/47県</span></button><span id="dexHint">優勝した県が図鑑に登録される！</span></div>
+    <div class="dexrow"><button class="sub2" id="dexBtn">📖 制覇図鑑 <span id="dexCount">0/47県</span></button><span id="dexHint">優勝で図鑑に登録！</span></div>
     </div>
     <div id="startDock">
     <div id="coachHint"><span class="coach-arrow">👆</span> まずは地図の地方をタップして、県を選ぼう！</div>
@@ -301,7 +301,7 @@
     <div id="cvWrap"><canvas id="cv" width="640" height="240"></canvas><div id="danmaku"></div><div id="combo"></div><div id="bigShow"></div></div>
     <div class="controls">
       <button class="sub2" id="speedBtn">倍速: ×1</button>
-      <button class="sub2" id="skipBtn">試合をスキップ ⏩</button>
+      <button class="sub2" id="skipBtn">スキップ ⏩</button>
       <button class="sub2" id="danBtn">弾幕: ON</button>
       <span class="cheerhint">📣 バトル画面タップで応援！</span>
     </div>
@@ -340,7 +340,7 @@
       <div class="vspred" id="vsPred"></div>
       <div class="vsbar"><div id="vsBarFill"></div></div>
       <button class="main" id="vsGoBtn">▶ タップでバトル開始</button>
-      <div class="vstap">約2.4秒で自動開始 ／ 長押し中はタイマーが止まります</div>
+      <div class="vstap">約2.4秒で自動開始／長押しで一時停止</div>
     </div>
   </div>
 
@@ -704,7 +704,7 @@ function adaptText(f){
   const d=f.adapt.diff;
   if(d>0) return "気温差 +"+d+"℃ → 体が軽い！速度+"+Math.round((f.adapt.spdMul-1)*100)+"% / 攻撃+"+Math.round((f.adapt.atkMul-1)*100)+"%";
   if(d<0) return "気温差 "+d+"℃ → 体が重い…速度"+Math.round((f.adapt.spdMul-1)*100)+"% / 防御+"+Math.round((f.adapt.defMul-1)*100)+"%";
-  return "気温差 0℃ → ホーム同然、補正なし";
+  return "気温差 0℃ → 補正なし";
 }
 /* 技名: 自県の天気由来 */
 function skillName(f){
@@ -729,12 +729,12 @@ function sigSkillName(f){ return f.name+"「"+(SIG_SKILLS[f.name]||"ご当地ラ
 /* 会場の天気特殊効果（説明文） */
 function venueEffects(venue){
   const w=W[venue], k=wKind(w.code), fx=[];
-  if(k==="rain") fx.push("🌧️ 雨の会場：アウェイ側の速度-15%（慣れない雨で足を取られる）");
-  if(k==="snow") fx.push("❄️ 雪の会場：両者速度-20%・防御+15%");
-  if(k==="thunder") fx.push("⛈️ 雷の会場：ときどき落雷がどちらかに大ダメージ");
-  if(w.temp>=28) fx.push("🥵 猛暑の会場：両者スタミナ消耗（毎秒HP-1）");
-  if(w.wind>=30) fx.push("💨 強風の会場：攻撃が風で流され命中が不安定");
-  if(k==="sunny") fx.push("☀️ 快晴の会場：会心の一撃が出やすい");
+  if(k==="rain") fx.push("🌧️ 雨：アウェイ速度-15%");
+  if(k==="snow") fx.push("❄️ 雪：両者速度-20%・防御+15%");
+  if(k==="thunder") fx.push("⛈️ 雷：ときどき落雷ダメージ");
+  if(w.temp>=28) fx.push("🥵 猛暑：両者HPが毎秒-1");
+  if(w.wind>=30) fx.push("💨 強風：攻撃が流れやすい");
+  if(k==="sunny") fx.push("☀️ 快晴：会心が出やすい");
   return fx;
 }
 
@@ -904,13 +904,13 @@ function dexCount(){ return PREFS.filter(p=>loadDex()[p[0]]).length; }
 function renderDexLine(){
   const c=document.getElementById("dexCount"); if(c) c.textContent=dexCount()+"/47県";
   const h=document.getElementById("dexHint");
-  if(h){ const n=dexCount(); h.innerHTML= n>=47? "<b>🎉 全県制覇達成！</b>" : (n>0? "あと <b>"+(47-n)+"県</b> で全県制覇！" : "優勝した県が登録される！"); }
+  if(h){ const n=dexCount(); h.innerHTML= n>=47? "<b>🎉 全県制覇達成！</b>" : (n>0? "あと <b>"+(47-n)+"県</b> で全県制覇！" : "優勝で登録される！"); }
 }
 function renderDexPop(){
   const dex=loadDex();
   const grid=document.getElementById("dexGrid"); if(!grid) return;
   const n=PREFS.filter(p=>dex[p[0]]).length;
-  document.getElementById("dexSummary").innerHTML="制覇 <b>"+n+"/47県</b>"+(n>=47? " 🎉 全県制覇達成！！" : " ― 優勝した県だけが登録される。違う県で優勝して集めよう！");
+  document.getElementById("dexSummary").innerHTML="制覇 <b>"+n+"/47県</b>"+(n>=47? " 🎉 全県制覇達成！！" : " ― 優勝した県だけ登録。違う県でも優勝して集めよう！");
   grid.innerHTML="";
   PREFS.forEach(p=>{
     const name=p[0], d=dex[name];
@@ -950,12 +950,12 @@ function renderGrid(){
 function showMyStats(){
   const s=baseStats(myPref), w=W[myPref];
   document.getElementById("myStats").innerHTML=
-    "<div class='mystat-head'><b>"+myPref+"</b>（"+PREFS.find(p=>p[0]===myPref)[1]+"） 全国パワーランク <b>第"+powerRankOf(myPref).rank+"位</b>／47県 現在 "+w.temp+"℃ / 最高 "+w.max+"℃ / 最低 "+w.min+"℃ / "+WLABEL[wKind(w.code)]+" / 風速 "+Math.round(w.wind)+"km/h / 湿度 "+Math.round(w.hum)+"%"+(w.fallback?"（標準値）":"")+" ― 試合では会場との気温差で「順応」補正</div>"+
+    "<div class='mystat-head'><b>"+myPref+"</b>（"+PREFS.find(p=>p[0]===myPref)[1]+"） 全国パワーランク <b>第"+powerRankOf(myPref).rank+"位</b>／47県 "+w.temp+"℃ 最高"+w.max+"℃ 最低"+w.min+"℃ "+WLABEL[wKind(w.code)]+" 風速"+Math.round(w.wind)+"km/h 湿度"+Math.round(w.hum)+"%"+(w.fallback?"（標準値）":"")+" ― 気温差で「順応」補正</div>"+
     "<div class='chips'>"+
-    statRow("HP", s.hp, "寒暖差 "+Math.round(s.range)+"℃が小さいほど安定")+
+    statRow("HP", s.hp, "寒暖差が小さいほど安定")+
     statRow("攻撃", s.atk, "気温と晴れで上昇")+
     statRow("防御", s.def, "低温・雪で上昇")+
-    statRow("速度", s.spd, "風速（追い風）で上昇")+
+    statRow("速度", s.spd, "風速で上昇")+
     "</div>";
 }
 function statRow(k,v,why){ return "<div class='chip'><div class='k'>"+k+"</div><div class='v'>"+v+"</div><div class='why'>"+why+"</div></div>"; }
@@ -1270,7 +1270,7 @@ function startBattle(opp, onEnd, F){
   battle={me:me,en:en,opp:opp,venue:venue,onEnd:onEnd,t:0,last:Date.now(),
     xA:110,xB:530,coolA:0,coolB:0,flashA:0,flashB:0,skillCoolA:3,skillCoolB:3,sigCoolA:5,sigCoolB:6,sudden:false,suddenT:0,done:false,thunderT:2.5,
     fever:0,feverT:0,cheer:0,cheerUsed:false,boostT:0,combo:0,comboSide:null,comboT:0,danT:5,final:round>=ROUND_NAMES.length,
-    pops:[],parts:[],shake:0,freezeT:0,ko:false,koT:0,koWinner:null,evtT:6+Math.random()*5,rainbowT:0,
+    pops:[],parts:[],shake:0,freezeT:0,acc:0,lastDraw:0,ko:false,koT:0,koWinner:null,evtT:6+Math.random()*5,rainbowT:0,
     pinchShown:false,behind:false,cameBack:false,maxDmg:0};
   feverActive=false;
   document.getElementById("combo").classList.remove("show");
@@ -1330,8 +1330,8 @@ function doAttack(att,def,isA){
     for(let i=0;i<np;i++){ const a=Math.random()*Math.PI*2, sp=40+Math.random()*90;
       b.parts.push({x:dx, y:dy, t:0, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-30, color:isSig? prefColor(att.name) : isSkill? skillColor(att) : (r.crit? "#ffd94d" : "#cfeaff"), size:(isSig? 3 : 2)+Math.random()*2.5}); }
   }
-  /* ヒットストップ＋シェイク */
-  b.freezeT=isSig? 0.12 : isSkill? 0.07 : (r.crit? 0.09 : 0.028);
+  /* ヒットストップ＋シェイク（ラウンド12・軽め調整: §19 PixelFX実例の接触フリーズ 0.14秒だけを一番重い固有技に合わせ、他は従来値のまま） */
+  b.freezeT=isSig? 0.14 : isSkill? 0.07 : (r.crit? 0.09 : 0.028);
   b.shake=isSig? 8 : isSkill? 5 : (r.crit? 6 : 2);
   /* フィーバーゲージ */
   if(!feverActive){ b.fever=Math.min(100, b.fever+((isSkill||isSig)? 13 : (r.crit? 9 : 6))); if(b.fever>=100) startFever(); }
@@ -1382,14 +1382,11 @@ function endBattle(winnerName){
   const cb=b.onEnd; battle=null;
   setTimeout(()=>cb(winnerName),450);
 }
-function tick(){
-  const b=battle; if(!b) return;
-  const now=Date.now(); let rdt=(now-b.last)/1000; b.last=now;
-  if(rdt>0.1) rdt=0.1;
-  /* ヒットストップ: 一瞬止まる */
-  if(b.freezeT>0){ b.freezeT-=rdt; draw(); requestAnimationFrame(tick); return; }
+/* §19 PixelFX観点: シミュレーションは120Hz固定ステップで進める（表示FPSが60でも120でも試合の進み方・演出の見え方が同じになる） */
+const SIM_STEP=1/120;
+function simStep(b, rawDt){
   const roundMul=1+(round-1)*0.08; // ラウンドが進むほど試合テンポを少しずつ上げる
-  let dt=rdt*speedMul*roundMul*(b.ko? 0.22 : 1); b.t+=dt;
+  let dt=rawDt*speedMul*roundMul*(b.ko? 0.22 : 1); b.t+=dt;
   const vk=wKind(W[b.venue].code);
   /* 猛暑の消耗 */
   if(W[b.venue].temp>=28){ b.me.hp-=dt*1; b.en.hp-=dt*1; }
@@ -1424,7 +1421,6 @@ function tick(){
   if(b.coolA<=0&&b.xA>=mid-48){ doAttack(b.me,b.en,true); b.coolA=Math.max(0.28, 34/b.me.spd); }
   if(b.coolB<=0&&b.xB<=mid+48){ doAttack(b.en,b.me,false); b.coolB=Math.max(0.28, 34/b.en.spd); }
   if(b.flashA>0)b.flashA-=dt; if(b.flashB>0)b.flashB-=dt;
-  updateHp();
   /* サドンデス: 28秒で決着しなければ猛暑化し、両者HPが徐々に減って必ずKO決着になる */
   if(!b.ko&&!b.sudden&&b.t>28){
     b.sudden=true;
@@ -1441,6 +1437,22 @@ function tick(){
     if(Math.random()<dt*2) b.pops.push({x:b.xA+(Math.random()*70-35), y:108, t:0, txt:"🥵", color:"#ff9a3d", size:14});
     updateHp();
   }
+}
+function tick(){
+  const b=battle; if(!b) return;
+  const now=Date.now(); let rdt=(now-b.last)/1000; b.last=now;
+  if(rdt>0.1) rdt=0.1;
+  /* ヒットストップ: 一瞬止まる（シェイクと描画は止めない） */
+  if(b.freezeT>0){ b.freezeT-=rdt; draw(); requestAnimationFrame(tick); return; }
+  /* 固定ステップのアキュムレータ: 溜まった実時間を1/120秒刻みで消費する（上限で暴走防止） */
+  b.acc=Math.min(0.12,(b.acc||0)+rdt);
+  while(b.acc>=SIM_STEP){
+    b.acc-=SIM_STEP;
+    simStep(b, SIM_STEP);
+    if(battle!==b) return; /* スキップ等で試合が差し替わっていたら抜ける */
+    if(!b.ko&&(b.me.hp<=0||b.en.hp<=0)) break; /* KO判定は下のスローモーション処理へ */
+  }
+  updateHp();
   draw();
   /* KOスローモーション */
   if(b.ko){ b.koT-=rdt; b.winPoseT=(b.winPoseT||0)+rdt; if(b.koT<=0){ endBattle(b.koWinner); return; } requestAnimationFrame(tick); return; }
@@ -1461,7 +1473,9 @@ function tick(){
 function draw(){
   const b=battle; if(!b) return;
   ctx.save();
-  if(b.shake>0){ ctx.translate((Math.random()-0.5)*b.shake*2, (Math.random()-0.5)*b.shake*2); b.shake*=0.82; if(b.shake<0.3) b.shake=0; }
+  /* §19（安定化のみ）: シェイク減衰はフレーム数でなく実時間基準（120Hz端末でも同じ速さで収まる）。振幅・色は従来のまま */
+  const dn=Date.now(), dfr=Math.min(0.05, Math.max(0.001,(dn-(b.lastDraw||dn))/1000)); b.lastDraw=dn;
+  if(b.shake>0){ ctx.translate((Math.random()-0.5)*b.shake*2, (Math.random()-0.5)*b.shake*2); b.shake*=Math.pow(0.82, dfr*60); if(b.shake<0.3) b.shake=0; }
   ctx.clearRect(-14,-14,cv.width+28,cv.height+28);
   const vk=wKind(W[b.venue].code);
   if(b.final){ /* 決勝の空は金色グラデーション */
@@ -1607,12 +1621,12 @@ function finish(won, lostTo){
     document.getElementById("resultDetail").textContent="勝ち上がり: "+pathTxt+"（"+wins+"連勝）";
     spawnConfetti();
     const fi=finalInfo||{opp:"決勝相手",venue:myPref};
-    share="今日の天気バトル、"+myPref+"で優勝！🏆 "+myPref+" "+Math.round(W[myPref].temp)+"℃ vs 決勝の会場 "+fi.venue+" "+Math.round(W[fi.venue].temp)+"℃。気温差で能力が変わる「順応」システムが熱い。#天気トーナメント";
+    share="今日の天気バトル、"+myPref+"で優勝！🏆 "+myPref+" "+Math.round(W[myPref].temp)+"℃ vs 決勝の会場 "+fi.venue+" "+Math.round(W[fi.venue].temp)+"℃。気温差の「順応」が熱い。#天気トーナメント";
     setTimeout(sfxWin, 350);
   }else{
     document.getElementById("resultTitle").textContent="💦 "+myPref+" は "+(ROUND_NAMES[Math.min(round-1,ROUND_NAMES.length-1)])+" で敗退…";
     document.getElementById("resultDetail").textContent="勝ち上がり: "+pathTxt+"（"+lostTo+" の会場 "+Math.round(W[lostTo].temp)+"℃で敗北）";
-    share="今日の天気バトル、"+myPref+"（"+Math.round(W[myPref].temp)+"℃）は "+lostTo+" の会場 "+Math.round(W[lostTo].temp)+"℃ で敗退…気温差の順応補正が明暗を分けた。明日は天気が変われば勝てるかも。#天気トーナメント";
+    share="今日の天気バトル、"+myPref+"（"+Math.round(W[myPref].temp)+"℃）は "+lostTo+" の会場 "+Math.round(W[lostTo].temp)+"℃ で敗退…気温差の「順応」で明暗。明日は天気次第で勝てるかも。#天気トーナメント";
   }
   /* 全国ランクとデイリー情報を結果サマリにも表示 */
   const rkD=powerRankOf(myPref);
@@ -1658,7 +1672,7 @@ function finish(won, lostTo){
     if(dbox) dbox.innerHTML= won
       ? (dexNew? "<span class='dexnew'>📖 図鑑に新規登録！</span> "+myPref+" を制覇 ― 制覇図鑑 "+dexNow+"/47県"+(dexNow>=47? " 🎉 全県制覇達成！":"")
                : "📖 制覇図鑑 "+dexNow+"/47県（"+myPref+" は登録済み）")
-      : "📖 制覇図鑑 "+dexNow+"/47県 ― 優勝すると図鑑に登録される";
+      : "📖 制覇図鑑 "+dexNow+"/47県 ― 優勝で登録";
     share+="｜スコア "+score.toLocaleString()+"（グレード"+grade+"）";
     showTelop(pick(TELOP.grade), 1800);
     /* 自己ベスト判定（端末内のみ保存） */
