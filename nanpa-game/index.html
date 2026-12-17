@@ -368,7 +368,7 @@ function sfx(name) {
 /* ================= STATE ================= */
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
-let W = 0, H = 0, DPR = 1, groundY = 0;
+let W = 0, H = 0, DPR = 1, groundY = 0, horizonY = 0, roadBottomY = 0;
 let state = 'title'; // title | play | encounter | result
 let timeLeft = CONFIG.timeLimit, lastTs = 0, elapsed = 0;
 let score = 0, combo = 0, maxCombo = 0, encounters = 0;
@@ -383,7 +383,9 @@ function resize() {
   W = window.innerWidth; H = window.innerHeight;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  groundY = Math.round(H * 0.78);
+  horizonY = Math.round(H * 0.40);
+  roadBottomY = Math.round(H * 1.03);
+  groundY = Math.round(H * 0.80);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -476,6 +478,13 @@ function drawPerson(c, o) {
   c.lineTo(x - bw * 0.62, hipY + 2); c.lineTo(x - bw, hipY + 2); c.closePath();
   c.fillStyle = o.dark ? 'rgba(20,26,54,0.3)' : shade(look.coat, 1.18);
   c.fill();
+  if (o.back) { // 背面：背中の縫い目と裾のライン
+    c.strokeStyle = o.dark ? 'rgba(10,14,30,0.5)' : shade(look.coat, 0.78);
+    c.lineWidth = Math.max(1.2, h * 0.009);
+    c.beginPath(); c.moveTo(x, shoulderY + 2); c.lineTo(x, hipY); c.stroke();
+    c.strokeStyle = o.dark ? 'rgba(10,14,30,0.35)' : shade(look.coat, 0.86);
+    c.beginPath(); c.moveTo(x - bw * 0.55, hipY - bodyLen * 0.2); c.lineTo(x + bw * 0.55, hipY - bodyLen * 0.2); c.stroke();
+  }
   // マフラー（彼女のみ・差し色）
   if (!o.hero) {
     c.fillStyle = col('#e8e4da');
@@ -504,6 +513,11 @@ function drawPerson(c, o) {
     c.beginPath(); c.arc(x, headCY, headR * 1.08, Math.PI * 0.98, Math.PI * 2.02); c.fill();
     if (st === 'long') { c.fillRect(x - headR * 1.08, headCY, headR * 0.3, headR * 1.0); c.fillRect(x + headR * 0.78, headCY, headR * 0.3, headR * 1.0); }
   }
+  if (o.back) { // 後ろ姿：髪で頭の背面を覆い、顔は描かない
+    c.fillStyle = col(look.hair);
+    c.beginPath(); c.arc(x, headCY - headR * 0.04, headR * 1.08, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(x, headCY + headR * 0.6, headR * 0.96, headR * 0.48, 0, 0, 7); c.fill();
+  } else {
   // 顔
   const ey = headCY + headR * 0.05, ex = headR * 0.38;
   c.strokeStyle = '#33302e'; c.fillStyle = '#33302e'; c.lineWidth = Math.max(1.4, h * 0.008); c.lineCap = 'round';
@@ -533,6 +547,7 @@ function drawPerson(c, o) {
     c.beginPath(); c.ellipse(x - headR * 0.62, ey + headR * 0.3, headR * 0.2, headR * 0.11, 0, 0, 7); c.fill();
     c.beginPath(); c.ellipse(x + headR * 0.62, ey + headR * 0.3, headR * 0.2, headR * 0.11, 0, 0, 7); c.fill();
   }
+  }
   c.restore();
 }
 const HERO_LOOK = { hair: '#2e2a26', hairStyle: 'short', coat: '#31456e', bottom: '#23232c' };
@@ -551,63 +566,147 @@ function drawHeart(c, x, y, s, color, alpha) {
 }
 let snows = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), r: rand(1, 2.6), s: rand(6, 16), ph: rand(0, 6) }));
 
-/* ================= SCENE ================= */
+/* ================= WORLD（疑似3D・前進視点） ================= */
+const FOCAL = 26, Z_FAR = 125, WORLD_SPEED = 12;
+let walkPhase = 0, distance = 0;
+const projS = z => FOCAL / (FOCAL + Math.max(-6, z));
+const groundYAt = z => horizonY + (roadBottomY - horizonY) * projS(z);
+const xAt = (xw, z) => W / 2 + xw * (W * 0.88) * projS(z);
+
+let trees = [], buildings = [];
+(function initScenery() {
+  for (let side = -1; side <= 1; side += 2) {
+    for (let i = 0; i < 12; i++) trees.push({ side, z: 4 + i * 10.5 + (side > 0 ? 5 : 0) });
+    for (let i = 0; i < 8; i++) buildings.push({
+      side, seed: i * 31 + (side > 0 ? 777 : 13),
+      z: 6 + i * 16 + hash(i * 3 + (side > 0 ? 40 : 0)) * 8,
+      xw: side * (1.7 + hash(i * 7 + (side > 0 ? 9 : 3)) * 1.1),
+      hh: 0.45 + hash(i * 11 + (side > 0 ? 5 : 1)) * 0.75,
+      ww: 0.5 + hash(i * 13) * 0.5,
+    });
+  }
+})();
+
+function girlPos(g) {
+  const s = projS(g.z);
+  return { x: xAt(g.xw, g.z), feet: groundYAt(g.z), h: g.hNear * s, s };
+}
+function drawBuilding(b) {
+  const s = projS(b.z), baseY = groundYAt(b.z);
+  const wpx = b.ww * W * 0.9 * s, hpx = b.hh * (roadBottomY - horizonY) * s;
+  const x = xAt(b.xw, b.z) - wpx / 2;
+  ctx.fillStyle = '#0a1030';
+  ctx.fillRect(x, baseY - hpx, wpx, hpx);
+  if (wpx > 16 && hpx > 20) {
+    ctx.fillStyle = 'rgba(255,205,110,0.5)';
+    const cols = Math.max(1, Math.floor(wpx / 10)), rows = Math.max(1, Math.floor(hpx / 14));
+    for (let ci = 0; ci < cols; ci++) for (let ri = 0; ri < rows; ri++) {
+      if (hash(b.seed + ci * 7 + ri * 13) > 0.55) ctx.fillRect(x + 3 + ci * 10, baseY - hpx + 5 + ri * 14, 4, 6);
+    }
+  }
+}
+function drawTree(t) {
+  const s = projS(t.z), baseY = groundYAt(t.z);
+  const hpx = (roadBottomY - horizonY) * 1.04 * s, wpx = hpx * (220 / 300);
+  const cx = xAt(t.side * 1.08, t.z);
+  ctx.drawImage(treeSprite, cx - wpx / 2, baseY - hpx + 4 * s, wpx, hpx);
+}
 function drawScene(dt) {
   ctx.save();
   if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
   // 空
-  const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-  sky.addColorStop(0, '#060a24'); sky.addColorStop(0.6, '#14224e'); sky.addColorStop(1, '#27397a');
-  ctx.fillStyle = sky; ctx.fillRect(-10, -10, W + 20, groundY + 10);
+  const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+  sky.addColorStop(0, '#060a24'); sky.addColorStop(0.65, '#14224e'); sky.addColorStop(1, '#2a3f7d');
+  ctx.fillStyle = sky; ctx.fillRect(-10, -10, W + 20, horizonY + 12);
   // 月
-  const mx = W * 0.82, my = H * 0.13;
+  const mx = W * 0.82, my = H * 0.12;
   const mg = ctx.createRadialGradient(mx, my, 0, mx, my, 60);
   mg.addColorStop(0, 'rgba(240,246,255,0.9)'); mg.addColorStop(0.25, 'rgba(200,220,255,0.35)'); mg.addColorStop(1, 'rgba(200,220,255,0)');
   ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, 60, 0, 7); ctx.fill();
   ctx.fillStyle = '#f4f8ff'; ctx.beginPath(); ctx.arc(mx, my, 17, 0, 7); ctx.fill();
-  // 建物シルエット（パララックス）
-  ctx.fillStyle = '#0a1030';
-  const bw = 92, off = (scrollX * 0.3) % bw;
-  for (let i = -1; i < W / bw + 1; i++) {
-    const bx = i * bw - off, bh = 60 + hash(i + Math.floor(scrollX * 0.3 / bw)) * 110;
-    ctx.fillRect(bx, groundY - bh, bw - 10, bh);
-    ctx.fillStyle = 'rgba(255,205,110,0.5)';
-    for (let wI = 0; wI < 4; wI++) {
-      if (hash(i * 7 + wI * 13) > 0.45) ctx.fillRect(bx + 10 + hash(i + wI) * 58, groundY - bh + 12 + wI * 26, 5, 7);
-    }
-    ctx.fillStyle = '#0a1030';
+  // 遠景シルエット（地平線際）
+  ctx.fillStyle = '#0b1233';
+  const fw = 46;
+  for (let i = 0; i < W / fw + 1; i++) {
+    const bh = 8 + hash(i * 3.7) * 30;
+    ctx.fillRect(i * fw + 2, horizonY - bh, fw - 5, bh);
   }
   // 地面
-  const gr = ctx.createLinearGradient(0, groundY, 0, H);
-  gr.addColorStop(0, '#232c56'); gr.addColorStop(0.25, '#171f42'); gr.addColorStop(1, '#0a0f2a');
-  ctx.fillStyle = gr; ctx.fillRect(-10, groundY, W + 20, H - groundY + 10);
-  ctx.fillStyle = 'rgba(150,190,255,0.20)'; ctx.fillRect(-10, groundY, W + 20, 3);
-  // 木と光の反射
-  const tw = 170, toff = scrollX % tw;
-  for (let i = -1; i < W / tw + 1; i++) {
-    const tx = i * tw - toff;
-    const th = Math.min(300, H * 0.52), sc = th / 300;
-    ctx.save();
-    const rg = ctx.createRadialGradient(tx + 110 * sc, groundY + 8, 0, tx + 110 * sc, groundY + 8, 90 * sc);
-    rg.addColorStop(0, 'rgba(130,180,255,0.20)'); rg.addColorStop(1, 'rgba(130,180,255,0)');
-    ctx.fillStyle = rg; ctx.fillRect(tx, groundY - 4, 220 * sc, 60);
-    ctx.translate(tx, groundY - th + 6); ctx.scale(sc, sc);
-    ctx.drawImage(treeSprite, 0, 0);
-    ctx.restore();
+  const gr = ctx.createLinearGradient(0, horizonY, 0, H);
+  gr.addColorStop(0, '#1d2752'); gr.addColorStop(0.3, '#141c40'); gr.addColorStop(1, '#0a0f2a');
+  ctx.fillStyle = gr; ctx.fillRect(-10, horizonY, W + 20, H - horizonY + 10);
+  // 歩道（両側）
+  ctx.fillStyle = '#232d5c';
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(xAt(sd * 0.68, Z_FAR), groundYAt(Z_FAR));
+    ctx.lineTo(xAt(sd * 1.6, Z_FAR), groundYAt(Z_FAR));
+    ctx.lineTo(xAt(sd * 1.6, -6), groundYAt(-6));
+    ctx.lineTo(xAt(sd * 0.68, -6), groundYAt(-6));
+    ctx.closePath(); ctx.fill();
   }
-  // 通行人（奥）
-  for (const p of passers) drawPerson(ctx, { x: p.x, y: groundY + 14, h: p.h, look: p.look, expr: 'normal', phase: p.phase, dark: true });
-  // 彼女たち
-  for (const g of girls) {
-    drawPerson(ctx, { x: g.x, y: groundY + 26, h: g.h, look: g.look, expr: g.expr, phase: g.phase });
-    if (!coachDone && state === 'play' && g === girls[0]) { // 最初の子に光る輪
+  // 車道
+  ctx.fillStyle = '#171e42';
+  ctx.beginPath();
+  ctx.moveTo(xAt(-0.68, Z_FAR), groundYAt(Z_FAR));
+  ctx.lineTo(xAt(0.68, Z_FAR), groundYAt(Z_FAR));
+  ctx.lineTo(xAt(0.68, -6), groundYAt(-6));
+  ctx.lineTo(xAt(-0.68, -6), groundYAt(-6));
+  ctx.closePath(); ctx.fill();
+  // 中央線（手前へ流れてくる破線）
+  ctx.fillStyle = 'rgba(205,225,255,0.28)';
+  for (let k = 0; k < 11; k++) {
+    const z0 = k * 13 - (distance % 13) + 1, z1 = z0 + 5.5;
+    if (z1 < -4) continue;
+    ctx.beginPath();
+    ctx.moveTo(xAt(-0.035, z0), groundYAt(z0));
+    ctx.lineTo(xAt(0.035, z0), groundYAt(z0));
+    ctx.lineTo(xAt(0.035, z1), groundYAt(z1));
+    ctx.lineTo(xAt(-0.035, z1), groundYAt(z1));
+    ctx.closePath(); ctx.fill();
+  }
+  // 道の縁の光ライン
+  ctx.strokeStyle = 'rgba(150,190,255,0.35)'; ctx.lineWidth = 2;
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(xAt(sd * 0.68, Z_FAR), groundYAt(Z_FAR));
+    ctx.lineTo(xAt(sd * 0.68, -6), groundYAt(-6));
+    ctx.stroke();
+  }
+  // 木の光だまり
+  for (const t of trees) {
+    const s = projS(t.z), cx = xAt(t.side * 1.08, t.z), by = groundYAt(t.z);
+    const rx = W * 0.30 * s;
+    const rg = ctx.createRadialGradient(cx, by + 3, 0, cx, by + 3, rx);
+    rg.addColorStop(0, 'rgba(130,180,255,0.17)'); rg.addColorStop(1, 'rgba(130,180,255,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(cx - rx, by - rx * 0.2, rx * 2, rx * 0.45);
+  }
+  // 奥→手前の順に描画
+  let coachTarget = null;
+  if (!coachDone && state === 'play') {
+    for (const g of girls) if (g.mode === 'walk' && (!coachTarget || g.z < coachTarget.z)) coachTarget = g;
+  }
+  const items = [];
+  for (const b of buildings) items.push({ z: b.z, f: () => drawBuilding(b) });
+  for (const t of trees) items.push({ z: t.z, f: () => drawTree(t) });
+  for (const p of passers) items.push({ z: p.z, f: () => {
+    drawPerson(ctx, { x: xAt(p.xw, p.z), y: groundYAt(p.z), h: p.hNear * projS(p.z), look: p.look, hero: p.hero, expr: 'normal', phase: p.phase, dark: true });
+  }});
+  for (const g of girls) items.push({ z: g.z, f: () => {
+    const pos = girlPos(g);
+    drawPerson(ctx, { x: pos.x, y: pos.feet, h: pos.h, look: g.look, expr: g.expr, phase: g.phase });
+    if (g === coachTarget) {
       ctx.strokeStyle = `rgba(255,217,77,${0.55 + Math.sin(elapsed * 5) * 0.3})`;
       ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(g.x, groundY + 28, 40, 10, 0, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(pos.x, pos.feet + 3, Math.max(16, pos.h * 0.30), Math.max(4, pos.h * 0.06), 0, 0, 7); ctx.stroke();
     }
-  }
-  // 主人公
-  drawPerson(ctx, { x: W * 0.20, y: groundY + 26, h: Math.min(168, H * 0.315), look: HERO_LOOK, hero: true, expr: state === 'encounter' ? 'smile' : 'normal', phase: elapsed * 7 });
+  }});
+  items.sort((a, b) => b.z - a.z);
+  for (const it of items) it.f();
+  // 主人公（背後視点・画面下部中央を奥へ歩く）
+  const advancing = (state === 'title' || state === 'play');
+  drawPerson(ctx, { x: W / 2, y: H * 0.998, h: Math.min(218, H * 0.40), look: HERO_LOOK, hero: true, back: true, expr: 'normal', phase: advancing ? walkPhase : 0 });
   // パーティクル
   for (const p of particles) {
     const a = 1 - p.t / p.life;
@@ -634,35 +733,51 @@ function drawScene(dt) {
 /* ================= UPDATE ================= */
 function spawnGirl() {
   const type = pick(Object.keys(TYPES));
+  const side = Math.random() < 0.5 ? -1 : 1;
   girls.push({
-    x: W + 50, type, firstStars: pick(FIRST_STARS),
+    z: rand(105, 122), xw: side * rand(0.74, 0.95), side,
+    own: Math.random() < 0.55 ? rand(2.0, 3.6) : 0,
+    type, firstStars: pick(FIRST_STARS),
     look: pick(GIRL_LOOKS), name: pick(NAMES), hint: pick(TYPES[type].hints),
-    h: Math.min(160, H * 0.30) * rand(0.94, 1.03), phase: rand(0, 6), expr: 'normal', mode: 'walk',
+    hNear: Math.min(205, H * 0.375) * rand(0.94, 1.03), phase: rand(0, 6), expr: 'normal', mode: 'walk',
   });
 }
 function spawnPasser() {
-  passers.push({ x: W + 40, look: pick(GIRL_LOOKS), h: Math.min(150, H * 0.28), phase: rand(0, 6), hero: Math.random() < 0.5 });
+  const side = Math.random() < 0.5 ? -1 : 1;
+  passers.push({ z: rand(95, 120), xw: side * rand(0.28, 0.55), own: rand(5, 8.5), look: pick(GIRL_LOOKS), hNear: Math.min(195, H * 0.36), phase: rand(0, 6), hero: Math.random() < 0.5 });
+}
+function stepGirl(g, dt) {
+  if (g.mode === 'won') { g.z -= 30 * dt; g.xw += Math.sign(g.xw || 1) * 0.55 * dt; g.phase += dt * 8; }
+  else if (g.mode === 'left') { g.z += 17 * dt; g.phase += dt * 7; }
 }
 function update(dt) {
   if (freeze > 0) { freeze -= dt; return; }
-  if (state === 'title' || state === 'play') {
-    scrollX += 55 * dt;
+  const advancing = (state === 'title' || state === 'play');
+  if (advancing) {
+    walkPhase += dt * 7.5;
+    distance += WORLD_SPEED * dt;
+    for (const t of trees) { t.z -= WORLD_SPEED * dt; if (t.z < -5) t.z += 126; }
+    for (const b of buildings) { b.z -= WORLD_SPEED * dt; if (b.z < -6) b.z += 128; }
     spawnTimer -= dt * 1000;
     if (spawnTimer <= 0) {
       if (girls.length < CONFIG.maxGirls) spawnGirl();
       spawnTimer = rand(CONFIG.spawnEvery[0], CONFIG.spawnEvery[1]);
     }
-    if (Math.random() < dt * 0.25 && passers.length < 2) spawnPasser();
+    if (Math.random() < dt * 0.3 && passers.length < 2) spawnPasser();
+    for (const p of passers) { p.phase += dt * 6.4; p.z -= (WORLD_SPEED + p.own) * dt; }
+    passers = passers.filter(p => p.z > -6);
+    for (const g of girls) {
+      if (g.mode === 'walk') { g.z -= (WORLD_SPEED + g.own) * dt; g.phase += dt * (g.own > 0 ? 6.5 : 1.4); }
+      else stepGirl(g, dt);
+    }
+    girls = girls.filter(g => g.mode === 'left' ? g.z < 95 : g.z > -7);
+  } else if (state === 'encounter' && enc) {
+    stepGirl(enc.girl, dt);
+    if (enc.girl.mode === 'won' && Math.random() < dt * 6) {
+      const p = girlPos(enc.girl);
+      burst(p.x, p.feet - p.h * 0.8, 'heart', 1);
+    }
   }
-  for (const g of girls) {
-    g.phase += dt * 6;
-    if (g.mode === 'walk') g.x -= 46 * dt;
-    else if (g.mode === 'won') { g.x += 95 * dt; if (Math.random() < dt * 6) burst(g.x, groundY - g.h * 0.8, 'heart', 1); }
-    else if (g.mode === 'left') g.x -= 105 * dt;
-  }
-  girls = girls.filter(g => g.x > -70 && g.x < W + 90);
-  for (const p of passers) { p.phase += dt * 6.4; p.x -= 74 * dt; }
-  passers = passers.filter(p => p.x > -60);
   for (const p of particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt; }
   particles = particles.filter(p => p.t < p.life);
   if (shake > 0) shake = Math.max(0, shake - dt * 26);
@@ -747,6 +862,7 @@ function renderChoices() {
 function startEncounter(girl) {
   state = 'encounter';
   girl.mode = 'talk'; girl.expr = 'normal';
+  girl.z = 8; girl.xw = (girl.side || 1) * 0.52; // 目の前に来た位置で固定
   enc = { girl, turn: 0, stars: girl.firstStars, busy: false };
   encounters++;
   if (!coachDone) { coachDone = true; $('coach').classList.remove('on'); }
@@ -776,8 +892,9 @@ function choose(ch, btn) {
     drawPortrait(enc.girl.expr);
     updateStars(delta);
     setDialogue('彼女', line, true);
-    if (tier === 'great') { sfx('great'); freeze = 0.09; burst(enc.girl.x, groundY - enc.girl.h * 0.75, 'heart', 7); burst(enc.girl.x, groundY - enc.girl.h * 0.6, 'spark', 5); }
-    else if (tier === 'good') { sfx('good'); burst(enc.girl.x, groundY - enc.girl.h * 0.75, 'heart', 3); }
+    const gp = girlPos(enc.girl);
+    if (tier === 'great') { sfx('great'); freeze = 0.09; burst(gp.x, gp.feet - gp.h * 0.75, 'heart', 7); burst(gp.x, gp.feet - gp.h * 0.6, 'spark', 5); }
+    else if (tier === 'good') { sfx('good'); burst(gp.x, gp.feet - gp.h * 0.75, 'heart', 3); }
     else { sfx('bad'); shake = 3; }
     setTimeout(() => {
       if (!enc) return;
@@ -804,7 +921,8 @@ function winEncounter() {
   $('comboChip').classList.toggle('on', combo >= 2);
   setDialogue('彼女', pick(REACT.win), true);
   drawPortrait('smile');
-  burst(g.x, groundY - g.h * 0.8, 'heart', 12); burst(g.x, groundY - g.h * 0.5, 'spark', 8);
+  const gp = girlPos(g);
+  burst(gp.x, gp.feet - gp.h * 0.8, 'heart', 12); burst(gp.x, gp.feet - gp.h * 0.5, 'spark', 8);
   freeze = 0.12;
   const b = $('banner');
   b.textContent = '連絡先ゲット！';
@@ -869,11 +987,12 @@ canvas.addEventListener('pointerdown', e => {
   ac();
   if (state !== 'play') return;
   const x = e.clientX, y = e.clientY;
-  let target = null, bestDx = 1e9;
+  let target = null, bestZ = 1e9;
   for (const g of girls) {
     if (g.mode !== 'walk') continue;
-    const dx = Math.abs(x - g.x), top = groundY + 26 - g.h;
-    if (dx < 52 && y > top - 14 && y < groundY + 40 && dx < bestDx) { target = g; bestDx = dx; }
+    const p = girlPos(g);
+    const halfW = Math.max(30, p.h * 0.30);
+    if (Math.abs(x - p.x) < halfW && y > p.feet - p.h - 12 && y < p.feet + 16 && g.z < bestZ) { target = g; bestZ = g.z; }
   }
   if (target) startEncounter(target);
 });
