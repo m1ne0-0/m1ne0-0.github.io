@@ -9,7 +9,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#dfe5e8;color:#000}
 #app{display:flex;flex-direction:column;height:100dvh}
-#mapWrap{flex:1;position:relative;min-height:0}
+#mapWrap{flex:1 1 auto;position:relative;min-height:36dvh}
 #map{position:absolute;inset:0;z-index:1}
 .floatTop{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:flex;justify-content:space-between;z-index:1000;pointer-events:none}
 .circleBtn{pointer-events:auto;width:42px;height:42px;border-radius:50%;background:#fff;border:0;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer}
@@ -18,34 +18,26 @@ html,body{margin:0;height:100dvh;overflow:hidden;font-family:-apple-system,"Hira
 .layerBar button{background:rgba(255,255,255,.94);border:0;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer}
 .layerBar button.on{background:#000;color:#fff}
 .locBtn{position:absolute;right:12px;bottom:14px;z-index:1000;width:46px;height:46px;border-radius:50%;background:#fff;border:0;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer}
-#sheet{background:#fff;border-radius:22px 22px 0 0;margin-top:-20px;z-index:1100;position:relative;padding:6px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px rgba(0,0,0,.22);max-height:52dvh;overflow-y:auto}
+#sheet{background:#fff;border-radius:22px 22px 0 0;margin-top:-20px;z-index:1100;position:relative;padding:4px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -3px 14px rgba(0,0,0,.22);flex:none}
 .handle{width:44px;height:5px;border-radius:99px;background:#d7dde1;margin:4px auto 8px}
 #statusTitle{font-size:19px;font-weight:800;line-height:1.35}
 #etaLine{color:#5f6b72;font-size:14px;margin-top:2px}
-#banner{font-size:12.5px;color:#3c474e;line-height:1.55;margin-top:6px}
+#banner{font-size:12px;color:#3c474e;line-height:1.5;margin-top:4px}
 #banner b{color:#000}
-.segs{display:flex;gap:5px;margin:10px 0 4px}
+.segs{display:flex;gap:5px;margin:8px 0 2px}
 .segs i{flex:1;height:4px;border-radius:99px;background:#e3e8eb}
 .segs i.on{background:#a67c00}
-#pinBar{background:#1668e3;color:#fff;border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14.5px;font-weight:700}
-#pinDigits{margin-left:auto;display:flex;gap:5px}
-#pinDigits span{background:#0d4fae;border-radius:6px;width:30px;height:36px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800}
-.partner{display:flex;align-items:center;gap:10px;margin-top:12px}
-.partner .face{width:46px;height:46px;border-radius:50%;background:#eef2f4;display:flex;align-items:center;justify-content:center;font-size:24px}
-.partner .nm{font-size:15px;font-weight:700}
-.badge{display:inline-flex;align-items:center;gap:4px;background:#e7f6ec;color:#0a7a33;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;margin-top:2px}
-
-.msgRow{display:flex;align-items:center;gap:10px;margin-top:14px}
-.msgRow .tel{width:46px;height:46px;border-radius:50%;background:#f0f3f5;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
-.msgRow .send{flex:1;background:#f0f3f5;border-radius:999px;padding:13px 16px;font-size:14.5px;color:#222}
-.detailCard{border:1.5px solid #dfe4e8;border-radius:16px;padding:12px 14px;margin-top:16px}
+.rider-marker{background:none;border:none}
+.rider-rot{width:40px;height:40px;transition:transform .12s linear;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.rider-rot svg{display:block}
+.detailCard{border:1.5px solid #dfe4e8;border-radius:16px;padding:10px 12px;margin-top:10px}
 .detailHead{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;font-weight:700}
 .detailHead span{color:#8a959c;font-size:18px}
 #etaLine{text-align:center}
-#statusTitle{font-size:20.5px}
-#hud{display:none;gap:6px;margin-top:10px;flex-wrap:wrap}
+#statusTitle{font-size:19px}
+#hud{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .chip{background:#eef4f7;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 #sheet button{border:0;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;background:#e7edf1;color:#000;cursor:pointer}
 button.act{border:0;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;background:#e7edf1;color:#000;cursor:pointer}
 button.primary{background:#06c167!important;color:#fff}
@@ -72,7 +64,10 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     <div id="map"></div>
     <div class="floatTop">
       <button class="circleBtn" id="backBtn" aria-label="戻る">✕</button>
-      <button class="pillBtn" id="helpBtn">？ ヘルプ</button>
+      <div style="display:flex;gap:8px">
+        <button class="pillBtn" id="helpBtn">？ ヘルプ</button>
+        <button class="circleBtn" id="bgmBtn" aria-label="BGMオン・オフ">🔇</button>
+      </div>
     </div>
     <button class="locBtn" id="locBtn" aria-label="現在地">◎</button>
   </div>
@@ -83,17 +78,6 @@ select{font-size:14px;padding:9px;border-radius:999px;border:1px solid #c4d0d8;m
     <div class="segs" id="segs"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="statusNote" style="font-size:13.5px;color:#333;margin-top:8px"></div>
     <div id="banner">地図を読み込んでいます…</div>
-    <div class="partner">
-      <div class="face">🧑🚲</div>
-      <div>
-        <div class="nm">友 さんが自転車で配達中</div>
-        <div class="badge">🟢 高評価の配達パートナー</div>
-      </div>
-    </div>
-    <div class="msgRow">
-      <div class="tel">📞</div>
-      <div class="send" id="msgSend">メッセージを送信する</div>
-    </div>
     <div class="detailCard">
       <div class="detailHead">配達の詳細 <span>⌄</span></div>
     <div id="hud">
@@ -190,12 +174,19 @@ function addCustomLayers(){
              'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':0.92}}, labelId||undefined); }catch(e){}
   }
   if(!map.getSource('route')){ map.addSource('route',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'route-line',type:'line',source:'route',paint:{'line-color':'#111111','line-width':5,'line-opacity':0.9},layout:{'line-cap':'round','line-join':'round'}}); }
-  if(!map.getSource('direct')){ map.addSource('direct',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'direct-line',type:'line',source:'direct',paint:{'line-color':'#111111','line-width':5}}); }
+  if(!map.getSource('wps')){ map.addSource('wps',{type:'geojson',data:wpGeo([])}); map.addLayer({id:'wps-dot',type:'circle',source:'wps',paint:{'circle-radius':6,'circle-color':'#ffffff','circle-stroke-color':'#111111','circle-stroke-width':2.5}}); }
   redrawLines();
 }
+function wpGeo(pts){ return {type:'FeatureCollection',features:(pts||[]).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:toLL(p)}}))}; }
 function redrawLines(){
   if(!map.getSource('route')) return;
-  if(typeof shop!=='undefined'&&shop&&goal&&phase!=='setup'){ map.getSource('route').setData(lineGeo(routePoints())); map.getSource('direct').setData(lineGeo([shop.ll,goal.ll])); }
+  if(typeof shop!=='undefined'&&shop&&goal&&phase!=='setup'){
+    // 店→届け先の直線は引かない（道路ルートと同じ太さの黒線が重なると「道を通っていない」見た目になるため廃止）
+    // 道路ルート未取得の間も直線で結ばず、経由地は点だけ表示する
+    if(phase==='run'&&typeof runPath!=='undefined'&&runPath.length) map.getSource('route').setData(lineGeo([riderPos,...runPath.slice(runIdx)]));
+    else map.getSource('route').setData(lineGeo(roadPts&&roadPts.length>1?roadPts:[]));
+    if(map.getSource('wps')) map.getSource('wps').setData(wpGeo(route));
+  }
 }
 map.on('style.load', addCustomLayers);
 function viewAt(ll,zoom){ map.flyTo({center:toLL(ll), zoom:zoom||Math.max(map.getZoom(),16), pitch:38, duration:800}); }
@@ -238,7 +229,7 @@ let shop=null, goal=null, pin='', pinChoices=[], orderItem='', orderPrice=0;
 let route=[]; // プレイヤーのタップ経由点
 let roadPts=null; // 道路に沿ったルート座標（routing API結果）
 let routeSeq=0;
-let routeLine=null, directLine=null;
+let routeLine=null;
 let rider=null, riderPos=null, runPath=[], runIdx=0, segT=0, waitUntil=0, waitSig=null;
 let planDeadline=0, orderStart=0, travelDist=0, waitedSec=0, waitStart=0;
 let money=0, deliveries=0, lastEarn=0, lastTime=0, lastStraight=0;
@@ -255,7 +246,27 @@ function goalMarker(ll){
   el.appendChild(etaBubbleEl); el.appendChild(pin);
   const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;
 }
-function emojiMarker(ll,cls,emoji){const el=document.createElement('div'); el.style.cssText='font-size:30px;text-shadow:0 1px 5px rgba(0,0,0,.55);line-height:1'; el.textContent=emoji; const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;}
+let riderRotEl=null;
+function riderMarker(ll){
+  // Uberの実画面と同じ「真上から見た自転車ライダー」アイコン（緑の配達バッグ付き）。絵文字は使わない
+  const el=document.createElement('div'); el.className='rider-marker';
+  const rot=document.createElement('div'); rot.className='rider-rot';
+  rot.innerHTML=`<svg viewBox="0 0 48 48" width="40" height="40" aria-label="配達ライダー">
+    <ellipse cx="24" cy="7" rx="2.4" ry="5" fill="#222"/><ellipse cx="24" cy="41" rx="2.4" ry="5" fill="#222"/>
+    <path d="M24 41 L24 10" stroke="#222" stroke-width="2"/>
+    <rect x="15" y="27" width="18" height="13" rx="3.5" fill="#06c167"/><rect x="15" y="27" width="18" height="4.5" rx="2.2" fill="#05a856"/>
+    <path d="M21 24 L17.5 33 M27 24 L30.5 33" stroke="#374151" stroke-width="2.6" stroke-linecap="round"/>
+    <ellipse cx="24" cy="21" rx="5.2" ry="8" fill="#374151"/>
+    <path d="M20.5 16 L19 9.5 M27.5 16 L29 9.5" stroke="#374151" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M18.5 9.5 L29.5 9.5" stroke="#222" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="24" cy="12.5" r="3.6" fill="#eec39a"/>
+    <path d="M20.4 12.5 A3.6 3.6 0 0 1 27.6 12.5 Z" fill="#f5f5f5" stroke="#c9ced2" stroke-width="0.6"/>
+  </svg>`;
+  el.appendChild(rot); riderRotEl=rot;
+  const m=new maplibregl.Marker({element:el}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;
+}
+function setRiderHeading(deg){ if(riderRotEl) riderRotEl.style.transform=`rotate(${deg}deg)`; }
+function headingTo(from,to){ return Math.atan2((to[1]-from[1])*Math.cos(from[0]*Math.PI/180), to[0]-from[0])*180/Math.PI - map.getBearing(); }
 
 // ---------- データ取得（Overpass / OSM実データ） ----------
 async function overpass(q){
@@ -345,12 +356,11 @@ function startOrder(){
   goalMarker(goal.ll);
   if(rider) rider.remove();
   riderPos=shop.ll.slice();
-  rider=emojiMarker(riderPos,'rider-icon','🟩🚴');
-  if(map.getSource('direct')) map.getSource('direct').setData(lineGeo([shop.ll,goal.ll]));
+  rider=riderMarker(riderPos);
   roadPts=null; drawRoute(); computeRoute();
   phase='plan'; planDeadline=Date.now()+30000;
   $('setupRow').style.display='none'; $('planRow').style.display='flex'; $('runRow').style.display='none';
-  $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品を受け取りに向かっています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, false, 'ご注文の品を 友 さんが受け取りに向かっています。お店がまとめ中、その間にルートを決めてください。');
+  $('hudPhase').textContent='商品まとめ中＝ルート計画'; setStatus('ご注文の品を受け取りに向かっています…', Math.max(2,Math.round(hav(shop.ll,goal.ll)/9/60)+3), 2, false, 'お店が商品をまとめ中。その間に地図をタップしてルートを決めてください。');
   banner.innerHTML=`注文！ <b>${shop.name}</b>（${shop.ja}）→ <b>${goal.name}</b>（${goal.ja}）<br>商品：<b>${orderItem} ¥${orderPrice.toLocaleString()}</b>／距離 ${fmtM(hav(shop.ll,goal.ll))}<br>お店が商品をまとめ中…その間に<b>地図をタップして経由地を指定</b>すると、道に沿ったルートに組み直します。`;
   map.fitBounds([toLL(shop.ll),toLL(goal.ll)],{padding:{top:90,bottom:280,left:50,right:50},pitch:38,duration:900});
 }
@@ -396,7 +406,9 @@ function distToSeg(p,a,b){
   return Math.hypot(px-(ax+t*dx),py-(ay+t*dy))*6371000;
 }
 function drawRoute(){
-  if(map.getSource('route')) map.getSource('route').setData(lineGeo(routePoints()));
+  // 線は道路ルーティング結果だけを描く。未取得の間は経由点を直線で結ばない（建物を突っ切って見えるため）
+  if(map.getSource('route')) map.getSource('route').setData(lineGeo(roadPts&&roadPts.length>1?roadPts:[]));
+  if(map.getSource('wps')) map.getSource('wps').setData(wpGeo(route));
   if(phase==='plan'){
     const st=routeStats(); const est=st.dist/9 + st.sigs.length*8;
     $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
@@ -405,7 +417,7 @@ function drawRoute(){
 }
 map.on('click',e=>{
   const ll=[e.lngLat.lat,e.lngLat.lng];
-  if(phase==='plan'){ route.push(ll); showToast('経由地を追加。道に沿って再計算中…',900); computeRoute(); }
+  if(phase==='plan'){ route.push(ll); showToast('経由地を追加。道に沿って再計算中…',900); drawRoute(); computeRoute(); }
   else if(phase==='run'){ // 走行中の寄り道：道路ルートで再計算
     showToast('ルート再計算中…',900);
     fetchRoadRoute([riderPos.slice(), ll, goal.ll]).then(pts=>{
@@ -433,15 +445,22 @@ function buildWaitPoints(){
     }
   }
 }
-function depart(){
+async function depart(){
   if(phase!=='plan') return;
+  if(!roadPts){ // 道路ルートがまだ無いまま直線で出発しないよう、ここで取り直す
+    showToast('道路ルートを計算中…',1200);
+    const pts=await fetchRoadRoute([shop.ll,...route,goal.ll]);
+    if(phase!=='plan') return;
+    if(pts&&pts.length>1) roadPts=pts;
+  }
   phase='run'; orderStart=Date.now();
   runPath=routePoints().map(p=>p.slice()); runIdx=1; segT=0;
   buildWaitPoints();
+  if(runPath[1]) setRiderHeading(headingTo(riderPos,runPath[1]));
   $('planRow').style.display='none'; $('runRow').style.display='flex';
   $('hudPhase').textContent='配達中';
   banner.innerHTML=`出発！ <b>${goal.name}</b> へ配達中… 赤信号に当たると止まります。地図タップで回避ルートに変更OK。`;
-  setStatus('お届け先に向かっています…', Math.max(1,Math.round(hav(riderPos,goal.ll)/9/60)+1), 4, false, '優先配達のご注文品を 友 さんがお届けに向かっています。', '予定どおり・');
+  setStatus('お届け先に向かっています…', Math.max(1,Math.round(hav(riderPos,goal.ll)/9/60)+1), 4, false, '信号待ちが短いほど報酬ボーナスアップ！', '予定どおり・');
   requestAnimationFrame(tick);
 }
 let lastTs=0;
@@ -470,6 +489,9 @@ function tick(ts){
       riderPos=[riderPos[0]+(target[0]-riderPos[0])*f, riderPos[1]+(target[1]-riderPos[1])*f]; remain=0; }
   }
   rider.setLngLat(toLL(riderPos));
+  // 移動は経路の頂点を1つずつ辿る補間なので角は切らない。アイコンは次の頂点の方向へ向ける
+  const _tgt=runPath[runIdx];
+  if(_tgt) setRiderHeading(headingTo(riderPos,_tgt));
   if(map.getSource('route')) map.getSource('route').setData(lineGeo([riderPos,...runPath.slice(runIdx)]));
   const left=hav(riderPos,goal.ll);
   $('hudTimer').textContent=`目的地まで ${fmtM(left)}`;
@@ -518,7 +540,7 @@ function completeDelivery(){
   $('hudCount').textContent='配達 '+deliveries+'件';
   $('hudPhase').textContent='配達完了'; setStatus('配達が完了しました', null, 5, false);
   phase='result';
-  const rank=deliveries>=5?'🏆 高評価の配達パートナー':deliveries>=3?'⭐ ベテランパートナー':'🔰 見習いパートナー';
+  const rank=deliveries>=5?'🏆 配達レジェンド':deliveries>=3?'⭐ ベテラン配達員':'🔰 見習い配達員';
   $('resTitle').textContent='🎉 配達完了！';
   $('resBody').innerHTML=`${shop.name} → ${goal.name}<br>所要時間 <b>${Math.round(lastTime)}秒</b>（信号待ち ${Math.round(waitedSec)}秒）<br>今回の報酬 <b>¥${lastEarn.toLocaleString()}</b><br>累計：${deliveries}件／¥${money.toLocaleString()}<br>ランク：${rank}`;
   $('resultModal').style.display='flex';
@@ -528,14 +550,57 @@ $('shareBtn').onclick=()=>{
   const txt=`ルート配達！で${deliveries}件配達して¥${money.toLocaleString()}稼いだ🛵 信号を避けるルート選びが勝負！ #ルート配達`;
   window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(location.href),'_blank');
 };
-$('undoBtn').onclick=()=>{route.pop();computeRoute();};
-$('clearBtn').onclick=()=>{route=[];computeRoute();};
+$('undoBtn').onclick=()=>{route.pop();drawRoute();computeRoute();};
+$('clearBtn').onclick=()=>{route=[];drawRoute();computeRoute();};
 $('straightBtn').onclick=()=>{route=[];computeRoute();showToast('おすすめルート（道沿い最短）に再計算中…');};
 $('goBtn').onclick=depart;
 $('rerouteClearBtn').onclick=()=>{ if(phase==='run'){ fetchRoadRoute([riderPos.slice(),goal.ll]).then(pts=>{ if(phase!=='run')return; runPath=(pts&&pts.length>1)?pts:[riderPos.slice(),goal.ll]; runIdx=1; buildWaitPoints(); if(map.getSource('route')) map.getSource('route').setData(lineGeo(runPath)); showToast('目的地への道順ルート'); }); } };
 
 // 計画タイマー
 setInterval(()=>{ if(phase==='plan'){ drawRoute(); if(Date.now()>=planDeadline){ showToast('まとめ完了！自動で出発します'); depart(); } } },500);
+
+// ---------- BGM（Web Audio APIで生成する軽いループ。外部音源なし） ----------
+let actx=null, bgmGain=null, bgmTimer=null, bgmOn=true, bgmStep=0, bgmNextT=0;
+const BGM_ROOTS=[130.81,110.0,87.31,98.0]; // C2 A1 F1 G1
+const BGM_CHORDS=[[261.63,329.63,392.0],[220.0,261.63,329.63],[174.61,220.0,261.63],[196.0,246.94,293.66]]; // C Am F G
+const BGM_MELS=[[523.25,659.25,783.99,659.25,587.33,659.25,523.25,440.0],
+  [440.0,523.25,659.25,523.25,440.0,523.25,587.33,523.25],
+  [349.23,440.0,523.25,440.0,349.23,440.0,392.0,440.0],
+  [392.0,493.88,587.33,493.88,392.0,493.88,587.33,783.99]];
+function bgmTone(freq,t,dur,type,vol){
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(bgmGain); o.start(t); o.stop(t+dur+0.05);
+}
+function bgmTick(){
+  const stepDur=0.21; // 8分音符の長さ
+  while(bgmNextT<actx.currentTime+0.4){
+    const chord=Math.floor(bgmStep/32)%4, ic=bgmStep%32, t=bgmNextT;
+    if(ic===0) for(const f of BGM_CHORDS[chord]) bgmTone(f,t,stepDur*30,'triangle',0.02); // パッド
+    if(ic===0||ic===16) bgmTone(BGM_ROOTS[chord],t,stepDur*9,'sine',0.055); // ベース
+    if(ic%4===0) bgmTone(BGM_MELS[chord][ic/4],t,stepDur*3,'triangle',0.045); // 軽いメロディ
+    bgmNextT+=stepDur; bgmStep++;
+  }
+}
+function initBgm(){
+  if(actx){ if(actx.state==='suspended'&&bgmOn) actx.resume(); return; }
+  try{
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    bgmGain=actx.createGain(); bgmGain.gain.value=bgmOn?0.9:0; bgmGain.connect(actx.destination);
+    bgmStep=0; bgmNextT=actx.currentTime+0.1;
+    bgmTimer=setInterval(bgmTick,120);
+    $('bgmBtn').textContent=bgmOn?'🔊':'🔇';
+  }catch(e){}
+}
+// 自動再生制限対策：最初のタップ等をきっかけに開始する
+document.addEventListener('pointerdown',()=>{ if(bgmOn) initBgm(); },{passive:true});
+$('bgmBtn').onclick=e=>{
+  e.stopPropagation(); bgmOn=!bgmOn;
+  if(bgmOn){ initBgm(); if(actx&&actx.state==='suspended') actx.resume(); if(bgmGain) bgmGain.gain.value=0.9; $('bgmBtn').textContent='🔊'; }
+  else{ if(bgmGain) bgmGain.gain.value=0; $('bgmBtn').textContent='🔇'; }
+};
 
 // ---------- エリア選択 ----------
 $('loadBtn').onclick=async()=>{
