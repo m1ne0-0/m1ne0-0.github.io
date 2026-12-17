@@ -158,18 +158,15 @@
       <p>舞台は架空の店「クラブつきあかり」。<br>落ちてくるお酒をトレイで受け止めて、今夜の売上No.1を目指そう！</p>
       <p class="howto">
         👆 トレイは<b>上下にも</b>動かせる（下半分）<br>
-        🍾 シャンパン = <b>¥30,000</b><br>
-        ✨ 金のシャンパン = <b>¥100,000</b>（レア）<br>
-        🍷 ミニボトル = <b>¥50,000</b>（小さい・速い）<br>
-        🥂 グラス = <b>¥10,000</b>／5連続でボーナス<br>
-        ⬆ 上で受けると<b> +¥5,000</b>（空き瓶も近い）<br>
+        🍾 シャンパン <b>¥50,000</b>　✨ 金 <b>¥300,000</b><br>
+        🍷 ミニボトル <b>¥20,000</b>　🥂 グラス <b>¥5,000</b><br>
+        ⬆ 上で受けると<b> +¥5,000</b>／5連続でボーナス<br>
         🔥 お酒10回で<b>FEVER</b>（8秒間 売上2倍）<br>
-        💧 お水を受けるとコンボが切れる<br>
-        <span class="bad">🍾💥 空き瓶を受けると評判−1</span><br>
-        <span class="bad">お酒を落として割っても評判−1</span>（評判は3つ）
+        💧 お水はコンボが切れるだけ<br>
+        <span class="bad">🍾💥 空き瓶・落下で評判−1</span>（3回で閉店）
       </p>
       <button class="btn btn-primary" id="start-btn" type="button">▶ 出勤する</button>
-      <p class="mute-row">音のオン・オフは右上のボタンでも切り替えできます</p>
+      <p class="mute-row">音は右上のボタンでオン・オフ</p>
     </div>
   </div>
 
@@ -192,7 +189,9 @@
 /* ================= CONFIG ================= */
 const CONFIG = {
   lives: 3,
-  price: { bottle: 30000, gold: 100000, glass: 10000, mini: 50000 },
+  // 価格は実在のホストクラブの相場の桁感に寄せた（2026-12-17 Komine指定）：シャンパンは1本5万円〜、
+  // 高級シャンパンは数十万円、グラス1杯は数千円、ミニボトルは通常ボトルより安いのが現実
+  price: { bottle: 50000, gold: 300000, glass: 5000, mini: 20000 },
   comboBonusEvery: 5,      // 5連続ごとにボーナス
   comboBonus: 10000,
   graceSec: 5,             // 最初の5秒は外れなし・ゆっくり（負けない導入）
@@ -957,7 +956,7 @@ function draw(now){
     ctx.fillText('👆', gx, gy);
     ctx.font = '900 15px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,2,20,.9)';
-    const msg = 'ゆびで トレイを 上下左右に うごかそう！';
+    const msg = 'ゆびでトレイをうごかそう！';
     ctx.strokeText(msg, W / 2, basket.y - 44);
     ctx.fillStyle = '#fff'; ctx.fillText(msg, W / 2, basket.y - 44);
     ctx.restore();
