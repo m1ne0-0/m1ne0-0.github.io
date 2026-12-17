@@ -157,9 +157,13 @@
       <h1>ホスキャッチ</h1>
       <p>舞台は架空の店「クラブつきあかり」。<br>落ちてくるお酒をトレイで受け止めて、今夜の売上No.1を目指そう！</p>
       <p class="howto">
+        👆 トレイは<b>上下にも</b>動かせる（下半分）<br>
         🍾 シャンパン = <b>¥30,000</b><br>
         ✨ 金のシャンパン = <b>¥100,000</b>（レア）<br>
+        🍷 ミニボトル = <b>¥50,000</b>（小さい・速い）<br>
         🥂 グラス = <b>¥10,000</b>／5連続でボーナス<br>
+        ⬆ 上で受けると<b> +¥5,000</b>（空き瓶も近い）<br>
+        🔥 お酒10回で<b>FEVER</b>（8秒間 売上2倍）<br>
         💧 お水を受けるとコンボが切れる<br>
         <span class="bad">🍾💥 空き瓶を受けると評判−1</span><br>
         <span class="bad">お酒を落として割っても評判−1</span>（評判は3つ）
@@ -188,23 +192,31 @@
 /* ================= CONFIG ================= */
 const CONFIG = {
   lives: 3,
-  price: { bottle: 30000, gold: 100000, glass: 10000 },
+  price: { bottle: 30000, gold: 100000, glass: 10000, mini: 50000 },
   comboBonusEvery: 5,      // 5連続ごとにボーナス
   comboBonus: 10000,
   graceSec: 5,             // 最初の5秒は外れなし・ゆっくり（負けない導入）
   goldFromSec: 15,         // 金のシャンパンは15秒後から、出現率は低め
   goldRate: 0.07,
   waterRate: 0.10,         // お水の出現率（15秒後から）
+  miniFromSec: 30,         // ミニボトル（小さい・速い・高額）は30秒後から
+  miniRate: 0.10,
+  highBonus: 5000,         // 可動範囲の上の方で受けた時の「上キャッチ」ボーナス
+  feverNeed: 10,           // お酒10回キャッチでFEVER突入
+  feverSec: 8,             // FEVER中は売上2倍
+  goldPairFromSec: 35,     // 金のシャンパン接近イベントの開始時刻
+  goldPairFirstMs: 9000,   // 最初の接近イベントまでの時間（開始時刻以降）
   hitstopMs: 45,
   shakePx: 6, shakeMs: 180,
-  // 難易度テーブル：時間経過で「1つずつ」上げる（速度→間隔→速度→空き瓶率→間隔）
+  // 難易度テーブル：時間経過で「1つずつ」上げる（速度→間隔→空き瓶率→横流れ→速い個体→…）
+  // drift = 横に流れる個体の割合, swift = 1.45倍速で落ちる個体の割合
   phases: [
-    { until: 10, fall: 150, spawn: 950, hazard: 0.00 },
-    { until: 20, fall: 185, spawn: 950, hazard: 0.07 },
-    { until: 30, fall: 185, spawn: 800, hazard: 0.07 },
-    { until: 45, fall: 220, spawn: 800, hazard: 0.07 },
-    { until: 60, fall: 220, spawn: 800, hazard: 0.14 },
-    { until: 9999, fall: 255, spawn: 680, hazard: 0.17 }
+    { until: 8,    fall: 165, spawn: 880, hazard: 0.00, drift: 0.00, swift: 0.00 },
+    { until: 18,   fall: 200, spawn: 820, hazard: 0.08, drift: 0.15, swift: 0.00 },
+    { until: 30,   fall: 225, spawn: 740, hazard: 0.10, drift: 0.25, swift: 0.10 },
+    { until: 45,   fall: 255, spawn: 660, hazard: 0.14, drift: 0.35, swift: 0.16 },
+    { until: 65,   fall: 285, spawn: 580, hazard: 0.17, drift: 0.45, swift: 0.22 },
+    { until: 9999, fall: 320, spawn: 500, hazard: 0.20, drift: 0.55, swift: 0.28 }
   ]
 };
 function phaseAt(sec){
@@ -218,14 +230,43 @@ const wrap = document.getElementById('wrap');
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
+let lightGrad = null, vigGrad = null, floorGrad = null, grainPat = null;
 function resize(){
   const r = wrap.getBoundingClientRect();
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = Math.max(280, r.width); H = Math.max(400, r.height);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  basket.y = H - Math.max(96, H * 0.14);
+  // トレイのホーム位置と上下の可動範囲（画面下側：下半分あたり〜床の少し上）
+  basket.baseY = H - Math.max(96, H * 0.14);
+  basket.minY = Math.round(H * 0.55);
+  basket.maxY = H - 40;
+  if (!basket.y) basket.y = basket.baseY;
+  basket.y = clampY(basket.y);
+  if (!basket.targetY) basket.targetY = basket.y;
+  basket.targetY = clampY(basket.targetY);
   basket.x = Math.min(Math.max(basket.x, basket.w / 2), W - basket.w / 2);
+  // 仕上げ用グラデーション（§16：左上の色付き光・ビネット・床の反射）を寸法に合わせて作り直す
+  lightGrad = ctx.createRadialGradient(W * 0.22, H * 0.04, 10, W * 0.22, H * 0.04, Math.max(W, H) * 0.95);
+  lightGrad.addColorStop(0, 'rgba(255,186,92,.20)');
+  lightGrad.addColorStop(1, 'rgba(255,186,92,0)');
+  vigGrad = ctx.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.42, W / 2, H * 0.52, Math.max(W, H) * 0.78);
+  vigGrad.addColorStop(0, 'rgba(6,0,14,0)');
+  vigGrad.addColorStop(1, 'rgba(6,0,14,.42)');
+  floorGrad = ctx.createLinearGradient(0, H - 52, 0, H);
+  floorGrad.addColorStop(0, 'rgba(255,143,163,0)');
+  floorGrad.addColorStop(0.55, 'rgba(255,143,163,.12)');
+  floorGrad.addColorStop(1, 'rgba(10,0,20,.35)');
+}
+function makeGrain(){
+  const c = document.createElement('canvas'); c.width = c.height = 140;
+  const g = c.getContext('2d'); const img = g.createImageData(140, 140);
+  for (let i = 0; i < img.data.length; i += 4){
+    const v = (Math.random() * 255) | 0;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  grainPat = ctx.createPattern(c, 'repeat');
 }
 window.addEventListener('resize', resize);
 
@@ -313,16 +354,20 @@ let state = 'title'; // title | playing | over
 let items = [], particles = [], popups = [], bgStars = [];
 let score = 0, dispScore = 0, best = 0, lives = CONFIG.lives, combo = 0;
 let elapsed = 0, spawnTimer = 0, lastTs = 0, hitstopUntil = 0, shakeUntil = 0;
+let fever = 0, feverUntil = 0, goldPairTimer = CONFIG.goldPairFirstMs;
 let guideUntil = 0, firstCatchDone = false;
 let attract = true;
 
-const basket = { x: 200, y: 0, w: 96, h: 16, targetX: 200, squash: 0 };
+const basket = { x: 200, y: 0, w: 96, h: 16, targetX: 200, targetY: 0, baseY: 0, minY: 0, maxY: 0, squash: 0 };
+function clampY(y){ return Math.min(Math.max(y, basket.minY), basket.maxY); }
 
 function resetGame(){
   items = []; particles = []; popups = [];
   score = 0; dispScore = 0; lives = CONFIG.lives; combo = 0;
+  fever = 0; feverUntil = 0; goldPairTimer = CONFIG.goldPairFirstMs;
   elapsed = 0; spawnTimer = 400;
   basket.x = W / 2; basket.targetX = W / 2;
+  basket.y = basket.baseY; basket.targetY = basket.baseY;
   firstCatchDone = false;
   scoreEl.textContent = '¥0';
   updateHud();
@@ -352,22 +397,41 @@ function spawnItem(attractMode){
     const roll = Math.random();
     if (roll < ph.hazard) type = 'empty';
     else if (elapsed > CONFIG.goldFromSec && roll < ph.hazard + CONFIG.waterRate) type = 'water';
+    else if (elapsed >= CONFIG.miniFromSec && Math.random() < CONFIG.miniRate) type = 'mini';
     else if (elapsed > CONFIG.goldFromSec && Math.random() < CONFIG.goldRate) type = 'gold';
     else if (Math.random() < 0.3) type = 'glass';
   } else if (attractMode && Math.random() < 0.3){
     type = 'glass';
   }
-  const r = (type === 'glass') ? 15 : 17;
+  const r = (type === 'glass') ? 15 : (type === 'mini') ? 11 : 17;
+  let speedMul = 1, swift = false;
+  if (!attractMode && Math.random() < ph.swift){ speedMul = 1.45; swift = true; }
+  if (type === 'mini') speedMul *= 1.3;
+  const vx = (!attractMode && Math.random() < ph.drift)
+    ? (25 + Math.random() * 35) * (Math.random() < 0.5 ? -1 : 1) : 0;
   items.push({
     type: type,
     x: r + Math.random() * (W - r * 2),
     y: -30,
-    vy: ph.fall * (0.9 + Math.random() * 0.25),
+    vy: ph.fall * (0.9 + Math.random() * 0.25) * speedMul,
+    vx: vx,
+    swift: swift,
     r: r,
     rot: (Math.random() - 0.5) * 0.35,
     vr: (Math.random() - 0.5) * 0.7,
     wob: Math.random() * Math.PI * 2
   });
+}
+function spawnGoldPair(){
+  // 「金のシャンパン接近」イベント：左右に金のシャンパン、その間に空き瓶（欲張ると危険）
+  const vy = phaseAt(elapsed).fall * 1.05;
+  for (const fx of [0.26, 0.74]){
+    items.push({ type: 'gold', x: W * fx, y: -30 - Math.random() * 40, vy: vy, vx: 0, swift: false,
+      r: 17, rot: 0, vr: 0.3, wob: Math.random() * Math.PI * 2 });
+  }
+  items.push({ type: 'empty', x: W * 0.5, y: -140, vy: vy, vx: 0, swift: false,
+    r: 17, rot: 0, vr: -0.4, wob: 1 });
+  addPopup(W / 2, 100, '✨ 金のシャンパン接近！ ✨', '#ffd94d');
 }
 function burst(x, y, color, n){
   for (let i = 0; i < n; i++){
@@ -430,6 +494,7 @@ function gameOver(){
 }
 function toTitle(){
   state = 'title'; attract = true;
+  basket.targetY = basket.baseY;
   items = []; particles = []; popups = [];
   overScreen.classList.add('hidden');
   titleScreen.classList.remove('hidden');
@@ -449,19 +514,34 @@ muteBtn.addEventListener('click', () => {
 
 /* ================= Input (Pointer Events) ================= */
 let pointerDown = false;
+let grabDY = 0; // つかんだ瞬間の「指とトレイの縦のずれ」。ドラッグ中はこのずれを保って追従させる
 function setTarget(clientX){
   const r = cv.getBoundingClientRect();
   basket.targetX = Math.min(Math.max(clientX - r.left, basket.w / 2), W - basket.w / 2);
 }
-cv.addEventListener('pointerdown', e => { pointerDown = true; setTarget(e.clientX); try{ cv.setPointerCapture(e.pointerId); }catch(_){} });
-cv.addEventListener('pointermove', e => { if (pointerDown) setTarget(e.clientX); });
+function setTargetY(clientY, useGrab){
+  const r = cv.getBoundingClientRect();
+  const py = clientY - r.top;
+  basket.targetY = clampY(useGrab ? py - grabDY : py - 8);
+}
+cv.addEventListener('pointerdown', e => {
+  pointerDown = true;
+  setTarget(e.clientX);
+  const r = cv.getBoundingClientRect();
+  grabDY = (e.clientY - r.top) - basket.y;
+  setTargetY(e.clientY, true);
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+});
+cv.addEventListener('pointermove', e => { if (pointerDown){ setTarget(e.clientX); setTargetY(e.clientY, true); } });
 cv.addEventListener('pointerup', () => { pointerDown = false; });
 cv.addEventListener('pointercancel', () => { pointerDown = false; });
-cv.addEventListener('mousemove', e => { if (state === 'playing' && !pointerDown) setTarget(e.clientX); });
+cv.addEventListener('mousemove', e => { if (state === 'playing' && !pointerDown){ setTarget(e.clientX); setTargetY(e.clientY, false); } });
 window.addEventListener('keydown', e => {
   if (state === 'playing'){
     if (e.key === 'ArrowLeft') basket.targetX = Math.max(basket.w / 2, basket.targetX - 34);
     if (e.key === 'ArrowRight') basket.targetX = Math.min(W - basket.w / 2, basket.targetX + 34);
+    if (e.key === 'ArrowUp'){ basket.targetY = clampY(basket.targetY - 34); e.preventDefault(); }
+    if (e.key === 'ArrowDown'){ basket.targetY = clampY(basket.targetY + 34); e.preventDefault(); }
   } else if (e.key === 'Enter' || e.key === ' '){
     if (state === 'title') startGame(startBtn);
     else if (state === 'over') startGame(retryBtn);
@@ -470,7 +550,7 @@ window.addEventListener('keydown', e => {
 
 /* ================= Update ================= */
 function loseLife(x, y, kind){
-  lives--; combo = 0;
+  lives--; combo = 0; fever = 0;
   updateHud();
   AudioSys.crashSound();
   hitstopUntil = performance.now() + CONFIG.hitstopMs;
@@ -479,11 +559,11 @@ function loseLife(x, y, kind){
   addPopup(x, Math.min(y, H - 70), kind === 'empty' ? '空き瓶…評判−1' : '割っちゃった…評判−1', '#ff8fa3');
   if (lives <= 0){ gameOver(); }
 }
-function catchItem(it){
+function catchItem(it, now){
   const by = basket.y;
   firstCatchDone = true;
   if (it.type === 'water'){
-    combo = 0;
+    combo = 0; fever = 0;
     AudioSys.waterSound();
     burst(it.x, by, '#9fd8ff', 7);
     addPopup(it.x, by - 26, 'お水…コンボ終了', '#9fd8ff');
@@ -493,11 +573,26 @@ function catchItem(it){
   let pts = CONFIG.price[it.type] || CONFIG.price.glass;
   let bonus = false;
   if (combo % CONFIG.comboBonusEvery === 0){ pts += CONFIG.comboBonus; bonus = true; }
+  // 上キャッチ：可動範囲の上の方で受けるほど空き瓶に近づくが、ボーナスが付く
+  const high = basket.y < basket.minY + (basket.maxY - basket.minY) * 0.35;
+  if (high) pts += CONFIG.highBonus;
+  const feverActive = now < feverUntil;
+  if (feverActive) pts *= 2;
   score += pts;
   if (it.type === 'glass'){ AudioSys.clinkSound(combo); burst(it.x, by, '#ffe9a8', 8); }
-  else if (it.type === 'gold'){ AudioSys.goldSound(); burst(it.x, by, '#ffd94d', 18); }
+  else if (it.type === 'gold' || it.type === 'mini'){ AudioSys.goldSound(); burst(it.x, by, '#ffd94d', it.type === 'gold' ? 18 : 12); }
   else { AudioSys.popSound(combo); burst(it.x, by, '#c8ffb0', 10); }
-  addPopup(it.x, by - 26, '+' + yen(pts) + (combo >= 2 ? ' ' + combo + '連続!' : '') + (bonus ? ' ボーナス!' : ''), '#ffd94d');
+  addPopup(it.x, by - 26, '+' + yen(pts) + (combo >= 2 ? ' ' + combo + '連続!' : '') + (bonus ? ' ボーナス!' : '') + (feverActive ? ' FEVER×2!' : ''), '#ffd94d');
+  if (high) addPopup(it.x, by - 56, '上キャッチ！', '#9fd8ff');
+  if (!feverActive){
+    fever++;
+    if (fever >= CONFIG.feverNeed){
+      fever = 0;
+      feverUntil = now + CONFIG.feverSec * 1000;
+      AudioSys.goldSound();
+      addPopup(W / 2, H * 0.38, '🔥 FEVER！ 売上2倍 🔥', '#ff8fa3');
+    }
+  }
 }
 function update(dt, now){
   for (const s of bgStars) s.tw += dt * 2;
@@ -508,6 +603,7 @@ function update(dt, now){
     let nearest = null, nd = 1e9;
     for (const it of items){ if (it.type === 'water' || it.type === 'empty') continue; const d = Math.abs(it.x - basket.x); if (d < nd){ nd = d; nearest = it; } }
     if (nearest) basket.targetX = nearest.x;
+    basket.targetY = basket.baseY; // アトラクト中はホームラインに留まる
     stepItems(dt, now, true);
     return;
   }
@@ -518,6 +614,10 @@ function update(dt, now){
   const ph = phaseAt(elapsed);
   spawnTimer -= dt * 1000;
   if (spawnTimer <= 0){ spawnItem(false); spawnTimer = ph.spawn * (0.75 + Math.random() * 0.5); }
+  if (elapsed >= CONFIG.goldPairFromSec){
+    goldPairTimer -= dt * 1000;
+    if (goldPairTimer <= 0){ spawnGoldPair(); goldPairTimer = 16000 + Math.random() * 9000; }
+  }
   stepItems(dt, now, false);
 
   if (dispScore < score){
@@ -530,6 +630,11 @@ function stepItems(dt, now, attractMode){
   for (let i = items.length - 1; i >= 0; i--){
     const it = items[i];
     it.y += it.vy * dt;
+    if (it.vx){
+      it.x += it.vx * dt;
+      if (it.x < it.r){ it.x = it.r; it.vx = Math.abs(it.vx); }
+      if (it.x > W - it.r){ it.x = W - it.r; it.vx = -Math.abs(it.vx); }
+    }
     it.rot += it.vr * dt;
     it.wob += dt * 3;
     const inBasketX = Math.abs(it.x - basket.x) < basket.w / 2 + it.r * 0.4;
@@ -543,19 +648,20 @@ function stepItems(dt, now, attractMode){
         loseLife(it.x, by, 'empty');
         if (state !== 'playing') return;
       } else {
-        catchItem(it);
+        catchItem(it, now);
       }
       continue;
     }
     if (it.y - 20 > H){
       items.splice(i, 1);
-      if (!attractMode && (it.type === 'bottle' || it.type === 'gold' || it.type === 'glass')){
+      if (!attractMode && (it.type === 'bottle' || it.type === 'gold' || it.type === 'glass' || it.type === 'mini')){
         loseLife(it.x, H - 10, 'drop');
         if (state !== 'playing') return;
       }
     }
   }
   basket.x += (basket.targetX - basket.x) * Math.min(1, dt * 18);
+  basket.y += (basket.targetY - basket.y) * Math.min(1, dt * 18);
   if (basket.squash > 0) basket.squash = Math.max(0, basket.squash - dt * 6);
   for (let i = particles.length - 1; i >= 0; i--){
     const p = particles[i]; p.t += dt;
@@ -569,29 +675,45 @@ function stepItems(dt, now, attractMode){
 }
 
 /* ================= Draw ================= */
-function drawBottle(x, y, rot, bodyColor, foilColor){
+function drawBottle(x, y, rot, bodyColor, foilColor, scale){
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  if (scale) ctx.scale(scale, scale);
+  const bodyPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-4.5, -13);
+    ctx.quadraticCurveTo(-13, -8, -13, 2);
+    ctx.lineTo(-13, 20);
+    ctx.quadraticCurveTo(-13, 25, -8, 25);
+    ctx.lineTo(8, 25);
+    ctx.quadraticCurveTo(13, 25, 13, 20);
+    ctx.lineTo(13, 2);
+    ctx.quadraticCurveTo(13, -8, 4.5, -13);
+    ctx.closePath();
+  };
   // 首
   ctx.fillStyle = bodyColor;
   ctx.fillRect(-4.5, -26, 9, 14);
   // 肩〜胴（一般的なボトル形状、ラベルは無地＋オリジナルの三日月マーク）
-  ctx.beginPath();
-  ctx.moveTo(-4.5, -13);
-  ctx.quadraticCurveTo(-13, -8, -13, 2);
-  ctx.lineTo(-13, 20);
-  ctx.quadraticCurveTo(-13, 25, -8, 25);
-  ctx.lineTo(8, 25);
-  ctx.quadraticCurveTo(13, 25, 13, 20);
-  ctx.lineTo(13, 2);
-  ctx.quadraticCurveTo(13, -8, 4.5, -13);
-  ctx.closePath(); ctx.fill();
+  bodyPath(); ctx.fillStyle = bodyColor; ctx.fill();
+  // 陰影：光源は左上に固定。右側を紫寄りに暗く、左端に黄色寄りの光（§16カラーランプ）
+  ctx.save();
+  bodyPath(); ctx.clip();
+  ctx.fillStyle = 'rgba(58,16,96,.30)';
+  ctx.fillRect(3, -14, 11, 40);
+  ctx.fillStyle = 'rgba(255,236,170,.16)';
+  ctx.fillRect(-13, -14, 5, 40);
+  ctx.restore();
   // フォイル（首の包み）
   ctx.fillStyle = foilColor;
   ctx.fillRect(-5.5, -28, 11, 12);
   ctx.beginPath(); ctx.arc(0, -28, 5.5, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(58,16,96,.22)';
+  ctx.fillRect(1.5, -28, 4, 12);
   // 無地ラベル
   ctx.fillStyle = '#f7ecd2';
   ctx.fillRect(-13, 4, 26, 13);
+  ctx.fillStyle = 'rgba(90,40,0,.18)';
+  ctx.fillRect(-13, 15, 26, 2);
   ctx.fillStyle = '#b8860b';
   ctx.beginPath(); ctx.arc(2, 10.5, 4.2, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f7ecd2';
@@ -609,6 +731,11 @@ function drawGlass(x, y, rot){
   ctx.moveTo(-12, -16); ctx.lineTo(12, -16); ctx.lineTo(10, -2);
   ctx.quadraticCurveTo(0, 5, -10, -2); ctx.closePath();
   ctx.fill(); ctx.stroke();
+  // 右側に薄い影（光源は左上）
+  ctx.fillStyle = 'rgba(96,40,140,.18)';
+  ctx.beginPath();
+  ctx.moveTo(3, -16); ctx.lineTo(12, -16); ctx.lineTo(10, -2);
+  ctx.quadraticCurveTo(5, 2, 3, 0); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, 17); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-8, 19); ctx.lineTo(8, 19); ctx.stroke();
   // 泡
@@ -666,15 +793,26 @@ function draw(now){
     ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // 床（店のフロア）
+  // 左上からの色付き光（全素材を同じ空気で束ねる）
+  if (lightGrad){ ctx.fillStyle = lightGrad; ctx.fillRect(0, 0, W, H); }
+  // 床（店のフロア＋反射のグラデーション）
+  if (floorGrad){ ctx.fillStyle = floorGrad; ctx.fillRect(0, H - 52, W, 52); }
   ctx.fillStyle = 'rgba(255,143,163,.16)';
   ctx.fillRect(0, H - 10, W, 10);
 
   for (const it of items){
     const wobX = Math.sin(it.wob) * 3;
     const x = it.x + wobX, y = it.y;
+    if (it.swift){ // 速い個体には残像ライン
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 34); ctx.lineTo(x - 7, y - 52);
+      ctx.moveTo(x + 7, y - 30); ctx.lineTo(x + 7, y - 44);
+      ctx.stroke();
+    }
     if (it.type === 'bottle') drawBottle(x, y, it.rot, '#14532d', '#c9a227');
     else if (it.type === 'gold') drawBottle(x, y, it.rot, '#8a6d1f', '#ffe066');
+    else if (it.type === 'mini') drawBottle(x, y, it.rot, '#8e2a4e', '#ffb7c9', 0.62);
     else if (it.type === 'glass') drawGlass(x, y, it.rot);
     else if (it.type === 'water') drawWater(x, y, it.rot);
     else if (it.type === 'empty') drawEmpty(x, y, it.rot);
@@ -689,15 +827,30 @@ function draw(now){
   const sq = basket.squash;
   const bw = basket.w * (1 + 0.14 * sq), bh = basket.h * (1 - 0.2 * sq);
   const bx = basket.x - bw / 2, by = basket.y + (basket.h - bh);
+  // 落影：床との距離で濃さと大きさが変わる（上にいるほど薄く小さい）
+  const dist = Math.max(0, (H - 10) - (basket.y + basket.h));
+  const shScale = Math.min(1, Math.max(0.55, 1 - dist * 0.0016));
   ctx.save();
-  ctx.fillStyle = '#7c2d4e';
+  ctx.globalAlpha = Math.min(0.42, Math.max(0.16, 0.44 - dist * 0.0011));
+  ctx.fillStyle = '#05000d';
+  ctx.beginPath(); ctx.ellipse(basket.x, H - 5, bw * 0.55 * shScale, 6.5 * shScale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  const trayGrad = ctx.createLinearGradient(0, by, 0, by + bh + 6);
+  trayGrad.addColorStop(0, '#a03a63');
+  trayGrad.addColorStop(1, '#571b35');
+  ctx.fillStyle = trayGrad;
   ctx.beginPath();
   ctx.moveTo(bx, by);
   ctx.lineTo(bx + bw, by);
   ctx.lineTo(bx + bw - 8, by + bh);
   ctx.quadraticCurveTo(basket.x, by + bh + 6, bx + 8, by + bh);
   ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffd94d';
+  const rimGrad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+  rimGrad.addColorStop(0, '#e8a812');
+  rimGrad.addColorStop(0.35, '#ffe98a');
+  rimGrad.addColorStop(1, '#d99400');
+  ctx.fillStyle = rimGrad;
   ctx.fillRect(bx - 3, by - 5, bw + 6, 7);
   ctx.fillStyle = 'rgba(255,255,255,.4)';
   ctx.fillRect(bx - 3, by - 5, bw + 6, 2.5);
@@ -713,23 +866,57 @@ function draw(now){
   }
   ctx.globalAlpha = 1;
 
+  // FEVER表示（上部中央：HUDの邪魔にならない位置）
+  if (state === 'playing'){
+    ctx.save(); ctx.textAlign = 'center';
+    if (now < feverUntil){
+      const remain = Math.max(0, (feverUntil - now) / (CONFIG.feverSec * 1000));
+      const pulse = 1 + Math.sin(now / 90) * 0.045;
+      ctx.save();
+      ctx.translate(W / 2, 88); ctx.scale(pulse, pulse);
+      ctx.font = '900 17px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,2,20,.85)';
+      ctx.strokeText('🔥 FEVER 売上2倍！', 0, 0);
+      ctx.fillStyle = '#ff8fa3'; ctx.fillText('🔥 FEVER 売上2倍！', 0, 0);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(W / 2 - 60, 98, 120, 6);
+      ctx.fillStyle = '#ff8fa3'; ctx.fillRect(W / 2 - 60, 98, 120 * remain, 6);
+    } else if (fever > 0){
+      ctx.globalAlpha = 0.85;
+      ctx.font = '900 12.5px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,2,20,.8)';
+      const msg = 'FEVERまで あと' + (CONFIG.feverNeed - fever) + 'キャッチ';
+      ctx.strokeText(msg, W / 2, 86);
+      ctx.fillStyle = '#ffd94d'; ctx.fillText(msg, W / 2, 86);
+    }
+    ctx.restore();
+  }
+
   // ゴーストハンド風ガイド（最初のプレイだけ・初キャッチまで）
   if (state === 'playing' && !firstCatchDone && now < guideUntil){
     const t = (now % 1400) / 1400;
     const gx = basket.x + Math.sin(t * Math.PI * 2) * 46;
-    const gy = basket.y + 52;
+    const gy = basket.y + 52 + Math.sin(t * Math.PI * 2 + Math.PI / 2) * 20;
     ctx.save();
     ctx.globalAlpha = 0.95;
     ctx.font = '28px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('👆', gx, gy);
     ctx.font = '900 15px "Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif';
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,2,20,.9)';
-    const msg = 'ゆびで トレイを うごかそう！';
+    const msg = 'ゆびで トレイを 上下左右に うごかそう！';
     ctx.strokeText(msg, W / 2, basket.y - 44);
     ctx.fillStyle = '#fff'; ctx.fillText(msg, W / 2, basket.y - 44);
     ctx.restore();
   }
   if (now < shakeUntil) ctx.restore();
+  // 最終仕上げ：ビネット＋グレインで全体を束ねる（§16）
+  if (vigGrad){ ctx.fillStyle = vigGrad; ctx.fillRect(0, 0, W, H); }
+  if (!grainPat) makeGrain();
+  if (grainPat){
+    ctx.save(); ctx.globalAlpha = 0.05;
+    ctx.fillStyle = grainPat; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
 }
 
 /* ================= Loop ================= */
