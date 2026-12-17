@@ -105,6 +105,9 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
 @keyframes shakeX{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .rider-pop{animation:riderPop .45s cubic-bezier(.34,1.56,.64,1)}
 @keyframes riderPop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+/* 接触シェイク（§19：振幅・時間はCONFIG.juiceからCSS変数で受ける。小さく短く） */
+.fx-shake{animation:shakeFx var(--shakeSec,.18s) linear}
+@keyframes shakeFx{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--shakeAmp,2px),0)}55%{transform:translate(calc(var(--shakeAmp,2px)*-1),0)}80%{transform:translate(var(--shakeAmp,2px),0)}}
 #waitPill{animation:popIn .25s cubic-bezier(.34,1.4,.64,1)}
 @media(hover:hover){.circleBtn:hover,.pillBtn:hover,.locBtn:hover,#sheet button:hover{filter:brightness(1.06)}}
 </style>
@@ -219,7 +222,10 @@ const CONFIG={
   pickup:{minM:220, maxM:330},                 // 受け取り移動のスタート距離[m]
   sig:{cycle:40, green:22, yellow:25, nearM:25}, // 信号サイクル[秒]（実時刻連動の周期。緑→黄の境／黄→赤の境／通過判定の近さ[m]）
   reward:{baseFlat:300, perM:0.1, bonusMax:200, bonusPerSec:1.5, waitPerSec:5, streakSec:10, streakUnit:50, min:150},
-  streakChimeStep:0.06                         // 連続配達でチャイムの音程が上がる幅（半音≒0.059）
+  streakChimeStep:0.06,                        // 連続配達でチャイムの音程が上がる幅（半音≒0.059）
+  // 演出の数値（TIPS §19 PixelFXのacting型：接触でフリーズ→シェイク。数値はここに集約し、色違いはpalette差し替えで作る）
+  juice:{freezeSec:0.14, shakeAmpPx:2, shakeSec:0.18, stepHz:120, maxAccSec:0.25}, // フリーズ秒／シェイク振幅px・時間／固定ステップHz／1フレームで進める上限
+  palette:{accentDeep:'#04804a', accent:'#06c167', accentHi:'#5eeaa0', ink:'#111111'} // 暗→明のランプ。JS描画側の色はここから取る
 };
 // ---------- 基本 ----------
 const AREAS = {
@@ -246,7 +252,7 @@ function addCustomLayers(){
   }
   if(!map.getSource('route')){ map.addSource('route',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'route-line',type:'line',source:'route',paint:{'line-color':'#111111','line-width':5,'line-opacity':0.9},layout:{'line-cap':'round','line-join':'round'}}); }
   if(!map.getSource('wps')){ map.addSource('wps',{type:'geojson',data:wpGeo([])}); map.addLayer({id:'wps-dot',type:'circle',source:'wps',paint:{'circle-radius':6,'circle-color':'#ffffff','circle-stroke-color':'#111111','circle-stroke-width':2.5}}); }
-  if(!map.getSource('pickup')){ map.addSource('pickup',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'pickup-line',type:'line',source:'pickup',paint:{'line-color':'#06c167','line-width':3,'line-opacity':0.85,'line-dasharray':[1.6,1.2]},layout:{'line-cap':'round','line-join':'round'}}); }
+  if(!map.getSource('pickup')){ map.addSource('pickup',{type:'geojson',data:lineGeo([])}); map.addLayer({id:'pickup-line',type:'line',source:'pickup',paint:{'line-color':CONFIG.palette.accent,'line-width':3,'line-opacity':0.85,'line-dasharray':[1.6,1.2]},layout:{'line-cap':'round','line-join':'round'}}); }
   redrawLines();
 }
 function wpGeo(pts){ return {type:'FeatureCollection',features:(pts||[]).map(p=>({type:'Feature',geometry:{type:'Point',coordinates:toLL(p)}}))}; }
@@ -291,6 +297,20 @@ function countUp(el,to,fmt,dur){
 }
 // 短い操作音（ピッチを±4%ランダムにずらして機械っぽさを消す。BGMと同じAudioContext・ミュート連動）
 function seBlip(f){ if(!actx||!bgmOn) return; try{ bgmTone(f*(1+(Math.random()*0.08-0.04)), actx.currentTime+0.01, 0.08, 'square', 0.018, sfxBus); }catch(e){} }
+// ---------- ヒットストップ＆シェイク（TIPS §19 PixelFXのacting型／§18：全体を止めずカウンタ方式。UIとシェイクは止めない） ----------
+// 接触の瞬間に freezeSec だけ「移動の積分」だけを止める。残り時間は freezePump が持ち、tick/pickupTick は freezeLeft を見るだけ
+let freezeLeft=0, freezeLast=0; const freezeQueue=[];
+function hitStop(sec){ const s=sec||CONFIG.juice.freezeSec; if(freezeLeft<=0){ freezeLast=0; requestAnimationFrame(freezePump); } freezeLeft=Math.max(freezeLeft,s); }
+function afterFreeze(cb){ if(freezeLeft<=0){ cb(); } else freezeQueue.push(cb); } // フリーズ明けに1回だけ実行（モーダル表示などのシーケンス用）
+function freezePump(ts){ const dt=Math.min(0.05,((ts||0)-(freezeLast||ts||0))/1000); freezeLast=ts||0; freezeLeft-=dt;
+  if(freezeLeft>0){ requestAnimationFrame(freezePump); return; }
+  freezeLeft=0; const q=freezeQueue.splice(0); for(const cb of q){ try{cb();}catch(e){} } }
+// ライダーの小さなシェイク（振幅・時間はCONFIG.juice→CSS変数。回転用の.rider-rotではなく中のsvgを揺らして向きと競合させない）
+function shakeRider(){ const s=riderRotEl&&riderRotEl.querySelector('svg'); if(!s) return;
+  s.classList.remove('fx-shake'); void s.getBoundingClientRect(); s.classList.add('fx-shake');
+  setTimeout(()=>s.classList.remove('fx-shake'), CONFIG.juice.shakeSec*1000+40); }
+document.documentElement.style.setProperty('--shakeAmp', CONFIG.juice.shakeAmpPx+'px');
+document.documentElement.style.setProperty('--shakeSec', CONFIG.juice.shakeSec+'s');
 // リップル：主要ボタンは押した所から波紋を広げる
 document.addEventListener('pointerdown',e=>{
   const b=e.target.closest&&e.target.closest('button'); if(!b||b.disabled) return;
@@ -347,7 +367,7 @@ function goalMarker(ll){
   const el=document.createElement('div'); el.style.cssText='display:flex;flex-direction:column;align-items:center';
   etaBubbleEl=document.createElement('div'); etaBubbleEl.style.cssText='background:#fff;font-weight:800;font-size:15px;padding:7px 12px;box-shadow:0 2px 7px rgba(0,0,0,.3);margin-bottom:5px;white-space:nowrap'; etaBubbleEl.textContent='―分後に到着';
   const pin=document.createElement('div'); pin.style.cssText='width:26px;height:26px;border-radius:50%;background:#111;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center';
-  pin.innerHTML='<span style="width:11px;height:11px;border-radius:50%;background:#06c167;display:block"></span>';
+  pin.innerHTML='<span style="width:11px;height:11px;border-radius:50%;background:'+CONFIG.palette.accent+';display:block"></span>';
   el.appendChild(etaBubbleEl); el.appendChild(pin);
   const m=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat(toLL(ll)).addTo(map); markers.push(m); return m;
 }
@@ -476,7 +496,7 @@ function startOrder(){
   const startPt=[shop.ll[0]+Math.cos(ang)*pd/111320, shop.ll[1]+Math.sin(ang)*pd/(111320*Math.cos(shop.ll[0]*Math.PI/180))];
   riderPos=startPt.slice();
   rider=riderMarker(riderPos);
-  pickupDone=false; departRequested=false; pickupPath=[startPt.slice(), shop.ll.slice()]; pickupIdx=1; lastPickupTs=0;
+  pickupDone=false; departRequested=false; pickupPath=[startPt.slice(), shop.ll.slice()]; pickupIdx=1; lastPickupTs=0; pickupAcc=0;
   const mySeq=++pickupSeq;
   fetchRoadRoute([startPt, shop.ll]).then(pts=>{ if(mySeq!==pickupSeq) return; if(pts&&pts.length>1){ pickupPath=pts.map(p=>p.slice()); pickupIdx=1; } drawPickup(); });
   drawPickup();
@@ -562,16 +582,23 @@ map.on('click',e=>{
 function drawPickup(){
   if(map.getSource('pickup')) map.getSource('pickup').setData(lineGeo((pickupDone||!riderPos)?[]:[riderPos,...pickupPath.slice(pickupIdx)]));
 }
-let lastPickupTs=0;
-function pickupTick(ts){
-  if(phase!=='plan'||pickupDone) return;
-  const dt=Math.min(0.05,(ts-(lastPickupTs||ts))/1000); lastPickupTs=ts;
-  let remain=CONFIG.speed.base*gameSpeed*dt; // 受け取り移動も倍速の影響を受ける（全体の進行速度）
+let lastPickupTs=0, pickupAcc=0;
+// 固定ステップ積分（TIPS §19：シミュレーションは120Hz固定ステップ＝端末のフレームレートが変わっても進み方が同じ）
+function stepPickup(h){
+  let remain=CONFIG.speed.base*h; // 倍速はアキュムレータ側で掛ける（全体の進行速度）
   while(remain>0&&pickupIdx<pickupPath.length){
     const target=pickupPath[pickupIdx]; const d=hav(riderPos,target);
     if(d<remain){ riderPos=target.slice(); pickupIdx++; }
     else{ const f=remain/d; riderPos=[riderPos[0]+(target[0]-riderPos[0])*f, riderPos[1]+(target[1]-riderPos[1])*f]; remain=0; }
   }
+}
+function pickupTick(ts){
+  if(phase!=='plan'||pickupDone) return;
+  const dt=Math.min(0.05,(ts-(lastPickupTs||ts))/1000); lastPickupTs=ts;
+  if(freezeLeft>0){ requestAnimationFrame(pickupTick); return; } // ヒットストップ中は移動だけ止める（表示・UIは通常どおり）
+  pickupAcc=Math.min(CONFIG.juice.maxAccSec, pickupAcc+dt*gameSpeed); // 受け取り移動も倍速の影響を受ける
+  const STEP=1/CONFIG.juice.stepHz;
+  while(pickupAcc>=STEP){ pickupAcc-=STEP; stepPickup(STEP); if(pickupIdx>=pickupPath.length) break; }
   if(rider) rider.setLngLat(toLL(riderPos));
   const nt=pickupPath[pickupIdx]; if(nt) setRiderHeading(headingTo(riderPos,nt));
   drawPickup();
@@ -582,6 +609,7 @@ function pickupTick(ts){
 }
 function onPickupArrive(){
   pickupDone=true; riderPos=shop.ll.slice();
+  hitStop(); shakeRider(); // 受け取りの接触感：0.14秒フリーズ＋小さなシェイク（出発の動き出しが少し遅れて返る）
   if(rider) rider.setLngLat(toLL(riderPos));
   if(map.getSource('pickup')) map.getSource('pickup').setData(lineGeo([]));
   showToast('お店に到着！商品を受け取りました',1600);
@@ -622,7 +650,7 @@ async function depart(){
     if(phase!=='plan'){ departing=false; return; }
     if(pts&&pts.length>1) roadPts=pts; else departFailed=true; // 取得失敗：直線で走るが、その旨を出発バナーに併記する（エラー出し分け）
   }
-  phase='run'; orderStart=Date.now(); gameElapsed=0; lastSigTxt='';
+  phase='run'; orderStart=Date.now(); gameElapsed=0; lastSigTxt=''; runAcc=0; lastTs=0;
   runPath=routePoints().map(p=>p.slice()); runIdx=1; segT=0;
   resetRunDist();
   buildWaitPoints();
@@ -635,14 +663,35 @@ async function depart(){
   setStatus('お届け先に向かっています…', Math.max(1,Math.round(hav(riderPos,goal.ll)/CONFIG.speed.base/60)+1), 4, false, '信号待ちが短いほど報酬ボーナスアップ！', '順調に配達中・');
   requestAnimationFrame(tick);
 }
-let lastTs=0;
+let lastTs=0, runAcc=0;
+// 固定ステップ積分（TIPS §19：120Hz固定ステップで進める＝60Hz/120Hz端末でも進み方と信号判定が同じになる）
+function stepMove(h){
+  // 移動速度＝基本速度 × こぐ/ブレーキ × 到着イーズアウト（残りCONFIG.easeStartMを切ると減速して滑らかに止まる）。倍速はアキュムレータ側で掛ける
+  const remPath=runTotal-runTravel;
+  const easeF=remPath<CONFIG.easeStartM?Math.max(CONFIG.easeMin,remPath/CONFIG.easeStartM):1;
+  bgmSetIntensity(remPath<150?2:1); // ゴールが近づくとBGMに軽いレイヤーを足す（アダプティブ音楽・縦レイヤー）
+  let remain=CONFIG.speed.base*pedalFactor*h*easeF;
+  while(remain>0&&runIdx<runPath.length){
+    const target=runPath[runIdx];
+    // 信号チェック：このセグメントの待ちポイントに近づいたら
+    const wp=waitPoints.find(w=>!w.done&&w.seg===runIdx&&hav(riderPos,w.ll)<30);
+    if(wp){ wp.done=true; const st=signalState(wp.sig,Date.now()/1000);
+      if(st.color!=='#22c55e'){ waitUntil=Date.now()+st.wait*1000; showToast(`${st.name}信号！ ${st.wait}秒待ち`,1500); hitStop(); shakeRider(); return true; } // 接触の瞬間にフリーズ＋シェイク
+    }
+    const d=hav(riderPos,target);
+    if(d<remain){ travelDist+=d; runTravel+=d; riderPos=target.slice(); runIdx++; }
+    else{ const f=remain/d; travelDist+=remain; runTravel+=remain;
+      riderPos=[riderPos[0]+(target[0]-riderPos[0])*f, riderPos[1]+(target[1]-riderPos[1])*f]; remain=0; }
+  }
+  return false;
+}
 function tick(ts){
   if(phase!=='run') return;
   const dt=Math.min(0.05,(ts-(lastTs||ts))/1000); lastTs=ts;
   const now=Date.now();
-  gameElapsed+=dt*gameSpeed;
+  if(freezeLeft>0){ requestAnimationFrame(tick); return; } // ヒットストップ中は移動とゲーム内時計だけ止める（信号の実時刻・UIは止めない）
   if(now<waitUntil){ // 信号待ち（信号自体は実時刻で青になるのを待つ）
-    waitedSec+=dt*gameSpeed;
+    waitedSec+=dt*gameSpeed; gameElapsed+=dt*gameSpeed;
     const leftW=Math.ceil((waitUntil-now)/1000);
     $('hudPhase').textContent=`信号待ち 残り${leftW}秒`;
     const pill=$('waitPill'); pill.innerHTML=`<span class="wpDot"></span>信号待ち あと${leftW}秒`; pill.style.display='flex';
@@ -651,23 +700,9 @@ function tick(ts){
   }
   $('waitPill').style.display='none';
   if($('hudPhase').textContent.indexOf('信号待ち')===0) $('hudPhase').textContent='配達中';
-  // 移動速度＝基本速度 × こぐ/ブレーキ × 倍速 × 到着イーズアウト（残りCONFIG.easeStartMを切ると減速して滑らかに止まる）
-  const remPath=runTotal-runTravel;
-  const easeF=remPath<CONFIG.easeStartM?Math.max(CONFIG.easeMin,remPath/CONFIG.easeStartM):1;
-  bgmSetIntensity(remPath<150?2:1); // ゴールが近づくとBGMに軽いレイヤーを足す（アダプティブ音楽・縦レイヤー）
-  let remain=CONFIG.speed.base*pedalFactor*gameSpeed*dt*easeF;
-  while(remain>0&&runIdx<runPath.length){
-    const target=runPath[runIdx];
-    // 信号チェック：このセグメントの待ちポイントに近づいたら
-    const wp=waitPoints.find(w=>!w.done&&w.seg===runIdx&&hav(riderPos,w.ll)<30);
-    if(wp){ wp.done=true; const st=signalState(wp.sig,Date.now()/1000);
-      if(st.color!=='#22c55e'){ waitUntil=Date.now()+st.wait*1000; showToast(`${st.name}信号！ ${st.wait}秒待ち`,1500); break; }
-    }
-    const d=hav(riderPos,target);
-    if(d<remain){ travelDist+=d; runTravel+=d; riderPos=target.slice(); runIdx++; }
-    else{ const f=remain/d; travelDist+=remain; runTravel+=remain;
-      riderPos=[riderPos[0]+(target[0]-riderPos[0])*f, riderPos[1]+(target[1]-riderPos[1])*f]; remain=0; }
-  }
+  runAcc=Math.min(CONFIG.juice.maxAccSec, runAcc+dt*gameSpeed);
+  const STEP=1/CONFIG.juice.stepHz;
+  while(runAcc>=STEP){ runAcc-=STEP; gameElapsed+=STEP; if(stepMove(STEP)) break; if(runIdx>=runPath.length) break; }
   rider.setLngLat(toLL(riderPos));
   // 移動は経路の頂点を1つずつ辿る補間なので角は切らない。アイコンは次の頂点の方向へ向ける
   const _tgt=runPath[runIdx];
@@ -683,6 +718,7 @@ function tick(ts){
 function arrive(){
   phase='pin';
   $('runControls').style.display='none'; $('nextSig').style.display='none'; $('waitPill').style.display='none';
+  hitStop(); // 到着の接触感：0.14秒フリーズしてから番号入力へ（§19 acting型：フリーズ→フォロースルー）
   // 到着の余韻：ライダーが小さく弾む（スクワッシュ＆ストレッチのばね）
   const rsvg=riderRotEl&&riderRotEl.querySelector('svg');
   if(rsvg){ rsvg.classList.remove('rider-pop'); void rsvg.getBoundingClientRect(); rsvg.classList.add('rider-pop'); }
@@ -690,7 +726,8 @@ function arrive(){
   $('pinShow').textContent=pin;
   entered='';
   renderPinEntry(); buildPinPad();
-  $('pinMsg').textContent=''; $('pinModal').style.display='flex';
+  $('pinMsg').textContent='';
+  afterFreeze(()=>{ $('pinModal').style.display='flex'; }); // モーダルはフリーズ明けに出す（setTimeout連鎖でなくカウンタでシーケンス）
   setStatus('到着しました！番号を伝えてください', null, 4, false);
 }
 let entered='';
@@ -719,6 +756,7 @@ function pinKey(k){
 }
 function completeDelivery(){
   $('pinModal').style.display='none';
+  hitStop(); // 完了の接触感：0.14秒フリーズ→結果モーダル（カウントアップは裏で先に走らせる）
   lastTime=gameElapsed;
   const st=routeStats(); const straight=hav(shop.ll,goal.ll);
   const R=CONFIG.reward;
@@ -742,7 +780,7 @@ function completeDelivery(){
   const rb=$('resBest'); // スコアとベストを並べる（TIPS §6）。新記録のときだけ目立たせる
   if(deliveries>1||isBest){ rb.style.display='inline-block'; rb.textContent=isBest?`ベスト更新！ 累計 ¥${bestMoney.toLocaleString()}／${bestCount}件`:`ベスト：累計 ¥${bestMoney.toLocaleString()}／${bestCount}件`; }
   else rb.style.display='none';
-  $('resultModal').style.display='flex';
+  afterFreeze(()=>{ $('resultModal').style.display='flex'; }); // 結果はフリーズ明けに開く
   const reb=$('resEarnBig'); reb._cv=0; countUp(reb,lastEarn,v=>'¥'+v.toLocaleString(),900); // 報酬額を大きくカウントアップで見せる
 }
 $('nextBtn').onclick=()=>{ $('resultModal').style.display='none'; startOrder(); };
@@ -871,6 +909,23 @@ $('centerBtn').onclick=()=>{ const c=map.getCenter(); loadArea([c.lat,c.lng]); }
 // 初期表示
 $('bgmBtn').innerHTML=ICON_SND_OFF; setSpeedBtn();
 banner.innerHTML='エリアを選んで「このエリアで開始」を押してください。おすすめは <b>現在地</b> か、写真の <b>山形駅</b>。';
+
+// ---------- レイアウト検証セルフチェック（TIPS §19 Playwright観点の切り出し） ----------
+// 検証手順の型：①端末プリセット相当のサイズ（390×664／375×667）で開く ②固定待ち（sleep）を置かず、状態が整ったタイミング（load／resize／rAF）で判定する
+// ③失敗した時だけ証拠（console.warn）を残す。ここでは実機相当サイズで「1画面に収まる・ボタンが小さすぎない」を自動で見張る
+function layoutSelfCheck(){
+  requestAnimationFrame(()=>{ // レイアウト確定後に判定する（固定の待ち時間は置かない）
+    const issues=[], W=window.innerWidth, H=window.innerHeight;
+    if(document.documentElement.scrollHeight>H+1||document.body.scrollHeight>H+1) issues.push('縦スクロールが発生');
+    const mw=$('mapWrap'); if(mw&&mw.clientHeight<H*0.40) issues.push('地図の高さが不足('+mw.clientHeight+'px)');
+    document.querySelectorAll('button').forEach(b=>{ const r=b.getBoundingClientRect();
+      if(r.width>0&&r.height>0&&r.height<40) issues.push('ボタン高さ<40px:'+(b.id||(b.textContent||'').trim().slice(0,8))); });
+    if(issues.length) console.warn('[layout-check] '+W+'x'+H, issues);
+    else console.info('[layout-check] OK '+W+'x'+H+'（1画面・スクロールなし）');
+  });
+}
+window.addEventListener('load', layoutSelfCheck);
+let _rzMark=0; window.addEventListener('resize', ()=>{ const n=Date.now(); if(n-_rzMark>300){ _rzMark=n; layoutSelfCheck(); } });
 </script>
 </body>
 </html>
