@@ -146,7 +146,7 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
       <span class="chip" id="hudCount">配達 0件</span>
       <span class="chip" id="hudStreak" style="display:none">連続0件</span>
       <span class="chip" id="hudPhase">準備中</span>
-      <span class="chip" id="hudTimer"></span>
+      <span class="chip" id="hudTimer" style="display:none"></span>
     </div>
     <div id="runControls">
       <button class="pedalBtn" id="pedalBtn">こぐ（長押し）</button>
@@ -158,15 +158,11 @@ button{transition:transform .12s ease-out,filter .15s ease,background-color .15s
       <div id="detailBody">
     <div class="row" id="setupRow">
       <select id="areaSel">
-        <option value="photo">写真の場所（山形・小立）</option>
-        <option value="loc">現在地で遊ぶ</option>
-        <option value="yamagata">山形駅（写真のあたり）</option>
+        <option value="loc" selected>現在地で遊ぶ</option>
         <option value="tokyo">東京駅</option>
-        <option value="sendai">仙台駅</option>
-        <option value="sapporo">札幌駅</option>
-        <option value="nagoya">名古屋駅</option>
         <option value="osaka">大阪駅</option>
-        <option value="fukuoka">博多駅</option>
+        <option value="kyoto">京都駅</option>
+        <option value="sapporo">札幌駅</option>
       </select>
       <button id="loadBtn" class="act blue ctaPulse">このエリアで開始</button>
       <button id="centerBtn" class="act">地図の中心で遊ぶ</button>
@@ -230,18 +226,18 @@ const CONFIG={
   streakChimeStep:0.06,                        // 連続配達でチャイムの音程が上がる幅（半音≒0.059）
   // 演出の数値（TIPS §19 PixelFXのacting型：接触でフリーズ→シェイク。数値はここに集約し、色違いはpalette差し替えで作る）
   juice:{freezeSec:0.14, shakeAmpPx:2, shakeSec:0.18, stepHz:120, maxAccSec:0.25}, // フリーズ秒／シェイク振幅px・時間／固定ステップHz／1フレームで進める上限
-  palette:{accentDeep:'#04804a', accent:'#06c167', accentHi:'#5eeaa0', ink:'#111111'} // 暗→明のランプ。JS描画側の色はここから取る
+  palette:{accentDeep:'#04804a', accent:'#06c167', accentHi:'#5eeaa0', ink:'#111111'}, // 暗→明のランプ。JS描画側の色はここから取る
+  // データ取得（Overpass）：単一サーバー依存にせず、応答するミラーへ順にフォールバックする。本家overpass-api.deは混雑時に406/502を返すことがある
+  overpass:{eps:['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'], timeoutMs:12000, serverTimeout:18}
 };
 // ---------- 基本 ----------
-const AREAS = {
-  photo:[38.2283,140.3428],
-  yamagata:[38.2486,140.3272], tokyo:[35.6812,139.7671], sendai:[38.2601,140.8824],
-  sapporo:[43.0686,141.3508], nagoya:[35.1709,136.8815], osaka:[34.7025,135.4959], fukuoka:[33.5897,130.4207]
+const AREAS = { // プリセットは現在地＋主要都市の駅周辺に絞る（デフォルトは現在地）
+  tokyo:[35.6812,139.7671], osaka:[34.7025,135.4959], kyoto:[34.9855,135.7585], sapporo:[43.0686,141.3508]
 };
 const STYLES={ positron:'https://tiles.openfreemap.org/styles/positron' }; // 地図スタイルはpositron固定（切替UIなし）
 const toLL=ll=>[ll[1],ll[0]]; // 内部[lat,lng] -> 地図用[lng,lat]
 const map = new maplibregl.Map({container:'map', style:STYLES.positron,
-  center:toLL(AREAS.photo), zoom:16, pitch:38, bearing:-18,
+  center:toLL(AREAS.tokyo), zoom:16, pitch:38, bearing:-18,
   attributionControl:{compact:true}, maxPitch:70});
 map.touchZoomRotate.enable(); map.dragPan.enable();
 function lineGeo(pts){ return {type:'Feature',geometry:{type:'LineString',coordinates:(pts||[]).map(toLL)}}; }
@@ -346,7 +342,7 @@ function refreshSignals(){
 setInterval(refreshSignals,500);
 
 // ---------- ゲーム状態 ----------
-let shops=[], goals=[], center=AREAS.photo;
+let shops=[], goals=[], center=AREAS.tokyo;
 let phase='setup'; // plan / run / pin / result
 let shop=null, goal=null, pin='', pinChoices=[], orderItem='', orderPrice=0;
 let route=[]; // プレイヤーのタップ経由点
@@ -399,18 +395,38 @@ function setRiderHeading(deg){ if(riderRotEl) riderRotEl.style.transform=`rotate
 function headingTo(from,to){ return Math.atan2((to[1]-from[1])*Math.cos(from[0]*Math.PI/180), to[0]-from[0])*180/Math.PI - map.getBearing(); }
 
 // ---------- データ取得（Overpass / OSM実データ） ----------
-async function overpass(q){
-  const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q)});
-  if(!res.ok) throw new Error('overpass '+res.status);
-  return res.json();
+let opGoodEp=0; // 直近で成功したエンドポイント。次回はそこから試して待ち時間を短くする
+async function overpassTry(ep,q){
+  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),CONFIG.overpass.timeoutMs);
+  try{
+    const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),signal:ctl.signal});
+    if(!res.ok) throw new Error('overpass '+res.status);
+    const j=await res.json(); // エラー時はHTMLページが返ることがあり、その場合はここで例外になる
+    if(!j||!Array.isArray(j.elements)) throw new Error('overpass bad response');
+    return j;
+  } finally { clearTimeout(t); }
 }
+async function overpass(q){
+  const eps=CONFIG.overpass.eps; let emptyRes=null, lastErr=null;
+  for(let k=0;k<eps.length;k++){
+    const i=(opGoodEp+k)%eps.length;
+    try{
+      const j=await overpassTry(eps[i],q);
+      if(j.elements.length>0){ opGoodEp=i; return j; }
+      emptyRes=emptyRes||j; // 応答はしたが0件：地域DBのみのミラーの可能性があるので他も試す
+    }catch(e){ lastErr=e; }
+  }
+  if(emptyRes) return emptyRes;
+  throw lastErr||new Error('overpass failed');
+}
+function setHudTimer(txt){ const el=$('hudTimer'); if(!el) return; el.textContent=txt||''; el.style.display=txt?'':'none'; } // 中身がある時だけチップを出す（空ピル防止）
 let lastAreaCenter=null; // 読み込み失敗時の再試行用
 async function loadArea(c){
   if(window._areaLoading) return; window._areaLoading=true; // 二度押し防止
   lastAreaCenter=c;
   center=c; phase='setup';
   banner.innerHTML='周辺のお店・届け先・信号を読み込み中…<br><span class="skel" style="width:78%"></span><br><span class="skel" style="width:56%"></span>';
-  clearMarkers(); shops=[]; goals=[];
+  clearMarkers(); shops=[]; goals=[]; setHudTimer('');
   const [la,lo]=c, R=1400;
   const typeJa=t=>{
     if(t.amenity==='restaurant')return 'レストラン'; if(t.amenity==='fast_food')return 'ファストフード';
@@ -432,14 +448,17 @@ async function loadArea(c){
   };
   let sigFallback=false;
   try{
-    // カテゴリ別に分けて取得（上限に埋もれて実名店が消えないように）
-    const qShops=`[out:json][timeout:25];(nwr(around:${R},${la},${lo})["amenity"~"restaurant|fast_food|cafe"];nwr(around:${R},${la},${lo})["shop"~"convenience|bakery|supermarket|ramen|confectionery"];);out center 200;`;
-    const qGoals=`[out:json][timeout:25];(nwr(around:${R},${la},${lo})["amenity"~"library|school|university|public_building|place_of_worship|community_centre"];nwr(around:${R},${la},${lo})["leisure"="park"];nwr(around:${R},${la},${lo})["railway"="station"];nwr(around:${R},${la},${lo})["tourism"~"museum|attraction"];);out center 200;`;
-    const qSig=`[out:json][timeout:25];node(around:${R},${la},${lo})["highway"="traffic_signals"];out 300;`;
-    const [js,jg,jt]=await Promise.all([overpass(qShops),overpass(qGoals),overpass(qSig)]);
-    for(const e of js.elements) pushPoi(shops,e,'shop');
-    for(const e of jg.elements) pushPoi(goals,e,'goal');
-    for(const e of jt.elements){ const ll=llOf(e); if(ll) signals.push({latlng:ll,offset:(e.id%997),marker:null,_c:'',real:true}); }
+    // カテゴリ別に分けて取得（上限に埋もれて実名店が消えないように）。軽量化のためrelationは対象外（nw）にし、
+    // カテゴリごとに独立して成否を扱う（1カテゴリの失敗で全部を捨てない）
+    const T=CONFIG.overpass.serverTimeout;
+    const qShops=`[out:json][timeout:${T}];(nw(around:${R},${la},${lo})["amenity"~"restaurant|fast_food|cafe"];nw(around:${R},${la},${lo})["shop"~"convenience|bakery|supermarket|ramen|confectionery"];);out center 200;`;
+    const qGoals=`[out:json][timeout:${T}];(nw(around:${R},${la},${lo})["amenity"~"library|school|university|public_building|place_of_worship|community_centre"];nw(around:${R},${la},${lo})["leisure"="park"];nw(around:${R},${la},${lo})["railway"="station"];nw(around:${R},${la},${lo})["tourism"~"museum|attraction"];);out center 200;`;
+    const qSig=`[out:json][timeout:${T}];node(around:${R},${la},${lo})["highway"="traffic_signals"];out 300;`;
+    const safeQ=async q=>{ try{ return await overpass(q); }catch(e){ return null; } };
+    const [js,jg,jt]=await Promise.all([safeQ(qShops),safeQ(qGoals),safeQ(qSig)]);
+    if(js) for(const e of js.elements) pushPoi(shops,e,'shop');
+    if(jg) for(const e of jg.elements) pushPoi(goals,e,'goal');
+    if(jt) for(const e of jt.elements){ const ll=llOf(e); if(ll) signals.push({latlng:ll,offset:(e.id%997),marker:null,_c:'',real:true}); }
   }catch(err){ /* フォールバックへ */ }
   // 実名ありを優先し、近い順に並べる
   const sortPoi=a=>a.sort((x,y)=>((y.name?1:0)-(x.name?1:0))||x.dist-y.dist);
@@ -467,7 +486,7 @@ async function loadArea(c){
   const near=shops.slice(0,3).map(x=>x.name).join('・');
   if(realShops===0&&realGoals===0){
     // 空状態／エラー：実データが1件も取れなかった（通信失敗・対象外エリア等）。理由と次の手（再試行）を出す
-    banner.innerHTML=`周辺データが取れませんでした（通信エラーの可能性）。擬似スポットでも遊べます。<button id="retryAreaBtn" class="act blue" style="margin-left:6px;padding:7px 14px;min-height:40px">↻ 再試行する</button>`;
+    banner.innerHTML=`<div>周辺データが取れませんでした。擬似スポットで遊べます。</div><div style="margin-top:8px"><button id="retryAreaBtn" class="act blue" style="padding:7px 14px;min-height:40px">↻ 再試行する</button></div>`;
     const rb=$('retryAreaBtn'); if(rb) rb.onclick=()=>{ window._areaLoading=false; loadArea(lastAreaCenter||c); };
   } else {
     banner.innerHTML=`読み込み完了：お店 <b>${realShops}件</b>／届け先 <b>${realGoals}件</b>／信号 <b>${realSigs}件</b>${sigFallback?'（信号の一部は擬似配置）':''}<br>近くのお店：${near} など`;
@@ -568,7 +587,7 @@ function drawRoute(){
   if(map.getSource('wps')) map.getSource('wps').setData(wpGeo(route));
   if(phase==='plan'){
     const st=routeStats(); const est=st.dist/CONFIG.speed.base + st.sigs.length*8;
-    $('hudTimer').textContent=`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`;
+    setHudTimer(`計画 残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒`);
     banner.innerHTML=`計画ルート <b>${fmtM(st.dist)}</b>／信号 <b>${st.sigs.length}個</b>（待ち約${Math.round(st.sigs.length*8)}秒）／予想 約<b>${Math.round(est)}秒</b><br>まとめ完了まで <b>残り${Math.max(0,Math.ceil((planDeadline-Date.now())/1000))}秒</b>（過ぎたら自動出発）／ライダー：${pickupDone?'<b>お店に到着済み</b>':`受け取り中（あと <b>${fmtM(hav(riderPos,shop.ll))}</b>）`}`;
   }
 }
@@ -745,7 +764,7 @@ function tick(ts){
   if(_tgt) setRiderHeading(headingTo(riderPos,_tgt));
   if(map.getSource('route')) map.getSource('route').setData(lineGeo([riderPos,...runPath.slice(runIdx)]));
   const left=hav(riderPos,goal.ll);
-  $('hudTimer').textContent=`目的地まで ${fmtM(left)}`;
+  setHudTimer(`目的地まで ${fmtM(left)}`);
   updateNextSig();
   const mins=Math.max(1,Math.ceil(left/CONFIG.speed.base/60)); if(etaBubbleEl&&mins!==etaBubbleMin){ etaBubbleMin=mins; etaBubbleEl.textContent=mins+'分後に到着'; }
   if(etaBubbleEl){ const near=left<50; if(near!==etaBubbleNear){ etaBubbleNear=near; etaBubbleEl.style.background=near?CONFIG.palette.accentHi:'#fff'; etaBubbleEl.textContent=near?'もうすぐ到着！':mins+'分後に到着'; } } // ゴール接近の山場：吹き出しが緑に変わる
@@ -931,21 +950,24 @@ $('bgmBtn').onclick=e=>{
 
 // ---------- エリア選択 ----------
 $('loadBtn').onclick=async()=>{
-  $('loadBtn').classList.remove('ctaPulse'); $('loadBtn').disabled=true; $('loadBtn').textContent='読み込み中…'; // 処理中表示＋ロック
   const v=$('areaSel').value;
+  const lockBtn=t=>{ $('loadBtn').classList.remove('ctaPulse'); $('loadBtn').disabled=true; $('loadBtn').textContent=t; }; // 処理中表示＋ロック
+  const unlockBtn=()=>{ $('loadBtn').disabled=false; $('loadBtn').textContent='このエリアで開始'; $('loadBtn').classList.add('ctaPulse'); };
   if(v==='loc'){
-    if(!navigator.geolocation){ alert('この端末では位置情報が使えません。エリアを選んでください'); $('loadBtn').disabled=false; $('loadBtn').textContent='このエリアで開始'; $('loadBtn').classList.add('ctaPulse'); return; }
+    // デフォルトはプレイヤーの現在地。取れない場合は無理に別の街へ飛ばさず、エリアを選び直してもらう
+    if(!navigator.geolocation){ banner.textContent='この端末では位置情報が使えません。エリアを選んでください'; return; }
+    lockBtn('現在地を取得中…');
     banner.textContent='現在地を取得中…（位置は端末内のみ・保存なし）';
     navigator.geolocation.getCurrentPosition(
-      pos=>loadArea([pos.coords.latitude,pos.coords.longitude]),
-      err=>{ banner.textContent='現在地が取れませんでした。山形駅で開始します。'; loadArea(AREAS.yamagata); },
+      pos=>{ $('loadBtn').textContent='読み込み中…'; loadArea([pos.coords.latitude,pos.coords.longitude]); },
+      err=>{ banner.textContent='現在地が取れませんでした。エリアを選んで開始してください。'; unlockBtn(); },
       {timeout:10000});
-  } else loadArea(AREAS[v]);
+  } else { lockBtn('読み込み中…'); loadArea(AREAS[v]); }
 };
 $('centerBtn').onclick=()=>{ const c=map.getCenter(); loadArea([c.lat,c.lng]); };
 // 初期表示
 $('bgmBtn').innerHTML=ICON_SND_OFF; setSpeedBtn();
-banner.innerHTML='エリアを選んで開始。おすすめは <b>現在地</b> か <b>山形駅</b>。';
+banner.innerHTML='<b>現在地</b>で遊ぶのが基本。エリアを選んで開始。';
 
 // ---------- レイアウト検証セルフチェック（TIPS §19 Playwright観点の切り出し） ----------
 // 検証手順の型：①端末プリセット相当のサイズ（390×664／375×667）で開く ②固定待ち（sleep）を置かず、状態が整ったタイミング（load／resize／rAF）で判定する
