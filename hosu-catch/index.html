@@ -33,6 +33,9 @@
     background:linear-gradient(180deg,#1c0533 0%,#2a0a4a 55%,#3d1166 100%);
   }
   canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:30;}
+  canvas#bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+  /* grain finish (イルミナンパと同系の仕上げ：全体を1枚の質感で束ねる) */
+  #grain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:60;opacity:.13;mix-blend-mode:overlay;}
   /* ---------- HUD ---------- */
   #hud{
     position:relative;z-index:20;
@@ -67,6 +70,9 @@
   #mute-btn:active{transform:scale(.92);}
   #timebar-wrap{height:6px;margin:2px 14px 0;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden;position:relative;z-index:20;}
   #timebar{height:100%;width:100%;background:linear-gradient(90deg,#ffd94d,#ff8fa3);border-radius:3px;}
+  #timebar.rush{background:linear-gradient(90deg,#ffb703,#ff5f6b,#ff8fa3);box-shadow:0 0 10px rgba(255,95,107,.8);}
+  #score.bump{animation:scorebump .38s ease-out;}
+  @keyframes scorebump{0%{transform:scale(1)}35%{transform:scale(1.22);color:#ffe066}100%{transform:scale(1)}}
   /* ---------- Seats ---------- */
   #seats{
     flex:1;min-height:0;
@@ -82,9 +88,9 @@
   }
   .seat .table{
     position:absolute;bottom:0;left:4%;right:4%;height:16px;
-    background:linear-gradient(180deg,#a03a63,#571b35);
+    background:linear-gradient(180deg,#c04a77,#571b35);
     border-top:3px solid #e8a812;border-radius:6px;
-    box-shadow:0 6px 14px rgba(0,0,0,.4);
+    box-shadow:0 6px 14px rgba(0,0,0,.4), inset 0 3px 4px rgba(255,255,255,.28), inset 0 -4px 6px rgba(0,0,0,.35);
   }
   .bubble{
     min-height:52px;width:100%;
@@ -152,7 +158,9 @@
   #drinkbar{
     position:relative;z-index:20;
     display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
-    padding:6px 10px calc(10px + var(--sab));
+    padding:8px 10px calc(10px + var(--sab));
+    background:linear-gradient(180deg,rgba(255,217,77,.14) 0,rgba(8,1,18,.38) 3px,rgba(8,1,18,.38) 100%);
+    box-shadow:0 -12px 24px rgba(0,0,0,.28);
   }
   .drink{
     position:relative;overflow:hidden;
@@ -162,15 +170,16 @@
     background:linear-gradient(180deg,rgba(64,20,96,.92),rgba(38,10,60,.92));
     color:var(--ink);
     font-family:inherit;cursor:pointer;
-    display:flex;align-items:center;gap:8px;
-    padding:7px 10px;
+    display:flex;align-items:center;gap:7px;
+    padding:7px 9px;
     transition:transform .1s ease-out, filter .12s, border-color .12s, box-shadow .12s;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 -8px 14px rgba(0,0,0,.3), 0 4px 10px rgba(0,0,0,.35);
     -webkit-user-select:none;user-select:none;
     touch-action:manipulation;
     text-align:left;
   }
   .drink svg{width:22px;height:31px;flex:none;}
-  .drink .dn{font-size:13px;font-weight:900;line-height:1.2;white-space:nowrap;}
+  .drink .dn{font-size:12.5px;font-weight:900;line-height:1.2;white-space:nowrap;}
   .drink .dp{font-size:11px;opacity:.85;font-variant-numeric:tabular-nums;white-space:nowrap;}
   .drink:active{transform:scale(.94);}
   .drink.wanted{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,217,77,.35),0 0 16px rgba(255,217,77,.35);}
@@ -205,7 +214,7 @@
     max-width:340px;width:100%;
     box-shadow:0 18px 50px rgba(0,0,0,.55), 0 0 34px rgba(255,143,163,.18);
   }
-  .panel h1{font-size:40px;font-weight:900;letter-spacing:.04em;color:var(--accent);text-shadow:0 3px 0 #8a5a00,0 6px 18px rgba(0,0,0,.5);margin-bottom:6px;}
+  .panel h1{font-size:40px;font-weight:900;letter-spacing:.04em;color:var(--accent);text-shadow:0 0 24px rgba(255,180,60,.5),0 0 48px rgba(255,143,163,.3),0 3px 0 #8a5a00,0 6px 18px rgba(0,0,0,.5);margin-bottom:6px;}
   .panel h2{font-size:26px;font-weight:900;color:var(--accent);margin-bottom:8px;}
   .panel p{font-size:14.5px;line-height:1.6;opacity:.92;}
   .panel .howto{font-size:13.5px;margin:10px 0 16px;line-height:1.8;text-align:left;}
@@ -268,12 +277,40 @@
   }
   .popup.bad{color:var(--accent2);}
   .popup.big{font-size:21px;}
+  .popup.huge{font-size:26px;color:#ffe066;text-shadow:0 2px 0 rgba(10,2,20,.9),0 0 18px rgba(255,180,60,.75);}
+  /* ---------- Big banner (rush / celebration) ---------- */
+  #banner{
+    position:absolute;left:50%;top:32%;transform:translate(-50%,-50%) scale(.6);z-index:45;
+    font-size:32px;font-weight:900;color:var(--accent);letter-spacing:.03em;text-align:center;
+    text-shadow:0 0 18px rgba(255,180,60,.55),0 3px 0 #8a5a00,0 6px 16px rgba(0,0,0,.6);
+    opacity:0;pointer-events:none;white-space:nowrap;
+  }
+  #banner small{display:block;font-size:15px;color:#ffd9ec;letter-spacing:.12em;margin-top:2px;}
+  #banner.pop{animation:bannerPop 1.6s ease-out forwards;}
+  @keyframes bannerPop{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
+    18%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+    30%{transform:translate(-50%,-50%) scale(1)}
+    78%{opacity:1}
+    100%{opacity:0;transform:translate(-50%,-58%) scale(1)}
+  }
+  /* ---------- Gold flash (call great) ---------- */
+  #flash{
+    position:absolute;inset:0;z-index:44;pointer-events:none;opacity:0;
+    background:radial-gradient(circle at 50% 42%,rgba(255,224,130,.85) 0%,rgba(255,170,60,.38) 42%,rgba(255,140,60,0) 72%);
+  }
+  #flash.go{animation:flashGo .55s ease-out forwards;}
+  @keyframes flashGo{0%{opacity:0}16%{opacity:1}100%{opacity:0}}
   @keyframes pop{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}18%{opacity:1;transform:translate(-50%,-4px) scale(1.12)}35%{transform:translate(-50%,-10px) scale(1)}100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
 </style>
 </head>
 <body>
 <div id="wrap">
+  <canvas id="bg"></canvas>
   <canvas id="fx"></canvas>
+  <div id="flash"></div>
+  <div id="banner"></div>
+  <svg id="grain" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><filter id="nz"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#nz)"/></svg>
 
   <div id="hud">
     <div class="hud-box"><span id="score-label">売上</span><span id="score">¥0</span></div>
@@ -317,6 +354,7 @@
         ⏰ 機嫌がゼロになると<b>帰っちゃう</b>（評判−1）<br>
         💴 早く出すほど<b>チップ</b>が増える<br>
         📣 シャンパンは<b>コール</b>で止めて売上UP！<br>
+        🔥 中盤の<b>ラッシュ</b>は売上+25%！<br>
         <span class="bad">評判が3回下がると閉店…</span>
       </p>
       <button class="btn btn-primary" id="start-btn" type="button">▶ 出勤する</button>
@@ -351,18 +389,25 @@ const CONFIG = {
   waterTip: 500,            // お水は売上0だが、正しく出すと小チップ＋機嫌回復
   waterMoodHeal: 22,        // お水提供時の機嫌回復量
   tipMaxRate: 0.3,          // チップは機嫌100%で価格の+30%
+  tipWindowSec: 9,          // 「早い提供」の猶予：注文からこの秒数でチップ倍率が下限(0.3)まで落ちる
   comboBonusEvery: 5,       // 5連続成功ごとにボーナス
   comboBonus: 10000,
   callGreatMul: 1.5,        // コール大当たりの売上倍率
   callGoodMul: 1.2,         // コール当たり（金ゾーン）の倍率
   callTimeoutMs: 5000,      // コール放置で自動確定（通常価格）
   graceSec: 6,              // 最初の客はこの間、機嫌が減らない（負けない導入）
+  // ラッシュタイム（中盤の山場）：短時間に注文が押し寄せ、捌くと高額が連続で入る
+  rush: { start: 38, dur: 14, spawnMul: 0.45, salesMul: 1.25, moodMul: 0.9 },
+  // 演出（§19 PixelFX acting / §18 ジュース数値：フリーズは最大0.14秒級、シェイクは小さく短く）
+  juice: { freezeServe: 0.045, freezeCall: 0.09, freezeGreat: 0.14, freezeCombo: 0.11,
+           shakeServe: 2, shakeGreat: 5, shakeAngry: 6, shakeSec: 0.22 },
   // 難易度テーブル：時間経過で「1つずつ」上げる（来店間隔→機嫌の減り→2品注文→金の出現率）
+  // 2026-12-19 Komine指摘「簡単すぎる」を受けて中盤以降の圧を底上げ（序盤の導入は維持）
   phases: [
-    { until: 15,   spawn: 3000, moodMul: 0.85, twoRate: 0.0,  goldRate: 0.0  },
-    { until: 35,   spawn: 2600, moodMul: 1.0,  twoRate: 0.18, goldRate: 0.03 },
-    { until: 60,   spawn: 2100, moodMul: 1.2,  twoRate: 0.30, goldRate: 0.06 },
-    { until: 9999, spawn: 1700, moodMul: 1.45, twoRate: 0.40, goldRate: 0.09 }
+    { until: 15,   spawn: 2800, moodMul: 0.85, twoRate: 0.0,  goldRate: 0.0  },
+    { until: 35,   spawn: 2250, moodMul: 1.12, twoRate: 0.26, goldRate: 0.04 },
+    { until: 60,   spawn: 1750, moodMul: 1.38, twoRate: 0.38, goldRate: 0.08 },
+    { until: 9999, spawn: 1350, moodMul: 1.62, twoRate: 0.50, goldRate: 0.12 }
   ],
   // 称号ライン（売上）
   ranks: [
@@ -452,12 +497,14 @@ function guestSVG(g){
   if (hair.style === 0) hairShape = '<path d="M26 46 Q24 20 50 18 Q76 20 74 46 Q64 32 50 33 Q36 32 26 46 Z" fill="' + hair.c + '"/>';
   else if (hair.style === 1) hairShape = '<path d="M25 48 Q22 18 50 17 Q78 18 75 48 L68 48 Q70 30 58 26 L60 38 Q48 28 38 34 L40 26 Q30 32 32 48 Z" fill="' + hair.c + '"/>';
   else hairShape = '<path d="M28 44 Q28 22 50 21 Q72 22 72 44 L64 44 Q64 30 50 30 Q36 30 36 44 Z" fill="' + hair.c + '"/>';
+  // 左上からの暖色リムライト（光源統一：§16）
+  const rim = '<path d="M29 44 A27 27 0 0 1 52 25.5" stroke="rgba(255,226,160,.55)" stroke-width="3.2" fill="none" stroke-linecap="round"/>';
   return '<svg viewBox="0 0 100 118">'
     + '<path d="M22 118 Q24 88 50 86 Q76 88 78 118 Z" fill="' + shirt + '"/>'
     + '<path d="M50 86 L44 96 L50 108 L56 96 Z" fill="rgba(255,255,255,.85)"/>'
     + '<circle cx="50" cy="52" r="27" fill="' + skin + '"/>'
     + '<path d="M56 26 A27 27 0 0 1 76 44 A27 27 0 0 0 56 26 Z" fill="rgba(58,16,96,.13)"/>'
-    + hairShape + cheeks + eyes + shades + mouth + sweat + anger
+    + hairShape + rim + cheeks + eyes + shades + mouth + sweat + anger
     + '</svg>';
 }
 
@@ -584,15 +631,112 @@ for (const id of DRINK_ORDER){
 /* ================= FX canvas (particles + sparkles) ================= */
 const fx = document.getElementById('fx');
 const fctx = fx.getContext('2d');
-let W = 0, H = 0, particles = [], bgStars = [];
+const bgC = document.getElementById('bg');
+const bctx = bgC.getContext('2d');
+let W = 0, H = 0, particles = [], bgStars = [], bokehs = [], seatRects = [];
+function cacheSeatRects(){
+  const wr = wrap.getBoundingClientRect();
+  seatRects = seatEls.map(el => {
+    const r = el.root.getBoundingClientRect();
+    return { cx: r.left - wr.left + r.width / 2, w: r.width, top: r.top - wr.top, bottom: r.bottom - wr.top };
+  });
+}
 function resizeFx(){
   const r = wrap.getBoundingClientRect();
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = r.width; H = r.height;
   fx.width = Math.round(W * DPR); fx.height = Math.round(H * DPR);
   fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  bgC.width = Math.round(W * DPR); bgC.height = Math.round(H * DPR);
+  bctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cacheSeatRects();
 }
 window.addEventListener('resize', resizeFx);
+function makeBokeh(){
+  bokehs = [];
+  const cols = ['255,150,190', '255,205,110', '140,180,255', '210,150,255'];
+  for (let i = 0; i < 11; i++){
+    bokehs.push({ x: Math.random(), y: Math.random() * 0.55, r: 14 + Math.random() * 30,
+      c: cols[i % cols.length], a: 0.05 + Math.random() * 0.05, sp: 0.5 + Math.random() * 0.9, ph: Math.random() * 6.28 });
+  }
+}
+/* 背景：クラブ室内の奥行きと照明（イルミナンパの「色付き光＋光だまり＋階層」を室内に翻訳） */
+let bgT = 0;
+function drawBg(){
+  bgT += 1 / 60;
+  // 壁：上は暗く沈め、中央に温かい灯りの帯、足元でまた落とす（明暗の階層）
+  const wall = bctx.createLinearGradient(0, 0, 0, H);
+  wall.addColorStop(0, '#150329');
+  wall.addColorStop(0.42, '#2e0b50');
+  wall.addColorStop(0.75, '#20073c');
+  wall.addColorStop(1, '#11021e');
+  bctx.fillStyle = wall; bctx.fillRect(0, 0, W, H);
+  // ネオンの帯（壁上部のにじむ光）
+  const ny = H * 0.115;
+  const neon = bctx.createLinearGradient(0, ny - 16, 0, ny + 16);
+  neon.addColorStop(0, 'rgba(255,110,160,0)');
+  neon.addColorStop(0.5, 'rgba(255,110,160,0.20)');
+  neon.addColorStop(1, 'rgba(255,110,160,0)');
+  bctx.fillStyle = neon; bctx.fillRect(0, ny - 16, W, 32);
+  bctx.fillStyle = 'rgba(255,170,205,0.45)';
+  bctx.fillRect(0, ny - 1, W, 2);
+  // ボケ（遠景の灯り、ゆっくり漂う）
+  for (const b of bokehs){
+    const bx = (b.x + Math.sin(bgT * b.sp * 0.35 + b.ph) * 0.012) * W;
+    const by = b.y * H + Math.cos(bgT * b.sp * 0.22 + b.ph) * 6;
+    const rg = bctx.createRadialGradient(bx, by, 0, bx, by, b.r);
+    rg.addColorStop(0, 'rgba(' + b.c + ',' + b.a + ')');
+    rg.addColorStop(1, 'rgba(' + b.c + ',0)');
+    bctx.fillStyle = rg;
+    bctx.beginPath(); bctx.arc(bx, by, b.r, 0, Math.PI * 2); bctx.fill();
+  }
+  // ミラーボールの光の帯（約9秒に1回、壁を斜めに流れる）
+  const sweepPh = (performance.now() / 1000) % 9;
+  if (sweepPh < 1.5){
+    const sx = -W * 0.35 + (sweepPh / 1.5) * W * 1.7;
+    bctx.save();
+    bctx.beginPath(); bctx.rect(0, 0, W, H * 0.62); bctx.clip();
+    bctx.translate(sx, 0); bctx.rotate(0.32); bctx.translate(-sx, 0);
+    const sg = bctx.createLinearGradient(sx - 70, 0, sx + 70, 0);
+    sg.addColorStop(0, 'rgba(255,240,200,0)');
+    sg.addColorStop(0.5, 'rgba(255,240,200,0.055)');
+    sg.addColorStop(1, 'rgba(255,240,200,0)');
+    bctx.fillStyle = sg;
+    bctx.fillRect(sx - 70, -H * 0.25, 140, H * 1.1);
+    bctx.restore();
+  }
+  // 席ごとの照明：ペンダント光源＋光の円錐＋テーブル下の光だまり（着席＝明るく、空席＝落とす）
+  for (let i = 0; i < 3; i++){
+    const sr = seatRects[i];
+    if (!sr) continue;
+    const occupied = !!guests[i];
+    const topY = sr.top + 4, botY = sr.bottom - 6, midY = (topY + botY) / 2;
+    const aTop = occupied ? 0.20 : 0.07;
+    bctx.save();
+    bctx.translate(sr.cx, midY); bctx.scale(1, Math.max(0.4, (botY - topY) / (sr.w * 1.6)));
+    const cone = bctx.createRadialGradient(0, 0, 4, 0, 0, sr.w * 0.85);
+    cone.addColorStop(0, 'rgba(255,196,96,' + aTop + ')');
+    cone.addColorStop(0.55, 'rgba(255,170,80,' + (aTop * 0.45) + ')');
+    cone.addColorStop(1, 'rgba(255,170,80,0)');
+    bctx.fillStyle = cone;
+    bctx.beginPath(); bctx.arc(0, 0, sr.w * 0.85, 0, Math.PI * 2); bctx.fill();
+    bctx.restore();
+    bctx.save();
+    bctx.translate(sr.cx, botY); bctx.scale(1, 0.26);
+    const pool = bctx.createRadialGradient(0, 0, 2, 0, 0, sr.w * 0.55);
+    pool.addColorStop(0, 'rgba(255,180,90,' + (occupied ? 0.13 : 0.05) + ')');
+    pool.addColorStop(1, 'rgba(255,180,90,0)');
+    bctx.fillStyle = pool;
+    bctx.beginPath(); bctx.arc(0, 0, sr.w * 0.55, 0, Math.PI * 2); bctx.fill();
+    bctx.restore();
+    const pg = bctx.createRadialGradient(sr.cx, topY, 0, sr.cx, topY, 12);
+    pg.addColorStop(0, 'rgba(255,236,180,' + (occupied ? 0.95 : 0.4) + ')');
+    pg.addColorStop(0.35, 'rgba(255,205,110,' + (occupied ? 0.5 : 0.2) + ')');
+    pg.addColorStop(1, 'rgba(255,205,110,0)');
+    bctx.fillStyle = pg;
+    bctx.beginPath(); bctx.arc(sr.cx, topY, 12, 0, Math.PI * 2); bctx.fill();
+  }
+}
 function burst(x, y, color, n){
   for (let i = 0; i < n; i++){
     const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 130;
@@ -623,6 +767,26 @@ let combo = 0, maxCombo = 0, servedCount = 0;
 let elapsed = 0, timeLeft = CONFIG.timeSec, spawnTimer = 0;
 let firstServeDone = false, callCtx = null, attractTimer = 0, guestSeq = 0;
 let lastTs = 0;
+let freezeT = 0, shakeT = 0, shakeAmp = 0;   // ヒットストップ／画面シェイク
+let rushOn = false, rushAnnounced = false;  // ラッシュタイム状態
+
+function isRush(){ return elapsed >= CONFIG.rush.start && elapsed < CONFIG.rush.start + CONFIG.rush.dur; }
+function hitstop(sec){ freezeT = Math.max(freezeT, sec); }
+function shake(amp){
+  shakeAmp = Math.max(shakeAmp, amp);
+  shakeT = Math.max(shakeT, CONFIG.juice.shakeSec);
+}
+const bannerEl = document.getElementById('banner');
+const flashEl = document.getElementById('flash');
+function showBanner(html, small){
+  bannerEl.innerHTML = html + (small ? '<small>' + small + '</small>' : '');
+  bannerEl.classList.remove('pop'); void bannerEl.offsetWidth;
+  bannerEl.classList.add('pop');
+}
+function goldFlash(){
+  flashEl.classList.remove('go'); void flashEl.offsetWidth;
+  flashEl.classList.add('go');
+}
 
 function updateHud(){
   let s = '';
@@ -639,6 +803,12 @@ function pickType(phase){
 function rollOrder(type, phase){
   const w = Object.assign({}, GUEST_TYPES[type].weights);
   if (type === 'celeb') w.gold = (w.gold || 0) + phase.goldRate;
+  if (isRush()){
+    // ラッシュ中は高額寄り：シャンパン・ミニを増やし、お水・グラスを減らす
+    w.bottle = (w.bottle || 0) + 0.15; w.mini = (w.mini || 0) + 0.05;
+    if (w.water) w.water = Math.max(0, w.water - 0.12);
+    else w.glass = Math.max(0.05, (w.glass || 0) - 0.08);
+  }
   let tot = 0; for (const k in w) tot += w[k];
   let r = Math.random() * tot;
   for (const k in w){ r -= w[k]; if (r <= 0) return k; }
@@ -659,7 +829,7 @@ function spawnGuest(seatIdx, attractMode, forceEasy){
     skin: (Math.random() * SKINS.length) | 0,
     hair: (Math.random() * HAIRS.length) | 0,
     shirt: (Math.random() * SHIRTS.length) | 0,
-    orders: orders.map(id => ({ id: id, done: false })),
+    orders: orders.map(id => ({ id: id, done: false, placedAt: elapsed })),
     mood: 100,
     bornAt: elapsed,
     grace: attractMode ? false : (guestSeq === 0),
@@ -760,36 +930,58 @@ function serveDrink(g, id, mul, fromEl){
   firstServeDone = true;
   servedCount++;
   combo++; if (combo > maxCombo) maxCombo = combo;
-  // 売上＝価格×コール倍率＋チップ（機嫌連動）。お水は小チップ＋機嫌回復
+  // 売上＝価格×コール倍率×ラッシュ倍率＋チップ（機嫌×「早さ」連動）。お水は小チップ＋機嫌回復
+  const rushMul = (id !== 'water' && isRush()) ? CONFIG.rush.salesMul : 1;
   let pts = 0;
   if (id === 'water'){
     pts = CONFIG.waterTip;
     g.mood = clamp(g.mood + CONFIG.waterMoodHeal, 0, 100);
   } else {
-    const tipRate = CONFIG.tipMaxRate * (g.mood / 100) * GUEST_TYPES[g.type].tipMul;
-    pts = Math.round(CONFIG.price[id] * mul * (1 + tipRate) / 10) * 10;
+    const waited = Math.max(0, elapsed - (order.placedAt || 0));
+    const speedF = clamp(1 - waited / CONFIG.tipWindowSec, 0.3, 1);
+    const tipRate = CONFIG.tipMaxRate * (g.mood / 100) * speedF * GUEST_TYPES[g.type].tipMul;
+    pts = Math.round(CONFIG.price[id] * mul * rushMul * (1 + tipRate) / 10) * 10;
   }
+  const milestone = combo % CONFIG.comboBonusEvery === 0;
   let bonus = false;
-  if (combo % CONFIG.comboBonusEvery === 0){ pts += CONFIG.comboBonus; bonus = true; }
+  if (milestone){ pts += CONFIG.comboBonus; bonus = true; }
   score += pts;
-  // 演出：ドリンクが席へ飛ぶ＋ポップ＋粒子＋音
+  // 演出：ヒットストップ＋シェイク（§19 acting：接触で一瞬止め、揺れは小さく短く）
+  const J = CONFIG.juice;
+  if (mul >= CONFIG.callGreatMul){ hitstop(J.freezeGreat); shake(J.shakeGreat); }
+  else if (milestone){ hitstop(J.freezeCombo); shake(3); }
+  else if (id === 'bottle' || id === 'gold'){ hitstop(J.freezeCall); shake(3); }
+  else if (id !== 'water'){ hitstop(J.freezeServe); shake(J.shakeServe); }
+  if (pts >= 20000){ scoreEl.classList.remove('bump'); void scoreEl.offsetWidth; scoreEl.classList.add('bump'); }
+  // 演出：ドリンクが席へ飛び、着席の瞬間にバースト（インパクトは到着点に置く）
   const seatC = centerOf(seatEls[g.seat].guest);
+  const hitColor = id === 'gold' ? '#ffd94d' : id === 'water' ? '#9fd8ff' : '#ffe9a8';
+  const hitN = Math.min(10 + combo * 2, 30) + (id === 'gold' ? 8 : 0);
   if (fromEl){
     const from = centerOf(fromEl);
     const fly = document.createElement('div');
     fly.className = 'fly'; fly.innerHTML = drinkSVG(id);
     fly.style.left = (from.x - 15) + 'px'; fly.style.top = (from.y - 21) + 'px';
     wrap.appendChild(fly);
+    burst(from.x, from.y - 10, hitColor, 5);
     requestAnimationFrame(() => {
-      fly.style.transform = 'translate(' + (seatC.x - from.x) + 'px,' + (seatC.y - from.y - 10) + 'px) scale(.85)';
-      fly.style.opacity = '0.25';
+      fly.style.transform = 'translate(' + (seatC.x - from.x) + 'px,' + (seatC.y - from.y - 10) + 'px) scale(1.05)';
+      fly.style.opacity = '0.3';
     });
-    setTimeout(() => fly.remove(), 480);
+    setTimeout(() => {
+      fly.remove();
+      burst(seatC.x, seatC.y, hitColor, hitN);
+      const gel = seatEls[g.seat].guest;
+      gel.classList.remove('pop'); void gel.offsetWidth; gel.classList.add('pop');
+    }, 430);
+  } else {
+    burst(seatC.x, seatC.y, hitColor, hitN);
   }
   if (id === 'glass') AudioSys.clinkSound(combo); else AudioSys.popSound(combo);
-  burst(seatC.x, seatC.y, id === 'gold' ? '#ffd94d' : '#ffe9a8', id === 'gold' ? 18 : 10);
-  addPopup(seatC.x, seatC.y - 56, '+' + yen(pts) + (mul > 1 ? ' コール×' + mul + '！' : '') + (bonus ? ' ボーナス！' : ''), mul > 1 ? 'big' : '');
-  if (combo >= 3) addPopup(seatC.x, seatC.y - 30, combo + '連続！', '');
+  const popCls = (mul >= CONFIG.callGreatMul || pts >= 100000) ? 'huge' : (mul > 1 || milestone) ? 'big' : '';
+  addPopup(seatC.x, seatC.y - 56,
+    (rushMul > 1 ? '🔥' : '') + '+' + yen(pts) + (mul > 1 ? ' コール×' + mul + '！' : '') + (bonus ? ' ボーナス！' : ''), popCls);
+  if (combo >= 3) addPopup(seatC.x, seatC.y - 30, combo + '連続！', combo >= 8 ? 'big' : '');
   seatEls[g.seat].guest.classList.remove('pop'); void seatEls[g.seat].guest.offsetWidth;
   seatEls[g.seat].guest.classList.add('pop');
   renderBubble(g);
@@ -858,8 +1050,19 @@ function finishCall(forcedMul){
   callScreen.classList.add('hidden');
   state = 'playing';
   callCtx = null;
-  if (great){ AudioSys.callGreatSound(); say('', '＼＼ 大コール成功！！ ／／'); }
-  else if (good){ AudioSys.callGoodSound(); }
+  if (great){
+    AudioSys.callGreatSound(); say('', '＼＼ 大コール成功！！ ／／');
+    // 画面全体の祝福：金フラッシュ＋紙吹雪バースト＋バナー（§18：山場は大きく、ただし一瞬で引く）
+    goldFlash();
+    showBanner('🎉 大コール成功！', '売上 ×1.5');
+    burst(W * 0.25, H * 0.3, '#ffd94d', 22); burst(W * 0.75, H * 0.3, '#ff8fa3', 22);
+    burst(W * 0.5, H * 0.22, '#ffe9a8', 26); burst(W * 0.5, H * 0.55, '#ffd94d', 16);
+  }
+  else if (good){
+    AudioSys.callGoodSound();
+    const cc = centerOf(seatEls[g.seat].guest);
+    burst(cc.x, cc.y - 20, '#ffd94d', 16);
+  }
   if (guests[g.seat] === g && g.orders.some(o => !o.done && o.id === id)){
     serveDrink(g, id, mul, drinkBtns[id]);
   }
@@ -897,6 +1100,8 @@ function resetGame(){
   for (let i = 0; i < 3; i++) clearSeat(i);
   score = 0; dispScore = 0; lives = CONFIG.lives; combo = 0; maxCombo = 0; servedCount = 0;
   elapsed = 0; timeLeft = CONFIG.timeSec; spawnTimer = 300; firstServeDone = false; guestSeq = 0;
+  freezeT = 0; shakeT = 0; shakeAmp = 0; rushOn = false; rushAnnounced = false;
+  timebarEl.classList.remove('rush'); wrap.style.transform = '';
   scoreEl.textContent = '¥0';
   timeNumEl.textContent = CONFIG.timeSec;
   timeNumEl.classList.remove('low');
@@ -975,6 +1180,7 @@ window.addEventListener('keydown', e => {
 function guestLeavesAngry(g){
   lives--; combo = 0;
   updateHud();
+  shake(CONFIG.juice.shakeAngry);
   AudioSys.angrySound();
   const c = centerOf(seatEls[g.seat].guest);
   addPopup(c.x, c.y - 50, '評判−1…', 'bad big');
@@ -1024,6 +1230,20 @@ function update(dt){
   if (timeLeft <= 0){ gameOver('time'); return; }
 
   const phase = phaseAt(elapsed);
+  // ラッシュタイム（中盤の山場）
+  const wasRush = rushOn;
+  rushOn = isRush();
+  if (rushOn && !wasRush && !rushAnnounced){
+    rushAnnounced = true;
+    showBanner('🔥 ラッシュタイム！', '売上 +25% ／ 注文ラッシュ');
+    say('', '＼ ラッシュタイム突入！ ／');
+    AudioSys.callGoodSound();
+    timebarEl.classList.add('rush');
+  }
+  if (!rushOn && wasRush){
+    timebarEl.classList.remove('rush');
+    say('', 'ラッシュ終了！ その調子！');
+  }
   // 来店
   if (state === 'playing'){
     spawnTimer -= dt * 1000;
@@ -1031,7 +1251,7 @@ function update(dt){
       const empty = [0, 1, 2].filter(i => !guests[i]);
       if (empty.length){
         spawnGuest(empty[(Math.random() * empty.length) | 0], false);
-        spawnTimer = phase.spawn * (0.8 + Math.random() * 0.45);
+        spawnTimer = phase.spawn * (rushOn ? CONFIG.rush.spawnMul : 1) * (0.8 + Math.random() * 0.45);
       } else {
         spawnTimer = 600;
       }
@@ -1043,7 +1263,7 @@ function update(dt){
     if (!g) continue;
     const inGrace = g.grace && elapsed < CONFIG.graceSec;
     if (!inGrace){
-      g.mood -= (100 / GUEST_TYPES[g.type].moodSec) * phase.moodMul * dt;
+      g.mood -= (100 / GUEST_TYPES[g.type].moodSec) * phase.moodMul * (rushOn ? CONFIG.rush.moodMul : 1) * dt;
     }
     if (g.mood <= 0){
       guestLeavesAngry(g);
@@ -1072,6 +1292,7 @@ function makeBgStars(){
   }
 }
 makeBgStars();
+makeBokeh();
 function drawFx(){
   fctx.clearRect(0, 0, W, H);
   for (const s of bgStars){
@@ -1099,11 +1320,28 @@ function loop(ts){
   if (!lastTs) lastTs = ts;
   let dt = (ts - lastTs) / 1000; lastTs = ts;
   if (dt > 0.06) dt = 0.06;
+  // シェイク（ヒットストップ中も揺れと描画は止めない：§18）
+  if (shakeT > 0){
+    shakeT -= dt;
+    const a = shakeAmp * Math.max(0, shakeT / CONFIG.juice.shakeSec);
+    wrap.style.transform = 'translate(' + ((Math.random() * 2 - 1) * a).toFixed(1) + 'px,' + ((Math.random() * 2 - 1) * a).toFixed(1) + 'px)';
+    if (shakeT <= 0){ shakeAmp = 0; wrap.style.transform = ''; }
+  }
+  if (freezeT > 0){
+    // ヒットストップ：世界の更新だけを止める
+    freezeT -= dt;
+    drawBg();
+    drawFx();
+    requestAnimationFrame(loop);
+    return;
+  }
   update(dt);
+  drawBg();
   drawFx();
   requestAnimationFrame(loop);
 }
 resizeFx();
+setTimeout(cacheSeatRects, 600);
 updateHud();
 requestAnimationFrame(loop);
 </script>
