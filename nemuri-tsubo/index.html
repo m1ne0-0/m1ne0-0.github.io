@@ -177,19 +177,24 @@ const ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 let LAY = null;
 function layout(){
-  const figW = W * 0.90, figX = W * 0.05;
-  const headR = Math.max(26, Math.min(40, figW * 0.09));
-  const bodyL = figW * 0.44, bodyW = bodyL * 0.52;
-  const bodyCx = figX + figW * 0.42, bodyCy = H * 0.55;
+  /* 縦向き・うつ伏せ背中ビュー：頭が上、背中が中央、脚が下 */
+  const cx = W / 2;
+  const headR = Math.max(26, Math.min(40, W * 0.098));
+  const headCx = cx, headCy = H * 0.225;
+  const bodyL = H * 0.335;                                  // 体の縦の長さ
+  const bodyW = Math.min(bodyL * 0.66, W * 0.42);           // 体の横幅
+  const bodyCx = cx;
+  const bodyCy = headCy + headR * 0.55 + bodyL / 2;
+  const hipCy = bodyCy + bodyL * 0.36;
+  const legLen = H * 0.255;
+  const legW = bodyW * 0.30;
+  const futonW = Math.min(W * 0.86, bodyW * 1.62);
+  const futonX = cx - futonW / 2;
+  const futonY = headCy - headR * 1.85;
+  const futonH = (hipCy + legLen + 30) - futonY;
   LAY = {
-    figW, figX, headR, bodyL, bodyW, bodyCx, bodyCy,
-    headCx: figX + headR * 1.05,
-    headCy: bodyCy - bodyW * 0.05,
-    hipCx: bodyCx + bodyL * 0.36,
-    legLen: figW * 0.34,
-    legW: bodyW * 0.30,
-    futonX: figX - 6, futonY: bodyCy + bodyW * 0.20,
-    futonW: figW + 12, futonH: bodyW * 1.10,
+    headR, headCx, headCy, bodyL, bodyW, bodyCx, bodyCy, hipCy, legLen, legW,
+    futonX, futonY, futonW, futonH,
   };
 }
 function resize(){
@@ -410,13 +415,15 @@ let stroking = false, strokePt = null, lastRubSnd = 0;
 function breathOff(p){ return Math.sin(p.breath) * 2; }
 
 function bodyPos(u, v, p){
-  return { x: LAY.bodyCx + u * LAY.bodyL, y: LAY.bodyCy + v * LAY.bodyW + breathOff(p) };
+  /* u: 縦軸（-0.5=肩側 / +0.5=腰側）、v: 横軸（背中の左右） */
+  return { x: LAY.bodyCx + v * LAY.bodyW, y: LAY.bodyCy + u * LAY.bodyL + breathOff(p) };
 }
 function legPos(side, t, p){
-  const hipY = LAY.bodyCy + side * LAY.bodyW * 0.30 + breathOff(p) * 0.5;
-  const dx = Math.cos(0.10), dy = side * 0.20;
+  const hx = LAY.bodyCx + side * LAY.bodyW * 0.26;
+  const hy = LAY.hipCy + breathOff(p) * 0.4;
+  const dx = side * 0.22, dy = 1;
   const dl = Math.hypot(dx, dy);
-  return { x: LAY.hipCx + (dx / dl) * t * LAY.legLen, y: hipY + (dy / dl) * t * LAY.legLen };
+  return { x: hx + (dx / dl) * t * LAY.legLen, y: hy + (dy / dl) * t * LAY.legLen };
 }
 function spotPos(def, p){
   return def.zone === 'body' ? bodyPos(def.u, def.v, p) : legPos(def.side, def.t, p);
@@ -609,7 +616,7 @@ function update(dt){
     hitstop(140); shake(4, 0.16);
     const hp = bodyPos(0, 0, p);
     burst(hp.x, hp.y - 30, 22, ['#ff9ec4','#ffd76a','#ffffff'], 'heart');
-    floatText(LAY.bodyCx, LAY.bodyCy - LAY.bodyW - 34, '大満足！', '#ffd76a', 26);
+    floatText(LAY.bodyCx, LAY.bodyCy - 14, '大満足！', '#ffd76a', 26);
   } else if (p.wake >= 100){
     p.mode = 'wake'; p.modeT = 1.7; p.face = 'wake';
     say(p, pick(LINES.wake), 1.6);
@@ -772,124 +779,147 @@ function drawRoom(){
   ctx.fillRect(0, 0, W, H);
   /* 床 */
   ctx.fillStyle = '#221631';
-  ctx.fillRect(0, LAY.futonY + LAY.futonH * 0.55, W, H);
+  ctx.fillRect(0, LAY.futonY + LAY.futonH + 4, W, H);
 }
 
 function drawGirl(p){
   const bo = breathOff(p);
-  /* ふとん */
+  /* ふとん（縦長） */
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   rr(LAY.futonX + 3, LAY.futonY + 6, LAY.futonW, LAY.futonH, 18); ctx.fill();
   ctx.fillStyle = '#4b3568';
   rr(LAY.futonX, LAY.futonY, LAY.futonW, LAY.futonH, 18); ctx.fill();
   ctx.fillStyle = '#594179';
-  rr(LAY.futonX + 6, LAY.futonY + 5, LAY.futonW - 12, LAY.futonH * 0.45, 14); ctx.fill();
+  rr(LAY.futonX + 6, LAY.futonY + 5, LAY.futonW - 12, LAY.futonH * 0.30, 14); ctx.fill();
 
-  /* 脚（パジャマ→すね→足） */
+  /* 脚（腰から下へ：パジャマ→すね→足） */
   [-1, 1].forEach(side => {
-    const hip = { x: LAY.hipCx, y: LAY.bodyCy + side * LAY.bodyW * 0.30 + bo * 0.5 };
-    const mid = legPos(side, 0.55, p), foot = legPos(side, 1.0, p);
+    const hip = legPos(side, 0, p);
+    const mid = legPos(side, 0.52, p), foot = legPos(side, 1.0, p);
     ctx.lineCap = 'round';
     ctx.strokeStyle = p.pajama; ctx.lineWidth = LAY.legW;
     ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(mid.x, mid.y); ctx.stroke();
     ctx.strokeStyle = p.skin; ctx.lineWidth = LAY.legW * 0.78;
     ctx.beginPath(); ctx.moveTo(mid.x, mid.y); ctx.lineTo(foot.x, foot.y); ctx.stroke();
+    /* 足（つま先は下向き） */
     ctx.fillStyle = p.skin;
-    ctx.beginPath(); ctx.ellipse(foot.x + 5, foot.y, 9, 6, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(foot.x + side * 3, foot.y + 5, 9.5, 13, side * 0.14, 0, Math.PI * 2); ctx.fill();
   });
 
-  /* 体（パジャマ） */
+  /* 体（背中・縦の楕円） */
+  const bx = LAY.bodyCx, by = LAY.bodyCy + bo;
+  const bw2 = LAY.bodyW / 2, bl2 = LAY.bodyL / 2;
   ctx.fillStyle = p.pajama;
   ctx.beginPath();
-  ctx.ellipse(LAY.bodyCx, LAY.bodyCy + bo, LAY.bodyL / 2, LAY.bodyW / 2, 0, 0, Math.PI * 2);
+  ctx.ellipse(bx, by, bw2, bl2, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.clip();
+  /* パジャマのドット柄 */
   ctx.fillStyle = 'rgba(255,255,255,0.20)';
-  for (let i = 0; i < 9; i++){
-    const dx = LAY.bodyCx - LAY.bodyL / 2 + (i % 3) * LAY.bodyL * 0.34 + 12;
-    const dy = LAY.bodyCy - LAY.bodyW / 2 + Math.floor(i / 3) * LAY.bodyW * 0.36 + 10;
-    ctx.beginPath(); ctx.arc(dx, dy + bo, 2.4, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 12; i++){
+    const dx = bx - bw2 + (i % 3) * LAY.bodyW * 0.34 + 14;
+    const dy = by - bl2 + Math.floor(i / 3) * LAY.bodyL * 0.27 + 14;
+    ctx.beginPath(); ctx.arc(dx, dy, 2.4, 0, Math.PI * 2); ctx.fill();
   }
-  const sh = ctx.createLinearGradient(0, LAY.bodyCy - LAY.bodyW / 2, 0, LAY.bodyCy + LAY.bodyW / 2);
-  sh.addColorStop(0, 'rgba(255,255,255,0.14)');
-  sh.addColorStop(0.55, 'rgba(255,255,255,0)');
-  sh.addColorStop(1, 'rgba(40,20,70,0.20)');
-  ctx.fillStyle = sh;
-  ctx.fillRect(LAY.bodyCx - LAY.bodyL / 2, LAY.bodyCy - LAY.bodyW / 2, LAY.bodyL, LAY.bodyW);
+  /* 背中の立体感：中央の溝の影＋肩と腰のハイライト */
+  const groove = ctx.createLinearGradient(bx - bw2, 0, bx + bw2, 0);
+  groove.addColorStop(0, 'rgba(40,20,70,0.16)');
+  groove.addColorStop(0.30, 'rgba(255,255,255,0.10)');
+  groove.addColorStop(0.50, 'rgba(40,20,70,0.13)');
+  groove.addColorStop(0.70, 'rgba(255,255,255,0.10)');
+  groove.addColorStop(1, 'rgba(40,20,70,0.16)');
+  ctx.fillStyle = groove;
+  ctx.fillRect(bx - bw2, by - bl2, LAY.bodyW, LAY.bodyL);
+  const vshade = ctx.createLinearGradient(0, by - bl2, 0, by + bl2);
+  vshade.addColorStop(0, 'rgba(255,255,255,0.13)');
+  vshade.addColorStop(0.5, 'rgba(255,255,255,0)');
+  vshade.addColorStop(1, 'rgba(40,20,70,0.18)');
+  ctx.fillStyle = vshade;
+  ctx.fillRect(bx - bw2, by - bl2, LAY.bodyW, LAY.bodyL);
   ctx.restore();
-  /* 腕 */
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = p.pajama; ctx.lineWidth = LAY.legW * 0.8;
+  /* パジャマのズボンの境目（腰のゴム） */
+  ctx.strokeStyle = 'rgba(40,20,70,0.22)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(LAY.bodyCx - LAY.bodyL * 0.28, LAY.bodyCy + LAY.bodyW * 0.34 + bo);
-  ctx.lineTo(LAY.bodyCx - LAY.bodyL * 0.02, LAY.bodyCy + LAY.bodyW * 0.52 + bo);
+  ctx.moveTo(bx - bw2 * 0.82, by + LAY.bodyL * 0.30);
+  ctx.quadraticCurveTo(bx, by + LAY.bodyL * 0.345, bx + bw2 * 0.82, by + LAY.bodyL * 0.30);
   ctx.stroke();
-  ctx.fillStyle = p.skin;
-  ctx.beginPath();
-  ctx.arc(LAY.bodyCx + LAY.bodyL * 0.03, LAY.bodyCy + LAY.bodyW * 0.54 + bo, 6.5, 0, Math.PI * 2);
-  ctx.fill();
+
+  /* 腕（体の両脇に沿わせる） */
+  [-1, 1].forEach(side => {
+    const shx = bx + side * bw2 * 0.92, shy = by - bl2 * 0.68;
+    const elx = bx + side * bw2 * 1.06, ely = by + bl2 * 0.05;
+    const hdx = bx + side * bw2 * 0.80, hdy = by + bl2 * 0.62;
+    ctx.strokeStyle = p.pajama; ctx.lineWidth = LAY.legW * 0.72;
+    ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(elx, ely); ctx.lineTo(hdx, hdy); ctx.stroke();
+    ctx.fillStyle = p.skin;
+    ctx.beginPath(); ctx.arc(hdx, hdy + 3, 6.5, 0, Math.PI * 2); ctx.fill();
+  });
 
   drawHead(p, bo);
 }
 
 function drawHead(p, bo){
-  const hx = LAY.headCx, hy = LAY.headCy + bo * 0.6, hr = LAY.headR;
-  /* まくら */
+  const hx = LAY.headCx, hy = LAY.headCy + bo * 0.5, hr = LAY.headR;
+  /* まくら（頭のまわり） */
   ctx.fillStyle = '#f3ecfa';
-  rr(hx - hr * 1.15, hy + hr * 0.28, hr * 2.3, hr * 0.85, 10); ctx.fill();
+  rr(hx - hr * 1.5, hy - hr * 0.85, hr * 3.0, hr * 1.85, 14); ctx.fill();
   ctx.fillStyle = '#e2d5f2';
-  rr(hx - hr * 1.15, hy + hr * 0.82, hr * 2.3, hr * 0.31, 8); ctx.fill();
-  /* 髪（後ろ） */
+  rr(hx - hr * 1.5, hy + hr * 0.62, hr * 3.0, hr * 0.38, 10); ctx.fill();
+  /* 頬ののぞき（顔を左に少し向けて寝ている） */
+  ctx.fillStyle = p.skin;
+  ctx.beginPath(); ctx.arc(hx - hr * 0.60, hy + hr * 0.30, hr * 0.70, 0, Math.PI * 2); ctx.fill();
+  /* 髪（後頭部メイン） */
   ctx.fillStyle = p.hair;
   if (p.hairStyle === 'long'){
-    ctx.beginPath(); ctx.ellipse(hx - hr * 0.15, hy + hr * 0.42, hr * 1.12, hr * 0.92, 0, 0, Math.PI * 2); ctx.fill();
-  } else if (p.hairStyle === 'twin'){
-    ctx.beginPath(); ctx.arc(hx - hr * 0.78, hy + hr * 0.52, hr * 0.42, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(hx + hr * 0.60, hy + hr * 0.58, hr * 0.40, 0, Math.PI * 2); ctx.fill();
-  } else if (p.hairStyle === 'pony'){
-    ctx.beginPath(); ctx.arc(hx + hr * 0.82, hy - hr * 0.48, hr * 0.38, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(hx + hr * 1.02, hy + hr * 0.05, hr * 0.26, hr * 0.55, -0.4, 0, Math.PI * 2); ctx.fill();
+    /* 背中の上部まで流れる髪 */
+    ctx.beginPath(); ctx.ellipse(hx + hr * 0.10, hy + hr * 0.95, hr * 0.98, hr * 1.45, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hx + hr * 0.06, hy - hr * 0.02, hr * 1.04, hr * 1.06, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.ellipse(hx + hr * 0.06, hy - hr * 0.02, hr * 1.04, hr * 1.06, 0, 0, Math.PI * 2); ctx.fill();
+    if (p.hairStyle === 'twin'){
+      ctx.beginPath(); ctx.arc(hx - hr * 0.98, hy - hr * 0.52, hr * 0.42, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx + hr * 1.06, hy - hr * 0.52, hr * 0.42, 0, Math.PI * 2); ctx.fill();
+    } else if (p.hairStyle === 'pony'){
+      ctx.beginPath(); ctx.ellipse(hx + hr * 0.95, hy + hr * 0.75, hr * 0.30, hr * 0.85, -0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx + hr * 0.62, hy - hr * 0.72, hr * 0.30, 0, Math.PI * 2); ctx.fill();
+    } else if (p.hairStyle === 'bob'){
+      ctx.beginPath(); ctx.ellipse(hx - hr * 0.95, hy + hr * 0.42, hr * 0.27, hr * 0.58, 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(hx + hr * 1.02, hy + hr * 0.42, hr * 0.27, hr * 0.58, -0.12, 0, Math.PI * 2); ctx.fill();
+    }
   }
-  /* 顔 */
-  ctx.fillStyle = p.skin;
-  ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
-  /* 髪（前） */
-  ctx.fillStyle = p.hair;
-  ctx.beginPath(); ctx.arc(hx, hy - hr * 0.10, hr * 1.02, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
-  if (p.hairStyle === 'bob'){
-    ctx.beginPath(); ctx.ellipse(hx - hr * 0.88, hy + hr * 0.28, hr * 0.26, hr * 0.55, 0.15, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(hx + hr * 0.88, hy + hr * 0.28, hr * 0.26, hr * 0.55, -0.15, 0, Math.PI * 2); ctx.fill();
-  }
-  /* 顔パーツ（左向き横顔風） */
-  const ex = hx - hr * 0.36, ey = hy + hr * 0.06;
+  /* 髪のツヤ */
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  ctx.beginPath(); ctx.ellipse(hx - hr * 0.25, hy - hr * 0.45, hr * 0.45, hr * 0.22, -0.35, 0, Math.PI * 2); ctx.fill();
+  /* 頬の顔パーツ（左ののぞき部分） */
+  const ex = hx - hr * 1.02, ey = hy + hr * 0.22;
   ctx.strokeStyle = '#5a4034'; ctx.lineWidth = 2; ctx.lineCap = 'round';
   if (p.face === 'wake'){
     ctx.fillStyle = '#5a4034';
     ctx.beginPath(); ctx.arc(ex, ey, 3.2, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(ex - 7, ey - 13); ctx.lineTo(ex + 6, ey - 10); ctx.stroke();
-    ctx.beginPath(); ctx.arc(hx - hr * 0.55, hy + hr * 0.38, 4.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex - 6, ey - 12); ctx.lineTo(ex + 6, ey - 9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx - hr * 1.10, hy + hr * 0.52, 4.0, 0, Math.PI * 2); ctx.stroke();
   } else {
-    /* 閉じ目 */
+    /* 閉じ目（happyは笑い目） */
     ctx.beginPath();
-    ctx.moveTo(ex - 8, ey);
-    ctx.quadraticCurveTo(ex, ey + (p.face === 'happy' ? -6 : 5), ex + 8, ey);
+    ctx.moveTo(ex - 7, ey);
+    ctx.quadraticCurveTo(ex, ey + (p.face === 'happy' ? -6 : 5), ex + 7, ey);
     ctx.stroke();
     /* 眉 */
-    ctx.beginPath(); ctx.moveTo(ex - 6, ey - 12); ctx.quadraticCurveTo(ex + 1, ey - 15, ex + 7, ey - 12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex - 5, ey - 11); ctx.quadraticCurveTo(ex + 1, ey - 14, ex + 6, ey - 11); ctx.stroke();
     /* 口 */
     if (p.face === 'happy'){
-      ctx.beginPath(); ctx.arc(hx - hr * 0.52, hy + hr * 0.30, 5, 0.1 * Math.PI, 0.95 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx - hr * 1.06, hy + hr * 0.44, 4.6, 0.1 * Math.PI, 0.95 * Math.PI); ctx.stroke();
     } else {
-      const mr = 2.2 + Math.max(0, Math.sin(p.breath)) * 1.3;
-      ctx.beginPath(); ctx.arc(hx - hr * 0.55, hy + hr * 0.36, mr, 0, Math.PI * 2); ctx.stroke();
+      const mr = 2.0 + Math.max(0, Math.sin(p.breath)) * 1.2;
+      ctx.beginPath(); ctx.arc(hx - hr * 1.10, hy + hr * 0.50, mr, 0, Math.PI * 2); ctx.stroke();
     }
   }
-  /* 鼻 */
-  ctx.beginPath(); ctx.moveTo(hx - hr * 0.97, hy + hr * 0.18); ctx.lineTo(hx - hr * 0.86, hy + hr * 0.24); ctx.stroke();
+  /* 鼻の先 */
+  ctx.beginPath(); ctx.moveTo(hx - hr * 1.24, hy + hr * 0.36); ctx.lineTo(hx - hr * 1.14, hy + hr * 0.42); ctx.stroke();
   /* ほっぺ */
   ctx.fillStyle = p.face === 'happy' ? 'rgba(255,110,150,0.5)' : 'rgba(255,120,150,0.32)';
-  ctx.beginPath(); ctx.ellipse(hx - hr * 0.30, hy + hr * 0.30, 7.5, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(hx - hr * 0.86, hy + hr * 0.44, 6.8, 3.8, 0, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawSpots(p){
