@@ -587,8 +587,18 @@ function drawPops(){
     ctx.translate(q.x, q.y); ctx.scale(sc, sc);
     ctx.font = '700 ' + q.size + 'px "Hiragino Maru Gothic ProN", sans-serif';
     const tw = ctx.measureText(q.text).width + 16;
+    /* 白い枕・布団の上でも枠が埋没しないよう、吹き出しと同じ影＋縁取りで分離する */
+    ctx.shadowColor = 'rgba(59,24,44,0.35)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetY = 2;
     ctx.fillStyle = 'rgba(255,251,244,0.95)';
     rr(-tw / 2, -13, tw, 24, 12); ctx.fill();
+    ctx.shadowColor = 'rgba(0,0,0,0)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = 'rgba(166,110,138,0.5)';
+    ctx.lineWidth = 1;
+    rr(-tw / 2 + 0.5, -12.5, tw - 1, 23, 11.5); ctx.stroke();
     ctx.fillStyle = '#8a4a63';
     ctx.textAlign = 'center';
     ctx.fillText(q.text, 0, 4.5);
@@ -1120,15 +1130,23 @@ function drawBubble(p){
   ctx.globalAlpha = alpha;
   ctx.font = '700 14px "Hiragino Maru Gothic ProN", sans-serif';
   const tw = ctx.measureText(p.msg).width + 22;
-  const bx = Math.max(8, Math.min(W - tw - 8, hs.x - tw * 0.3));
-  const by = Math.max(52, hs.y - hs.r - 52);
-  ctx.fillStyle = 'rgba(255,251,244,0.96)';
+  /* 配置：重心を枕側（左）へ寄せ、頭の真上を避ける */
+  const bx = Math.max(8, Math.min(W - tw - 8, hs.x - tw * 0.42));
+  const by = Math.max(50, hs.y - hs.r - 52);
+  /* 尻尾（三角）は廃止。この構図は頭の上に空きがなく、尻尾の先端が必ず
+     髪・頭の中に着地して「枠がキャラを貫通」して見えるため。
+     代わりに影＋細い縁取りで、絵の上に浮いたカードとして分離して見せる */
+  ctx.shadowColor = 'rgba(59,24,44,0.38)';
+  ctx.shadowBlur = 9;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = 'rgba(255,251,244,0.97)';
   rr(bx, by, tw, 30, 14); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(hs.x - 4, by + 29);
-  ctx.lineTo(hs.x + 8, by + 29);
-  ctx.lineTo(hs.x - 1, by + 40);
-  ctx.closePath(); ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,0)';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(166,110,138,0.55)';
+  ctx.lineWidth = 1;
+  rr(bx + 0.5, by + 0.5, tw - 1, 29, 13.5); ctx.stroke();
   ctx.fillStyle = '#6b4256';
   ctx.textAlign = 'center';
   ctx.fillText(p.msg, bx + tw / 2, by + 20);
