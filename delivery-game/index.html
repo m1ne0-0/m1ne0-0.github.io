@@ -245,6 +245,7 @@ select{border:2px solid var(--ink);font-weight:700}
     <div><span id="resRank"></span></div>
     <div id="resBody" style="font-size:14px;line-height:1.7"></div>
     <div><span id="resBest"></span></div>
+    <div data-aff-card data-game="delivery-game"></div>
     <div class="row" style="justify-content:center;margin-top:14px">
       <button id="nextBtn" class="primary" style="flex:1 1 100%;padding:15px 16px;font-size:17px">次の配達へ ▶</button>
       <button id="shareBtn" style="flex:1 1 100%">Xで共有</button>
@@ -1078,5 +1079,7 @@ function layoutSelfCheck(){
 window.addEventListener('load', layoutSelfCheck);
 let _rzMark=0; window.addEventListener('resize', ()=>{ const n=Date.now(); if(n-_rzMark>300){ _rzMark=n; layoutSelfCheck(); } });
 </script>
+<script src="/affiliates.js"></script>
+<script src="/affiliate-card.js"></script>
 </body>
 </html>

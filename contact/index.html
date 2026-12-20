@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>問い合わせ｜ブラウザゲーム集</title>
+<meta name="description" content="問い合わせ">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<nav class="crumbs"><a href="../">← ゲーム一覧へ</a></nav>
+<main>
+<section class="card">
+<h2 class="sec">問い合わせ</h2>
+<p class="body">感想・不具合報告はXのDMで受け付けています。</p>
+<p class="body" id="contact-x">（Xアカウントは準備中です）</p>
+</section>
+</main>
+<footer class="site">
+<a href="../profile/">プロフィール</a> ｜ <a href="../privacy/">プライバシーポリシー</a> ｜ <a href="../contact/">問い合わせ</a>
+</footer>
+<script src="../affiliates.js"></script>
+<script>
+if (window.AFFILIATES && window.AFFILIATES.contactX) {
+  var el = document.getElementById("contact-x");
+  el.innerHTML = '<a href="' + window.AFFILIATES.contactX + '" target="_blank" rel="noopener">Xで連絡する</a>';
+}
+</script>
+</body>
+</html>
