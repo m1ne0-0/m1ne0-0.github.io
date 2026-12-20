@@ -124,10 +124,28 @@ function capsuleBetween(a, b, r, mat){
   return m;
 }
 function ball(sx, sy, sz, mat){
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mat);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), mat);
   m.scale.set(sx, sy, sz);
   m.castShadow = true;
   return m;
+}
+/* 疑似SSS：光源が固定なので、明暗の境界と影側の頂点をほんのり赤く染めておく
+   （ラップライティングの頂点カラー版。シェーダ改造なしで「血の通った肌」に見える） */
+const LIGHT_DIR = new THREE.Vector3(-0.55, 0.80, -0.13).normalize();
+function warmTint(geo){
+  if (!geo.attributes.normal) geo.computeVertexNormals();
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  const cols = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++){
+    const d = nor.getX(i) * LIGHT_DIR.x + nor.getY(i) * LIGHT_DIR.y + nor.getZ(i) * LIGHT_DIR.z;
+    const band = Math.exp(-Math.pow(d / 0.42, 2));            // 明暗境界＝一番赤みが差す
+    const shade = Math.exp(-Math.pow((d + 0.62) / 0.34, 2));  // 影側もほんのり温かく
+    cols[i * 3]     = 1 + 0.10 * band + 0.055 * shade;
+    cols[i * 3 + 1] = 1 + 0.015 * band - 0.008 * shade;
+    cols[i * 3 + 2] = 1 - 0.045 * band - 0.030 * shade;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return geo;
 }
 /* 布団の表面をゆるく波打たせて柔らかく見せる */
 function rumple(geo, amp){
@@ -239,30 +257,45 @@ function hairSheetGeometry(){
   geo.computeVertexNormals();
   return geo;
 }
-/* 手：指先へなめらかに細くなる雫型 */
+/* 手：指先へなめらかに細くなり、先端寄りに指の溝が入る雫型 */
 function handGeometry(){
-  const geo = new THREE.SphereGeometry(1, 18, 14);
+  const geo = new THREE.SphereGeometry(1, 22, 16);
   const pos = geo.attributes.position;
+  const grooves = [-0.38, -0.13, 0.13, 0.38];
   for (let i = 0; i < pos.count; i++){
     let x = pos.getX(i), y = pos.getY(i); const z = pos.getZ(i);
     const f = (z + 1) / 2;
     x *= 1 - 0.30 * f * f;
     y *= 1 - 0.16 * f;
+    if (y > 0){
+      let gsum = 0;
+      for (const gx of grooves) gsum += Math.exp(-Math.pow((x - gx) / 0.075, 2));
+      const gf = Math.min(1, Math.max(0, (z - 0.10) / 0.85));
+      y -= 0.085 * gsum * gf * (0.35 + 0.65 * y);   // 指の境目の浅い溝
+    }
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
   return geo;
 }
-/* 足：足首から爪先へ細くなる形（うつ伏せで裏が見える向きはメッシュ側で調整） */
+/* 足：足首から爪先へ細くなり、先端に指の凹凸がにじむ形 */
 function footGeometry(){
-  const geo = new THREE.SphereGeometry(1, 18, 14);
+  const geo = new THREE.SphereGeometry(1, 22, 16);
   const pos = geo.attributes.position;
+  const toes = [-0.40, -0.14, 0.13, 0.38];
   for (let i = 0; i < pos.count; i++){
     let x = pos.getX(i), y = pos.getY(i); let z = pos.getZ(i);
     const t = Math.min(1, Math.max(0, -y));
     x *= 1 - 0.26 * t * t;
     z *= 1 - 0.08 * t;
     z += 0.16 * t * t;
+    if (t > 0.80){
+      let b = 0;
+      for (const bx of toes) b += Math.exp(-Math.pow((x - bx) / 0.15, 2));
+      const bf = Math.exp(-Math.pow((t - 0.96) / 0.09, 2));
+      y -= 0.055 * b * bf;   // 爪先の指の隆起
+      z += 0.030 * b * bf;
+    }
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -295,6 +328,10 @@ function initThree(){
   const fill = new THREE.DirectionalLight(0x9a86ff, 0.32);
   fill.position.set(2.2, 1.6, 2.4);
   scene.add(fill);
+  /* 顔起こし：横顔側から弱い暖色を当て、顔が暗い円盤に潰れないようにする */
+  const faceFill = new THREE.DirectionalLight(0xffd9c0, 0.30);
+  faceFill.position.set(-2.4, 1.1, -2.8);
+  scene.add(faceFill);
 
   /* 部屋 */
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), stdMat(0x2b1d33, { roughness: 1 }));
@@ -384,7 +421,7 @@ function heightProfile(t){
     + 0.105 * Math.exp(-Math.pow((t - 0.70) / 0.26, 2));
 }
 function makeTorsoGeometry(){
-  const geo = new THREE.SphereGeometry(1, 36, 26);
+  const geo = new THREE.SphereGeometry(1, 56, 40);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++){
     let x = pos.getX(i), y = pos.getY(i); const z = pos.getZ(i);
@@ -392,8 +429,8 @@ function makeTorsoGeometry(){
     if (y < 0) y *= 0.80;   // 下側は布団に沈む
     else {
       y *= heightProfile(z);
-      y -= 0.072 * Math.exp(-Math.pow(x / 0.07, 2)) * (1 - Math.abs(z) * 0.35);  // 背中の溝
-      y += 0.005 * Math.sin(z * 20 + x * 4) * Math.exp(-Math.pow((z - 0.55) / 0.45, 2));  // 腰〜尻のパジャマの寄りジワ
+      y -= 0.050 * Math.exp(-Math.pow(x / 0.115, 2)) * (1 - Math.abs(z) * 0.35);  // 背中の溝（幅広く浅く＝縫い目でなく肌のくぼみに）
+      y += 0.003 * Math.sin(z * 13 + x * 4) * Math.exp(-Math.pow((z - 0.55) / 0.45, 2));  // 腰〜尻のパジャマの寄りジワ
     }
     pos.setXYZ(i, x, y, z);
   }
@@ -408,18 +445,19 @@ function buildGirl(p){
   }
   const g = new THREE.Group();
   const skinM = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(p.skin), roughness: 0.48,
-    clearcoat: 0.35, clearcoatRoughness: 0.55,
-    sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd9c0),
+    color: new THREE.Color(p.skin), roughness: 0.52, specularIntensity: 0.55,
+    clearcoat: 0.28, clearcoatRoughness: 0.6,
+    sheen: 0.55, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xffd9c0),
+    vertexColors: true,
   });
   const hairM = new THREE.MeshPhongMaterial({
-    color: new THREE.Color(p.hair), shininess: 55, specular: new THREE.Color(0x77543a),
-    map: strandTexture(), bumpMap: strandTexture(), bumpScale: 0.12,
+    color: new THREE.Color(p.hair), shininess: 72, specular: new THREE.Color(0x8a6242),
+    map: strandTexture(), bumpMap: strandTexture(), bumpScale: 0.08,
   });
   if (!_wrinkleTex) _wrinkleTex = wrinkleTexture();
   const pajTex = pajamaTexture(p.pajama);
   const pajM = new THREE.MeshPhysicalMaterial({
-    map: pajTex, bumpMap: _wrinkleTex, bumpScale: 0.5, roughness: 0.72,
+    map: pajTex, bumpMap: _wrinkleTex, bumpScale: 0.22, roughness: 0.72,
     sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xfff2df),
   });
   const pajPlainM = stdMat(new THREE.Color(p.pajama).getHex(), { roughness: 0.8 });
@@ -431,6 +469,23 @@ function buildGirl(p){
   torso.position.set(TORSO.x, TORSO.y, TORSO.z);
   torso.castShadow = true; torso.receiveShadow = true;
   g.add(torso);
+  /* パジャマ上着の裾ライン：胴の表面に沿う細いバンドを子要素で重ね、
+     「一色の塊」ではなく「服を着た体」に読ませる（胴の変形・呼吸に自動で追随） */
+  (function addHem(){
+    const z0 = 0.40, rc = Math.sqrt(1 - z0 * z0), pts = [];
+    for (let i = 0; i < 28; i++){
+      const a = (i / 28) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      let x = rc * ca * widthProfile(z0);
+      let y = rc * sa * (sa >= 0 ? heightProfile(z0) : 0.80);
+      if (sa > 0) y -= 0.050 * Math.exp(-Math.pow(x / 0.115, 2)) * (1 - Math.abs(z0) * 0.35);
+      const push = 1.012;
+      pts.push(new THREE.Vector3(x * push, y * push, z0));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    const hem = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.013, 6, true), collarM);
+    torso.add(hem);
+  })();
 
   /* 首とうなじ（髪とパジャマの間に肌をのぞかせる） */
   const neck = capsuleBetween(
@@ -455,9 +510,22 @@ function buildGirl(p){
   const skull = ball(0.195, 0.185, 0.20, skinM);
   headGroup.add(skull);
   /* 頬（左を向いて寝ている） */
-  const cheek = ball(0.118, 0.108, 0.122, skinM);
-  cheek.position.set(-0.112, -0.032, 0.082);
+  const cheek = ball(0.112, 0.102, 0.116, skinM);
+  cheek.position.set(-0.104, -0.030, 0.078);
   headGroup.add(cheek);
+  /* 耳（上を向いた側）：上から見る構図で一番「人」に見えるパーツ */
+  const ear = ball(0.046, 0.030, 0.056, skinM);
+  ear.position.set(0.012, 0.128, -0.112);
+  ear.rotation.set(-0.45, 0, 0.30);
+  headGroup.add(ear);
+  const earIn = ball(0.026, 0.013, 0.032, stdMat(0xe39b78, { roughness: 0.7 }));
+  earIn.position.set(0.016, 0.142, -0.112);
+  earIn.rotation.set(-0.45, 0, 0.30);
+  headGroup.add(earIn);
+  /* 鼻（小さな隆起だけ。作り込みすぎないのがアニメ寄りの顔） */
+  const nose = ball(0.021, 0.017, 0.025, skinM);
+  nose.position.set(-0.207, -0.042, 0.116);
+  headGroup.add(nose);
   /* 髪（後頭部）：分け目と裾の波のある専用形状 */
   const hairMain = new THREE.Mesh(hairCapGeometry(), hairM);
   hairMain.scale.set(0.208, 0.20, 0.218);
@@ -465,6 +533,15 @@ function buildGirl(p){
   hairMain.castShadow = true;
   headGroup.add(hairMain);
   const hairParts = [hairMain];
+  /* 前髪の毛束（生え際に小さな塊を並べて、ヘルメット状の輪郭を崩す） */
+  [[-0.150, 0.098, -0.058], [-0.170, 0.084, 0.028], [-0.152, 0.094, 0.106]].forEach((pt, i) => {
+    const clump = ball(0.056 - i * 0.003, 0.045, 0.050, hairM);
+    clump.position.set(pt[0], pt[1], pt[2]);
+    clump.rotation.z = 0.30 - i * 0.18;
+    clump.castShadow = true;
+    headGroup.add(clump);
+    hairParts.push(clump);
+  });
   /* 前髪のサイドロック（頬の横に垂れて顔を縁取る） */
   [-1, 1].forEach(s => {
     const lock = sweepMesh([
@@ -483,6 +560,17 @@ function buildGirl(p){
   eyeClosed.position.set(-0.20, -0.005, 0.075);
   eyeClosed.rotation.set(0, -Math.PI / 2, Math.PI);
   headGroup.add(eyeClosed);
+  /* まつ毛ライン（閉じ目の下に重ねる濃い細ライン＋目尻の小さな跳ね） */
+  const lash = new THREE.Mesh(
+    new THREE.TorusGeometry(0.0315, 0.0034, 6, 16, Math.PI * 0.92),
+    stdMat(0x33231e, { roughness: 0.55 }));
+  lash.position.set(-0.202, -0.011, 0.075);
+  lash.rotation.set(0, -Math.PI / 2, Math.PI);
+  headGroup.add(lash);
+  const lashFlick = ball(0.006, 0.014, 0.005, stdMat(0x33231e, { roughness: 0.55 }));
+  lashFlick.position.set(-0.198, -0.016, 0.108);
+  lashFlick.rotation.z = 0.5;
+  headGroup.add(lashFlick);
   /* 眉 */
   const brow = new THREE.Mesh(
     new THREE.TorusGeometry(0.021, 0.0045, 8, 14, Math.PI),
@@ -496,8 +584,8 @@ function buildGirl(p){
   eyeOpen.visible = false;
   headGroup.add(eyeOpen);
   /* ほっぺ */
-  const blush = new THREE.Mesh(new THREE.CircleGeometry(0.032, 16),
-    new THREE.MeshBasicMaterial({ color: 0xff7ba0, transparent: true, opacity: 0.35 }));
+  const blush = new THREE.Mesh(new THREE.CircleGeometry(0.037, 16),
+    new THREE.MeshBasicMaterial({ color: 0xff7ba0, transparent: true, opacity: 0.30 }));
   blush.position.set(-0.198, -0.055, 0.115);
   blush.rotation.y = -Math.PI / 2 + 0.35;
   headGroup.add(blush);
@@ -553,26 +641,37 @@ function buildGirl(p){
   }
   g.add(headGroup);
 
-  /* 腕（体の側面に沿わせる：袖→前腕→手。継ぎ目のないテーパー形状） */
+  /* 腕（体の側面に沿わせる：袖→袖口→前腕（肘で少し曲がる）→手。継ぎ目のないテーパー形状） */
   const hands = [];
   [-1, 1].forEach(s => {
     const sleeve = sweepMesh([
       new THREE.Vector3(s * 0.330, FT + 0.128, -0.84),
       new THREE.Vector3(s * 0.368, FT + 0.090, -0.62),
       new THREE.Vector3(s * 0.378, FT + 0.076, -0.40),
-    ], [[0, 0.054], [0.6, 0.047], [1, 0.043]], pajM, 12, 16);
+    ], [[0, 0.058], [0.6, 0.050], [1, 0.046]], pajM, 14, 18);
+    const cuff = sweepMesh([
+      new THREE.Vector3(s * 0.377, FT + 0.077, -0.465),
+      new THREE.Vector3(s * 0.378, FT + 0.076, -0.415),
+      new THREE.Vector3(s * 0.378, FT + 0.075, -0.365),
+    ], [[0, 0.0495], [1, 0.0475]], collarM, 14, 8);
     const fore = sweepMesh([
       new THREE.Vector3(s * 0.376, FT + 0.074, -0.44),
-      new THREE.Vector3(s * 0.372, FT + 0.062, -0.26),
-      new THREE.Vector3(s * 0.366, FT + 0.056, -0.08),
-    ], [[0, 0.040], [0.55, 0.034], [1, 0.027]], skinM, 12, 16);
+      new THREE.Vector3(s * 0.379, FT + 0.067, -0.30),
+      new THREE.Vector3(s * 0.371, FT + 0.060, -0.16),
+      new THREE.Vector3(s * 0.365, FT + 0.055, -0.055),
+    ], [[0, 0.041], [0.42, 0.032], [0.78, 0.027], [1, 0.024]], skinM, 14, 20);
     const hand = new THREE.Mesh(handGeometry(), skinM);
-    hand.scale.set(0.044, 0.027, 0.062);
-    hand.position.set(s * 0.362, FT + 0.048, 0.005);
+    hand.scale.set(0.048, 0.024, 0.070);
+    hand.position.set(s * 0.362, FT + 0.046, 0.012);
     hand.rotation.y = s * -0.12;
     hand.castShadow = true;
     hand.userData.y = hand.position.y;
-    g.add(sleeve, fore, hand);
+    const thumb = new THREE.Mesh(handGeometry(), skinM);
+    thumb.scale.set(0.019, 0.012, 0.033);
+    thumb.position.set(s * 0.330, FT + 0.048, -0.018);
+    thumb.rotation.y = s * 0.55;
+    thumb.castShadow = true;
+    g.add(sleeve, cuff, fore, hand, thumb);
     hands.push(hand);
   });
 
@@ -585,12 +684,18 @@ function buildGirl(p){
       new THREE.Vector3(s * 0.175, FT + 0.075, 1.06),
       new THREE.Vector3(s * 0.188, FT + 0.080, 1.32),
       new THREE.Vector3(s * 0.20, FT + 0.085, 1.56),
-    ], [[0, 0.086], [0.25, 0.074], [0.5, 0.056], [0.68, 0.060], [0.88, 0.047], [1, 0.036]], skinM, 12, 26);
+    ], [[0, 0.086], [0.25, 0.074], [0.5, 0.056], [0.68, 0.060], [0.88, 0.047], [1, 0.036]], skinM, 16, 30);
     const pants = sweepMesh([
       new THREE.Vector3(s * 0.146, FT + 0.094, 0.46),
       new THREE.Vector3(s * 0.158, FT + 0.086, 0.68),
       new THREE.Vector3(s * 0.170, FT + 0.079, 0.90),
-    ], [[0, 0.094], [0.7, 0.082], [1, 0.080]], pajM, 12, 14);
+    ], [[0, 0.094], [0.7, 0.082], [1, 0.080]], pajM, 14, 16);
+    const pantsHem = sweepMesh([
+      new THREE.Vector3(s * 0.164, FT + 0.0825, 0.80),
+      new THREE.Vector3(s * 0.170, FT + 0.079, 0.90),
+      new THREE.Vector3(s * 0.173, FT + 0.0775, 0.965),
+    ], [[0, 0.0855], [1, 0.0805]], collarM, 14, 8);
+    g.add(pantsHem);
     const foot = new THREE.Mesh(footGeometry(), skinM);
     foot.scale.set(0.047, 0.098, 0.054);
     foot.position.set(s * 0.202, FT + 0.105, 1.55);
@@ -600,6 +705,9 @@ function buildGirl(p){
     g.add(leg, pants, foot);
     feet.push(foot);
   });
+
+  /* 肌パーツ全部に疑似SSSの頂点ティントを焼く（法線が確定した最終形で） */
+  g.traverse(o => { if (o.isMesh && o.material === skinM) warmTint(o.geometry); });
 
   scene.add(g);
   girl = { group: g, torso, hairParts, headGroup, eyeClosed, eyeOpen, blush, mouth, hands, feet,
@@ -705,33 +813,72 @@ function breathNoise(dur, vol, freq){
   src.connect(f); f.connect(g); g.connect(master);
   src.start(t); src.stop(t + dur + 0.05);
 }
+/* 声：フォルマント2本＋ビブラート＋息成分で「声らしさ」を作る自作合成。
+   type: perfect / happy / wake / soft / sigh（声まじりの吐息）/ hum（なぞり中の小さな声）/ murmur（寝言） */
 function voiceSound(type, combo){
   if (!AC || muted) return;
   const t = AC.currentTime;
-  let base = 300 + Math.random() * 50;
+  let base = 300 + Math.random() * 45;
   if (combo) base *= 1 + Math.min(combo, 10) * 0.018;
-  let contour, dur, vol;
-  if (type === 'perfect'){ contour = [[0,1.05],[0.08,1.30],[0.16,1.22],[0.30,0.95]]; dur = 0.32; vol = 0.15; }
-  else if (type === 'happy'){ contour = [[0,1.10],[0.07,1.35],[0.14,1.25],[0.22,1.45],[0.38,1.0]]; dur = 0.44; vol = 0.17; }
-  else if (type === 'wake'){ base = 250; contour = [[0,0.9],[0.10,1.15],[0.22,0.8]]; dur = 0.26; vol = 0.18; }
-  else { contour = [[0,1.0],[0.09,1.14],[0.22,0.9]]; dur = 0.28; vol = 0.12; }
+  let P;
+  if (type === 'perfect') P = { contour: [[0,1.05],[0.07,1.27],[0.15,1.33],[0.24,1.13],[0.37,0.94]], dur: 0.40, vol: 0.155, breath: 0.5, f1: [780, 980], f2: [1180, 1420] };
+  else if (type === 'happy') P = { contour: [[0,1.09],[0.06,1.30],[0.13,1.21],[0.21,1.43],[0.31,1.28],[0.46,0.97]], dur: 0.50, vol: 0.175, breath: 0.55, f1: [820, 1020], f2: [1240, 1500] };
+  else if (type === 'wake') P = { base: 255, contour: [[0,0.92],[0.09,1.17],[0.20,1.04],[0.31,0.78]], dur: 0.34, vol: 0.18, breath: 0.35, f1: [700, 900], f2: [1050, 1250] };
+  else if (type === 'sigh') P = { contour: [[0,1.14],[0.16,1.03],[0.34,0.90],[0.52,0.80]], dur: 0.56, vol: 0.105, breath: 1.25, f1: [760, 640], f2: [1100, 920] };
+  else if (type === 'hum') P = { base: 275, contour: [[0,1.0],[0.14,1.05],[0.30,0.96]], dur: 0.34, vol: 0.065, breath: 0.3, f1: [720, 800], f2: [1080, 1180] };
+  else if (type === 'murmur') P = { base: 205, contour: [[0,1.0],[0.10,1.07],[0.22,0.96],[0.36,1.04],[0.50,0.92]], dur: 0.55, vol: 0.05, breath: 0.4, f1: [620, 700], f2: [950, 1020] };
+  else P = { contour: [[0,1.0],[0.08,1.13],[0.18,1.07],[0.31,0.90]], dur: 0.34, vol: 0.125, breath: 0.4, f1: [740, 900], f2: [1100, 1300] };
+  if (P.base) base = P.base + Math.random() * 25;
+  const dur = P.dur;
+  /* 声帯：基本波＋2倍音（輪郭は両方に同じカーブ） */
   const o = AC.createOscillator(); o.type = 'sine';
   const o2 = AC.createOscillator(); o2.type = 'triangle';
-  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.0;
+  const o2g = AC.createGain(); o2g.gain.value = 0.32;
+  o.frequency.setValueAtTime(base * P.contour[0][1], t);
+  P.contour.forEach(c => o.frequency.linearRampToValueAtTime(base * c[1], t + c[0]));
+  o2.frequency.setValueAtTime(base * 2.01 * P.contour[0][1], t);
+  P.contour.forEach(c => o2.frequency.linearRampToValueAtTime(base * 2.01 * c[1], t + c[0]));
+  /* ビブラート：少し遅れて立ち上がる小さな揺れ */
+  const lfo = AC.createOscillator(); lfo.frequency.value = 5.6;
+  const lfoG = AC.createGain();
+  lfoG.gain.setValueAtTime(0.0001, t);
+  lfoG.gain.exponentialRampToValueAtTime(base * 0.013, t + Math.min(0.22, dur * 0.55));
+  lfo.connect(lfoG); lfoG.connect(o.frequency); lfoG.connect(o2.frequency);
+  /* フォルマント2本を並列に（母音が途中で動く） */
+  const bus = AC.createGain();
+  const fA = AC.createBiquadFilter(); fA.type = 'bandpass'; fA.Q.value = 1.6;
+  const fB = AC.createBiquadFilter(); fB.type = 'bandpass'; fB.Q.value = 2.2;
+  const gA = AC.createGain(); gA.gain.value = 0.95;
+  const gB = AC.createGain(); gB.gain.value = 0.55;
+  fA.frequency.setValueAtTime(P.f1[0], t);
+  fA.frequency.linearRampToValueAtTime(P.f1[1], t + dur * 0.45);
+  fA.frequency.linearRampToValueAtTime(P.f1[0] * 0.92, t + dur);
+  fB.frequency.setValueAtTime(P.f2[0], t);
+  fB.frequency.linearRampToValueAtTime(P.f2[1], t + dur * 0.45);
+  fB.frequency.linearRampToValueAtTime(P.f2[0] * 0.92, t + dur);
+  o.connect(bus); o2.connect(o2g); o2g.connect(bus);
+  bus.connect(fA); bus.connect(fB);
   const g = AC.createGain();
-  o.frequency.setValueAtTime(base * contour[0][1], t);
-  contour.forEach(c => o.frequency.linearRampToValueAtTime(base * c[1], t + c[0]));
-  o2.frequency.setValueAtTime(base * 2.02, t);
-  o2.frequency.linearRampToValueAtTime(base * 2.02 * contour[contour.length-1][1], t + dur);
-  f.frequency.setValueAtTime(900, t);
-  f.frequency.linearRampToValueAtTime(1350, t + dur * 0.5);
-  f.frequency.linearRampToValueAtTime(800, t + dur);
+  fA.connect(gA); fB.connect(gB);
+  gA.connect(g); gB.connect(g); g.connect(master);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(P.vol, t + 0.05);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(f); o2.connect(f); f.connect(g); g.connect(master);
-  o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
-  breathNoise(0.14, 0.028);
+  /* 息の成分：フォルマントを通したノイズを声に重ねる */
+  if (!_noiseBuf) _noiseBuf = noiseBuffer();
+  const nsrc = AC.createBufferSource(); nsrc.buffer = _noiseBuf; nsrc.loop = true;
+  const nf = AC.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 1.1;
+  nf.frequency.setValueAtTime(P.f2[0], t);
+  nf.frequency.linearRampToValueAtTime(P.f2[1], t + dur * 0.5);
+  const ng = AC.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(Math.max(0.0011, P.vol * 0.30 * P.breath), t + 0.06);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  nsrc.connect(nf); nf.connect(ng); ng.connect(master);
+  const stopT = t + dur + 0.05;
+  o.start(t); o2.start(t); lfo.start(t); nsrc.start(t);
+  o.stop(stopT); o2.stop(stopT); lfo.stop(stopT); nsrc.stop(stopT);
+  breathNoise(0.12, 0.02);
 }
 function popSound(){
   if (!AC || muted) return;
@@ -823,8 +970,8 @@ const HAIRSTY = ['long','bob','twin','pony'];
 const PAJAMAS = ['#8fb4dd','#e79fb4','#93cba6','#c3a6dd','#eccd8a'];
 const LINES = {
   perfect: ['んっ…そこ…','あぁ…きくぅ…','んんっ…いい…','そこ、ツボ…','ふぁ…とける…','んっ…あまい…','はぁ…とろける…'],
-  good:    ['んっ…','あ…','ふぅ…','んん…','はぁ…'],
-  line:    ['あぁ〜…ほぐれる…','んっ…そこそこ…','ふぁあ…きもちいい…'],
+  good:    ['んっ…','あ…','ふぅ…','んん…','はぁ…','んふ…'],
+  line:    ['あぁ〜…ほぐれる…','んっ…そこそこ…','ふぁあ…きもちいい…','はぁぁ…とける…'],
   clear:   ['大満足…♡','とろけた…','ぐっすり…ありがとう…','ふぁ…しあわせ…'],
   wake:    ['ん…？ なに…？','はっ！ 起きちゃった'],
   sleep:   ['すー…すー…','むにゃ…','あと5ふん…','ケーキ…たべたい…','ぷに…','むにゃ…あまい…'],
@@ -852,7 +999,7 @@ let run = null;
 let person = null;
 let particles = [];
 let floaters = [];
-let stroking = false, strokePt = null, lastRubSnd = 0;
+let stroking = false, strokePt = null, lastRubSnd = 0, lastHumSnd = 0;
 
 function makePerson(idx){
   return {
@@ -1034,7 +1181,7 @@ function update(dt){
   if (p.sighT <= 0 && p.mode === 'play' && !p.sigh){
     p.sigh = { t: 0, dur: 3.4 };
     p.sighT = rand(13, 22);
-    sighSound();
+    if (Math.random() < 0.55) voiceSound('sigh', 0); else sighSound();
     if (Math.random() < 0.35) say(p, 'ふぅ…', 1.5);
   }
   if (p.sigh){
@@ -1106,7 +1253,11 @@ function update(dt){
   }
   p.wake = Math.max(0, p.wake - d.wakeDecay * dt);
   p.sleepTalkT -= dt;
-  if (p.sleepTalkT <= 0){ say(p, pick(LINES.sleep), 1.6); p.sleepTalkT = rand(5, 9); }
+  if (p.sleepTalkT <= 0){
+    say(p, pick(LINES.sleep), 1.6);
+    if (Math.random() < 0.45) voiceSound('murmur', 0);
+    p.sleepTalkT = rand(5, 9);
+  }
 
   if (p.relax >= CONFIG.relaxNeed){
     p.mode = 'clear'; p.modeT = 2.4; p.face = 'happy';
@@ -1239,6 +1390,7 @@ function strokeStep(pt){
     if (Math.random() < 0.6) burst(r.cx, r.cy, 1, ['#e6d3ff','#ffffff'], 'star');
     const now = performance.now();
     if (now - lastRubSnd > 110){ rubSound(); lastRubSnd = now; }
+    if (now - lastHumSnd > 850 && Math.random() < 0.55){ voiceSound('hum', p.combo); lastHumSnd = now; }
     if (ln.done >= CONFIG.difficulty(p.idx).lineNeed){
       endStroke();
       completeLine(p, r.cx, r.cy);
@@ -1533,7 +1685,7 @@ function updateThree(dt){
   girl.eyeClosed.visible = p.face !== 'wake';
   girl.mouth.visible = p.face !== 'wake';
   girl.eyeOpen.visible = p.face === 'wake';
-  girl.blush.material.opacity = p.face === 'happy' ? 0.55 : 0.35 + 0.25 * rEnv * rPow;
+  girl.blush.material.opacity = p.face === 'happy' ? 0.50 : 0.30 + 0.22 * rEnv * rPow;
 
   /* 髪：呼吸で揺れる＋微動作 */
   girl.hairParts.forEach((h, i) => {
