@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ねむりツボ（仮）</title>
+<style>
+  :root{
+    --ink:#f5ead9;
+    --accent:#ffb37a;
+    --bg:#1d1626;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;background:var(--bg);}
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    color:var(--ink);
+    height:100dvh;
+    display:flex;flex-direction:column;
+    user-select:none;-webkit-user-select:none;
+    touch-action:none;
+  }
+  #stage{position:relative;flex:1;min-height:0;}
+  canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;}
+  canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;}
+
+  /* §16仕上げ：全体グレイン（生成ノイズ画像を敷くだけ・再描画なし） */
+  #grain{
+    position:absolute;inset:0;pointer-events:none;z-index:30;
+    opacity:.12;background-repeat:repeat;
+  }
+  /* 色付き光（左上光源の空気） */
+  #glow{
+    position:absolute;inset:0;pointer-events:none;z-index:20;
+    background:
+      radial-gradient(120% 90% at 18% 0%, rgba(255,190,120,.20), rgba(255,190,120,0) 55%),
+      radial-gradient(140% 120% at 85% 100%, rgba(90,70,180,.16), rgba(90,70,180,0) 60%);
+  }
+
+  /* HUD（四隅アンカー・中央は空ける） */
+  .hud{position:absolute;z-index:40;pointer-events:none;}
+  #hud-tr{top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;display:flex;gap:8px;pointer-events:auto;}
+
+  .icon-btn{
+    width:44px;height:44px;border-radius:50%;
+    border:1px solid rgba(245,234,217,.35);
+    background:rgba(20,14,30,.55);color:var(--ink);
+    font-size:20px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    backdrop-filter:blur(3px);
+    transition:transform .08s ease, background .15s ease;
+    position:relative;overflow:hidden;
+  }
+  .icon-btn:active{transform:scale(.92);}
+  .icon-btn .ripple{
+    position:absolute;border-radius:50%;pointer-events:none;
+    background:rgba(255,255,255,.35);
+    transform:translate(-50%,-50%) scale(0);
+    animation:rip .45s ease-out forwards;
+  }
+  @keyframes rip{to{transform:translate(-50%,-50%) scale(2.6);opacity:0;}}
+
+  /* 人切り替えバナー */
+  #banner{
+    position:absolute;left:50%;top:19%;z-index:45;
+    transform:translate(-50%,-50%);
+    font-size:clamp(20px,6.4vw,30px);font-weight:800;letter-spacing:.05em;
+    color:var(--ink);white-space:nowrap;pointer-events:none;opacity:0;
+    text-shadow:0 2px 0 rgba(0,0,0,.4), 0 0 20px rgba(255,179,122,.45);
+  }
+  #banner.show{animation:bannerpop 1.9s ease forwards;}
+  @keyframes bannerpop{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.8);}
+    12%{opacity:1;transform:translate(-50%,-50%) scale(1.06);}
+    20%{transform:translate(-50%,-50%) scale(1);}
+    80%{opacity:1;}
+    100%{opacity:0;transform:translate(-50%,-64%) scale(1);}
+  }
+
+  /* オーバーレイ画面（タイトル／終了） */
+  .screen{
+    position:absolute;inset:0;z-index:50;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;padding:24px;text-align:center;
+    background:rgba(16,11,24,.58);
+  }
+  .screen.hidden{display:none;}
+  .game-title{
+    font-size:clamp(30px,9vw,44px);font-weight:800;letter-spacing:.06em;
+    color:var(--ink);
+    text-shadow:0 2px 0 rgba(0,0,0,.35), 0 0 22px rgba(255,179,122,.35);
+  }
+  .game-sub{font-size:14px;opacity:.9;line-height:1.8;}
+  .best-line{font-size:13px;opacity:.8;}
+  .btn{
+    min-width:200px;min-height:52px;padding:12px 28px;
+    border-radius:999px;border:none;cursor:pointer;
+    font-family:inherit;font-size:18px;font-weight:700;letter-spacing:.05em;
+    color:#2a1a12;background:linear-gradient(180deg,#ffd9a8,var(--accent));
+    box-shadow:0 4px 0 #b96f3e, 0 8px 18px rgba(0,0,0,.35);
+    transition:transform .08s ease, box-shadow .08s ease, filter .15s ease;
+    position:relative;overflow:hidden;
+  }
+  .btn:active{transform:translateY(3px) scale(.98);box-shadow:0 1px 0 #b96f3e, 0 4px 10px rgba(0,0,0,.3);}
+  .btn.locked{filter:grayscale(.4) brightness(.85);pointer-events:none;}
+  .btn .ripple{
+    position:absolute;border-radius:50%;pointer-events:none;
+    background:rgba(255,255,255,.45);
+    transform:translate(-50%,-50%) scale(0);
+    animation:rip .45s ease-out forwards;
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="game"></canvas>
+  <div id="glow"></div>
+  <div id="grain"></div>
+
+  <div id="banner"></div>
+
+  <div class="hud" id="hud-tr">
+    <button class="icon-btn" id="btn-mute" aria-label="音量オン・オフ">♪</button>
+  </div>
+
+  <!-- タイトル画面 -->
+  <div class="screen" id="screen-title">
+    <div class="game-title">ねむりツボ</div>
+    <div class="game-sub">寝てる女の子のツボを押して、起こさず艶やかに<br>タップ＝ツボ押し ／ なぞる＝マッサージ<br>艶ゲージ満タンで大満足、次の人へ</div>
+    <div class="best-line" id="title-best"></div>
+    <button class="btn" id="btn-start">はじめる</button>
+  </div>
+
+  <!-- 終了画面 -->
+  <div class="screen hidden" id="screen-end">
+    <div class="game-title" style="font-size:28px;">起きちゃった…！</div>
+    <div class="game-sub" id="end-detail"></div>
+    <button class="btn" id="btn-retry">もういちど</button>
+  </div>
+</div>
+
+<script type="module" src="./game.js"></script>
+</body>
+</html>
