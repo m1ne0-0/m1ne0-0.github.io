@@ -75,7 +75,7 @@ window.addEventListener('resize', resize);
    Three.js シーン（部屋・布団・女の子は全部プリミティブ自作）
    ============================================================ */
 const FT = 0.32;                 // 布団の上面の高さ
-const TORSO = { x:0, y:0.44, z:-0.15, rx:0.445, ry:0.185, rz:0.95 };
+const TORSO = { x:0, y:0.435, z:-0.13, rx:0.385, ry:0.178, rz:0.98 };
 let renderer = null, scene = null, camera = null;
 let girl = null;                 // { group, torso, hairParts, headGroup, hands, feet, ... }
 
@@ -135,6 +135,135 @@ function rumple(geo, amp){
   for (let i = 0; i < pos.count; i++){
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     if (y > 0) pos.setY(i, y + amp * (Math.sin(x * 5.1 + z * 1.7) * 0.5 + Math.sin(z * 4.3 + x * 2.1) * 0.5));
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/* [t, 値] のキー列を滑らかにつなぐプロファイル関数を作る */
+function profFn(pts){
+  return function(t){
+    if (t <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++){
+      if (t <= pts[i][0]){
+        const x0 = pts[i-1][0], y0 = pts[i-1][1], x1 = pts[i][0], y1 = pts[i][1];
+        const s = (t - x0) / (x1 - x0);
+        return y0 + (y1 - y0) * (s * s * (3 - 2 * s));
+      }
+    }
+    return pts[pts.length - 1][1];
+  };
+}
+/* 点列に沿って太さが変わる一体チューブ（関節球のない手足用）。
+   始点をピボットにしてジオメトリを作るので、mesh.position が始点になる */
+function sweepMesh(pts, radiusKeys, mat, radialSegs, segs){
+  const pivot = pts[0].clone();
+  const local = pts.map(p => p.clone().sub(pivot));
+  const curve = new THREE.CatmullRomCurve3(local);
+  const R = radialSegs || 12, S = segs || 22;
+  const geo = new THREE.TubeGeometry(curve, S, 1, R, false);
+  const radiusAt = profFn(radiusKeys);
+  const pos = geo.attributes.position, ring = R + 1;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i <= S; i++){
+    const t = i / S, c = curve.getPointAt(t), r = radiusAt(t);
+    for (let j = 0; j < ring; j++){
+      const idx = i * ring + j;
+      pos.setXYZ(idx,
+        c.x + (pos.getX(idx) - c.x) * r,
+        c.y + (pos.getY(idx) - c.y) * r,
+        c.z + (pos.getZ(idx) - c.z) * r);
+      uv.setXY(idx, j / R * 2, t * 3);
+    }
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat);
+  m.position.copy(pivot);
+  m.castShadow = true;
+  return m;
+}
+/* 髪の毛流れ（グレースケールの streak。色はマテリアル側で付く） */
+let _strandTex = null;
+function strandTexture(){
+  if (_strandTex) return _strandTex;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#cfcfcf'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 90; i++){
+    const x = Math.random() * 256, dark = Math.random() < 0.62;
+    g.strokeStyle = dark ? 'rgba(70,50,40,' + (0.10 + Math.random() * 0.16) + ')'
+                         : 'rgba(255,255,255,' + (0.10 + Math.random() * 0.14) + ')';
+    g.lineWidth = 1 + Math.random() * 2.4;
+    g.beginPath(); g.moveTo(x, -6);
+    g.bezierCurveTo(x + (Math.random() - 0.5) * 14, 80, x + (Math.random() - 0.5) * 14, 170, x + (Math.random() - 0.5) * 10, 262);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  _strandTex = t;
+  return t;
+}
+/* 後頭部の髪：分け目の溝＋裾の波打ちを持たせた形 */
+function hairCapGeometry(){
+  const geo = new THREE.SphereGeometry(1, 28, 20);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++){
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (y > 0.30) y -= 0.034 * Math.exp(-Math.pow(x / 0.05, 2)) * ((y - 0.30) / 0.70);   // 分け目
+    if (y < -0.08){
+      const az = Math.atan2(x, z);
+      const f = Math.min(1, (-0.08 - y) / 0.55);
+      y += f * 0.17 + f * 0.038 * Math.sin(az * 3 + 1.2);                                // 裾の持ち上げと波
+      const pinch = 1 - 0.10 * f;
+      x *= pinch; z *= pinch;
+    }
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+/* 背中に流れる髪のシート：先端が波打ち、中央に浅い溝 */
+function hairSheetGeometry(){
+  const geo = new THREE.SphereGeometry(1, 26, 16);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++){
+    let x = pos.getX(i), y = pos.getY(i); const z = pos.getZ(i);
+    if (z > 0.25){
+      const f = (z - 0.25) / 0.75;
+      x *= 1 - 0.22 * f;
+      y += 0.30 * f * Math.sin(x * 7.0 + 0.6) * (y > 0 ? 1 : 0.4);
+    }
+    if (y > 0) y -= 0.16 * Math.exp(-Math.pow(x / 0.055, 2));
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+/* 手：指先へなめらかに細くなる雫型 */
+function handGeometry(){
+  const geo = new THREE.SphereGeometry(1, 18, 14);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++){
+    let x = pos.getX(i), y = pos.getY(i); const z = pos.getZ(i);
+    const f = (z + 1) / 2;
+    x *= 1 - 0.30 * f * f;
+    y *= 1 - 0.16 * f;
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+/* 足：足首から爪先へ細くなる形（うつ伏せで裏が見える向きはメッシュ側で調整） */
+function footGeometry(){
+  const geo = new THREE.SphereGeometry(1, 18, 14);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++){
+    let x = pos.getX(i), y = pos.getY(i); let z = pos.getZ(i);
+    const t = Math.min(1, Math.max(0, -y));
+    x *= 1 - 0.26 * t * t;
+    z *= 1 - 0.08 * t;
+    z += 0.16 * t * t;
+    pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
   return geo;
@@ -208,9 +337,9 @@ function initThree(){
 
   /* 布団 */
   const futon = new THREE.Group();
-  const fBase = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.26, 3.65), stdMat(0x453058));
+  const fBase = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.26, 3.85), stdMat(0x453058));
   fBase.position.y = 0.13; fBase.receiveShadow = true; fBase.castShadow = true;
-  const fTopGeo = rumple(new THREE.BoxGeometry(1.52, 0.07, 3.55, 12, 1, 24), 0.006);
+  const fTopGeo = rumple(new THREE.BoxGeometry(1.52, 0.07, 3.75, 12, 1, 26), 0.006);
   const fTop = new THREE.Mesh(fTopGeo, stdMat(0x594273, { roughness: 0.96 }));
   fTop.position.y = 0.285; fTop.receiveShadow = true;
   futon.add(fBase, fTop);
@@ -220,7 +349,7 @@ function initThree(){
   const blanket = new THREE.Mesh(
     rumple(new THREE.BoxGeometry(0.44, 0.07, 0.30, 6, 1, 4), 0.012),
     stdMat(0xd9c8e8, { roughness: 0.95 }));
-  blanket.position.set(0.55, FT + 0.035, 1.50);
+  blanket.position.set(0.55, FT + 0.035, 1.66);
   blanket.rotation.y = 0.16;
   blanket.castShadow = true; blanket.receiveShadow = true;
   scene.add(blanket);
@@ -232,9 +361,10 @@ function initThree(){
   scene.add(pillow);
 }
 
-/* 背中の幅プロファイル（肩→腰→尻の曲線）。t=-1:肩側, 1:腰側 */
+/* 背中の幅プロファイル（肩→腰→尻の曲線）。t=-1:肩側, 1:腰側
+   肩は絞り、腰でしっかりくびれ、尻でふっくら戻す */
 function widthProfile(t){
-  const pts = [[-1,0.50],[-0.78,0.94],[-0.45,1.0],[-0.1,0.93],[0.22,0.80],[0.5,0.94],[0.75,1.0],[1,0.56]];
+  const pts = [[-1,0.40],[-0.82,0.74],[-0.55,0.86],[-0.20,0.80],[0.15,0.58],[0.42,0.76],[0.68,0.90],[0.88,0.86],[1,0.44]];
   if (t <= pts[0][0]) return pts[0][1];
   for (let i = 1; i < pts.length; i++){
     if (t <= pts[i][0]){
@@ -246,14 +376,25 @@ function widthProfile(t){
   }
   return pts[pts.length - 1][1];
 }
+/* 背中の高さプロファイル：肩甲骨と尻はふっくら、腰は少し沈む */
+function heightProfile(t){
+  return 1
+    + 0.045 * Math.exp(-Math.pow((t + 0.55) / 0.30, 2))
+    - 0.050 * Math.exp(-Math.pow((t - 0.15) / 0.20, 2))
+    + 0.105 * Math.exp(-Math.pow((t - 0.70) / 0.26, 2));
+}
 function makeTorsoGeometry(){
-  const geo = new THREE.SphereGeometry(1, 30, 22);
+  const geo = new THREE.SphereGeometry(1, 36, 26);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++){
     let x = pos.getX(i), y = pos.getY(i); const z = pos.getZ(i);
     x *= widthProfile(z);
     if (y < 0) y *= 0.80;   // 下側は布団に沈む
-    else y -= 0.085 * Math.exp(-Math.pow(x / 0.07, 2)) * (1 - Math.abs(z) * 0.35);  // 背中の溝
+    else {
+      y *= heightProfile(z);
+      y -= 0.072 * Math.exp(-Math.pow(x / 0.07, 2)) * (1 - Math.abs(z) * 0.35);  // 背中の溝
+      y += 0.005 * Math.sin(z * 20 + x * 4) * Math.exp(-Math.pow((z - 0.55) / 0.45, 2));  // 腰〜尻のパジャマの寄りジワ
+    }
     pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
@@ -271,7 +412,10 @@ function buildGirl(p){
     clearcoat: 0.35, clearcoatRoughness: 0.55,
     sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd9c0),
   });
-  const hairM = new THREE.MeshPhongMaterial({ color: new THREE.Color(p.hair), shininess: 55, specular: new THREE.Color(0x77543a) });
+  const hairM = new THREE.MeshPhongMaterial({
+    color: new THREE.Color(p.hair), shininess: 55, specular: new THREE.Color(0x77543a),
+    map: strandTexture(), bumpMap: strandTexture(), bumpScale: 0.12,
+  });
   if (!_wrinkleTex) _wrinkleTex = wrinkleTexture();
   const pajTex = pajamaTexture(p.pajama);
   const pajM = new THREE.MeshPhysicalMaterial({
@@ -291,14 +435,14 @@ function buildGirl(p){
   /* 首とうなじ（髪とパジャマの間に肌をのぞかせる） */
   const neck = capsuleBetween(
     new THREE.Vector3(0, FT + 0.20, -1.38),
-    new THREE.Vector3(0, FT + 0.145, -1.13), 0.070, skinM);
+    new THREE.Vector3(0, FT + 0.148, -1.14), 0.060, skinM);
   g.add(neck);
-  const nape = ball(0.100, 0.068, 0.085, skinM);
-  nape.position.set(0, FT + 0.225, -1.255);
+  const nape = ball(0.092, 0.062, 0.078, skinM);
+  nape.position.set(0, FT + 0.222, -1.25);
   g.add(nape);
   /* パジャマの襟 */
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.020, 10, 22), collarM);
-  collar.position.set(0, FT + 0.155, -1.165);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.018, 10, 22), collarM);
+  collar.position.set(0, FT + 0.152, -1.16);
   collar.rotation.x = 1.22;
   collar.castShadow = true;
   g.add(collar);
@@ -311,14 +455,27 @@ function buildGirl(p){
   const skull = ball(0.195, 0.185, 0.20, skinM);
   headGroup.add(skull);
   /* 頬（左を向いて寝ている） */
-  const cheek = ball(0.125, 0.115, 0.13, skinM);
-  cheek.position.set(-0.115, -0.035, 0.085);
+  const cheek = ball(0.118, 0.108, 0.122, skinM);
+  cheek.position.set(-0.112, -0.032, 0.082);
   headGroup.add(cheek);
-  /* 髪（後頭部） */
-  const hairMain = ball(0.205, 0.195, 0.215, hairM);
-  hairMain.position.set(0.018, 0.035, -0.028);
+  /* 髪（後頭部）：分け目と裾の波のある専用形状 */
+  const hairMain = new THREE.Mesh(hairCapGeometry(), hairM);
+  hairMain.scale.set(0.208, 0.20, 0.218);
+  hairMain.position.set(0.02, 0.034, -0.03);
+  hairMain.castShadow = true;
   headGroup.add(hairMain);
   const hairParts = [hairMain];
+  /* 前髪のサイドロック（頬の横に垂れて顔を縁取る） */
+  [-1, 1].forEach(s => {
+    const lock = sweepMesh([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(s * 0.012, -0.13, 0.012),
+      new THREE.Vector3(s * 0.004, -0.235, 0.0),
+    ], [[0, 0.040], [0.6, 0.030], [1, 0.015]], hairM, 10, 12);
+    lock.position.set(s * 0.168, 0.055, 0.058);
+    headGroup.add(lock);
+    hairParts.push(lock);
+  });
   /* 閉じ目（カーブ） */
   const eyeClosed = new THREE.Mesh(
     new THREE.TorusGeometry(0.030, 0.0065, 8, 16, Math.PI),
@@ -354,62 +511,93 @@ function buildGirl(p){
 
   /* 髪型バリエーション */
   if (p.hairStyle === 'long'){
-    const sheet = ball(0.26, 0.04, 0.46, hairM);
-    sheet.position.set(0.02, 0.575, -0.78);
-    sheet.rotation.x = 0.12;
+    const sheetGeo = hairSheetGeometry(); sheetGeo.rotateX(0.14);
+    const sheet = new THREE.Mesh(sheetGeo, hairM);
+    sheet.scale.set(0.235, 0.032, 0.42);
+    sheet.position.set(0.02, 0.565, -0.74);
+    sheet.castShadow = true;
     g.add(sheet); hairParts.push(sheet);
   } else if (p.hairStyle === 'pony'){
-    const tail1 = capsuleBetween(
-      new THREE.Vector3(0.16, FT + 0.26, -1.48),
-      new THREE.Vector3(0.27, FT + 0.11, -1.42), 0.058, hairM);
-    const tail2 = capsuleBetween(
-      new THREE.Vector3(0.27, FT + 0.11, -1.42),
-      new THREE.Vector3(0.33, FT + 0.065, -1.28), 0.045, hairM);
-    const tie = ball(0.048, 0.048, 0.048, stdMat(0xff9ec4, { roughness: 0.6 }));
-    tie.position.set(0.16, FT + 0.26, -1.48);
-    g.add(tail1, tail2, tie); hairParts.push(tail1, tail2);
+    const tail = sweepMesh([
+      new THREE.Vector3(0.155, FT + 0.285, -1.475),
+      new THREE.Vector3(0.245, FT + 0.185, -1.455),
+      new THREE.Vector3(0.30, FT + 0.10, -1.375),
+      new THREE.Vector3(0.31, FT + 0.07, -1.275),
+    ], [[0, 0.054], [0.5, 0.042], [1, 0.024]], hairM, 12, 20);
+    const tie = ball(0.045, 0.042, 0.045, stdMat(0xff9ec4, { roughness: 0.6 }));
+    tie.position.set(0.155, FT + 0.285, -1.475);
+    g.add(tail, tie); hairParts.push(tail);
   } else if (p.hairStyle === 'twin'){
     [-1, 1].forEach(s => {
-      const b = ball(0.095, 0.095, 0.095, hairM);
-      b.position.set(s * 0.205, 0.60, -1.47);
-      g.add(b); hairParts.push(b);
+      const b = ball(0.088, 0.082, 0.088, hairM);
+      b.position.set(s * 0.205, 0.585, -1.47);
+      const tail = sweepMesh([
+        new THREE.Vector3(s * 0.205, 0.565, -1.465),
+        new THREE.Vector3(s * 0.225, 0.415, -1.435),
+        new THREE.Vector3(s * 0.22, 0.275, -1.405),
+      ], [[0, 0.042], [0.7, 0.032], [1, 0.018]], hairM, 10, 14);
+      g.add(b, tail); hairParts.push(b, tail);
     });
   } else if (p.hairStyle === 'bob'){
     [-1, 1].forEach(s => {
-      const side = ball(0.07, 0.17, 0.13, hairM);
-      side.position.set(s * 0.185, 0.44, -1.42);
+      const side = ball(0.070, 0.175, 0.125, hairM);
+      side.position.set(s * 0.178, 0.435, -1.42);
       g.add(side); hairParts.push(side);
     });
+    const backGeo = hairSheetGeometry(); backGeo.rotateX(0.30);
+    const back = new THREE.Mesh(backGeo, hairM);
+    back.scale.set(0.20, 0.028, 0.15);
+    back.position.set(0.02, 0.56, -1.20);
+    back.castShadow = true;
+    g.add(back); hairParts.push(back);
   }
   g.add(headGroup);
 
-  /* 腕（体の側面に沿わせる：袖→前腕→手） */
+  /* 腕（体の側面に沿わせる：袖→前腕→手。継ぎ目のないテーパー形状） */
   const hands = [];
   [-1, 1].forEach(s => {
-    const sleeve = capsuleBetween(
-      new THREE.Vector3(s * 0.44, FT + 0.13, -0.88),
-      new THREE.Vector3(s * 0.475, FT + 0.085, -0.48), 0.060, pajPlainM);
-    const fore = capsuleBetween(
-      new THREE.Vector3(s * 0.475, FT + 0.085, -0.48),
-      new THREE.Vector3(s * 0.46, FT + 0.06, -0.16), 0.046, skinM);
-    const hand = ball(0.055, 0.040, 0.075, skinM);
-    hand.position.set(s * 0.455, FT + 0.05, -0.08);
+    const sleeve = sweepMesh([
+      new THREE.Vector3(s * 0.330, FT + 0.128, -0.84),
+      new THREE.Vector3(s * 0.368, FT + 0.090, -0.62),
+      new THREE.Vector3(s * 0.378, FT + 0.076, -0.40),
+    ], [[0, 0.054], [0.6, 0.047], [1, 0.043]], pajM, 12, 16);
+    const fore = sweepMesh([
+      new THREE.Vector3(s * 0.376, FT + 0.074, -0.44),
+      new THREE.Vector3(s * 0.372, FT + 0.062, -0.26),
+      new THREE.Vector3(s * 0.366, FT + 0.056, -0.08),
+    ], [[0, 0.040], [0.55, 0.034], [1, 0.027]], skinM, 12, 16);
+    const hand = new THREE.Mesh(handGeometry(), skinM);
+    hand.scale.set(0.044, 0.027, 0.062);
+    hand.position.set(s * 0.362, FT + 0.048, 0.005);
+    hand.rotation.y = s * -0.12;
+    hand.castShadow = true;
     hand.userData.y = hand.position.y;
     g.add(sleeve, fore, hand);
     hands.push(hand);
   });
 
-  /* 脚（パジャマ→すね→足裏） */
+  /* 脚（太もも→膝→ふくらはぎ→足首を一体で。パジャマのパンツを上から重ねる） */
   const feet = [];
   [-1, 1].forEach(s => {
-    const pts = LEG_PTS(s);
-    g.add(capsuleBetween(pts[0], pts[1], 0.088, pajPlainM));
-    g.add(capsuleBetween(pts[1], pts[2], 0.060, skinM));
-    const foot = ball(0.062, 0.105, 0.07, skinM);
-    foot.position.set(s * 0.24, FT + 0.115, 1.48);
-    foot.rotation.x = -0.35;
-    foot.userData.rx = -0.35;
-    g.add(foot);
+    const leg = sweepMesh([
+      new THREE.Vector3(s * 0.148, FT + 0.092, 0.50),
+      new THREE.Vector3(s * 0.162, FT + 0.082, 0.78),
+      new THREE.Vector3(s * 0.175, FT + 0.075, 1.06),
+      new THREE.Vector3(s * 0.188, FT + 0.080, 1.32),
+      new THREE.Vector3(s * 0.20, FT + 0.085, 1.56),
+    ], [[0, 0.086], [0.25, 0.074], [0.5, 0.056], [0.68, 0.060], [0.88, 0.047], [1, 0.036]], skinM, 12, 26);
+    const pants = sweepMesh([
+      new THREE.Vector3(s * 0.146, FT + 0.094, 0.46),
+      new THREE.Vector3(s * 0.158, FT + 0.086, 0.68),
+      new THREE.Vector3(s * 0.170, FT + 0.079, 0.90),
+    ], [[0, 0.094], [0.7, 0.082], [1, 0.080]], pajM, 12, 14);
+    const foot = new THREE.Mesh(footGeometry(), skinM);
+    foot.scale.set(0.047, 0.098, 0.054);
+    foot.position.set(s * 0.202, FT + 0.105, 1.55);
+    foot.rotation.x = -0.30;
+    foot.castShadow = true;
+    foot.userData.rx = -0.30;
+    g.add(leg, pants, foot);
     feet.push(foot);
   });
 
@@ -430,16 +618,16 @@ function torsoTopY(x, z, p){
   const ux = x / (TORSO.rx * prof);
   const uy = Math.sqrt(Math.max(0.03, 1 - ux * ux - uz * uz));
   const s = Math.sin(p.breath), d = p.breathDepth || 1;
-  return (TORSO.y + 0.006 * d * s) + TORSO.ry * (1 + 0.05 * d * s) * uy + 0.015;
+  return (TORSO.y + 0.006 * d * s) + TORSO.ry * (1 + 0.05 * d * s) * heightProfile(uz) * uy + 0.015;
 }
 function bodyAnchor(u, v, p){
-  const x = v * 0.92, z = TORSO.z + u * 1.55;
+  const x = v * 0.80, z = TORSO.z + u * 1.55;
   return { x, y: torsoTopY(x, z, p), z };
 }
 const LEG_PTS = s => ([
-  new THREE.Vector3(s * 0.16, FT + 0.10, 0.50),
-  new THREE.Vector3(s * 0.20, FT + 0.085, 0.98),
-  new THREE.Vector3(s * 0.23, FT + 0.095, 1.40),
+  new THREE.Vector3(s * 0.148, FT + 0.092, 0.50),
+  new THREE.Vector3(s * 0.175, FT + 0.075, 1.06),
+  new THREE.Vector3(s * 0.20, FT + 0.085, 1.56),
 ]);
 function legAnchor(side, t){
   const pts = LEG_PTS(side);
@@ -448,7 +636,7 @@ function legAnchor(side, t){
   else { a = pts[1]; b = pts[2]; lt = (t - 0.52) / 0.48; }
   return {
     x: a.x + (b.x - a.x) * lt,
-    y: a.y + (b.y - a.y) * lt + (t < 0.52 ? 0.095 : 0.068),
+    y: a.y + (b.y - a.y) * lt + (t < 0.52 ? 0.080 : 0.056),
     z: a.z + (b.z - a.z) * lt,
   };
 }
@@ -645,8 +833,8 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const rand = (a, b) => a + Math.random() * (b - a);
 
 const SPOT_DEFS = [
-  { zone:'body', u:-0.44, v:-0.22 }, { zone:'body', u:-0.44, v:0.22 },
-  { zone:'body', u:-0.16, v:-0.27 }, { zone:'body', u:-0.16, v:0.27 },
+  { zone:'body', u:-0.44, v:-0.19 }, { zone:'body', u:-0.44, v:0.19 },
+  { zone:'body', u:-0.16, v:-0.24 }, { zone:'body', u:-0.16, v:0.24 },
   { zone:'body', u: 0.06, v: 0.00 },
   { zone:'body', u: 0.30, v:-0.20 }, { zone:'body', u: 0.30, v:0.20 },
   { zone:'leg', side:-1, t:0.40 }, { zone:'leg', side:1, t:0.40 },
@@ -656,8 +844,8 @@ const SPOT_DEFS = [
 const LINE_DEFS = [
   { u1:-0.40, v1:-0.10, u2:0.10, v2:-0.15 },
   { u1:-0.40, v1: 0.10, u2:0.10, v2: 0.15 },
-  { u1:-0.14, v1:-0.30, u2:0.30, v2:-0.04 },
-  { u1:-0.14, v1: 0.31, u2:0.30, v2: 0.04 },
+  { u1:-0.14, v1:-0.26, u2:0.30, v2:-0.04 },
+  { u1:-0.14, v1: 0.26, u2:0.30, v2: 0.04 },
 ];
 
 let run = null;
