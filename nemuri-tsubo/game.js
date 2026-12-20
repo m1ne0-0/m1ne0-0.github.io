@@ -1,10 +1,9 @@
 "use strict";
 /* ============================================================
    ねむりツボ（仮）絵版 — 寝てる女の子のツボ押し＋マッサージ
-   描画：1枚イラストをWebGLグリッドメッシュで変形（Live2D風）
-         ＋2Dオーバーレイ（HUD/演出）
-   変形：呼吸（背中〜肩）／髪の揺れ／押した場所の局所的な沈み／
-         身じろぎの波打ち を部位ごとのウェイトで合成
+   描画：ベース絵＋状態差分イラスト（呼吸in/out・反応強）のクロスフェード
+         ＋カメラの微移動・寄り＋2Dオーバーレイ（HUD/演出）
+   ※絵自体は一切変形しない（メッシュ変形は「歪んで見える」ため廃止）
    操作：光るツボをタップで押す／コリの線をなぞってほぐす
    目的：艶ゲージ満タンで大満足→次の人へ。起こしたら終了
    ============================================================ */
@@ -41,7 +40,7 @@ let W = 0, H = 0, DPR = 1;
 /* ---------- イラストとカバーフィット ---------- */
 const artImg = new Image();
 let artReady = false;
-let ART_W = 768, ART_H = 1359;   /* 読み込み前の仮値（実ファイルと同寸） */
+let ART_W = 768, ART_H = 1360;   /* 読み込み前の仮値（実ファイルと同寸） */
 const cover = { dw: 0, dh: 0, ox: 0, oy: 0 };
 function computeCover(){
   const scale = Math.max(W / ART_W, H / ART_H);
@@ -59,114 +58,72 @@ artImg.onload = () => {
   ART_W = artImg.naturalWidth; ART_H = artImg.naturalHeight;
   artReady = true;
   computeCover();
-  buildMeshBase();
-  initTexture();
 };
 if (window.ART_DATA) artImg.src = window.ART_DATA;
 
-/* ---------- WebGLメッシュ変形 ---------- */
-const COLS = 34, ROWS = 54;
-const NV = (COLS + 1) * (ROWS + 1);
-let gl = null, glProg = null, glTex = null, posBuf = null, uvBuf = null, idxBuf = null;
-let meshBase = null;   /* {x,y,u,v} × NV（変形前の画面座標と絵座標） */
-let posArr = new Float32Array(NV * 2);
-let useGL = false, ctx2dFallback = null;
+/* 状態差分イラスト（ベースと同一構図・編集で作成。読み込み失敗時はベースのみで動く） */
+const varImgs = { in: null, out: null, react: null };
+const varReady = { in: false, out: false, react: false };
+if (window.ART_VARIANTS){
+  for (const key of ['in', 'out', 'react']){
+    const im = new Image();
+    im.onload = () => { varReady[key] = true; };
+    im.src = window.ART_VARIANTS[key];
+    varImgs[key] = im;
+  }
+}
 
-function buildMeshBase(){
-  meshBase = new Float32Array(NV * 4);
-  const uvArr = new Float32Array(NV * 2);
-  let i = 0, j = 0;
-  for (let iy = 0; iy <= ROWS; iy++){
-    for (let ix = 0; ix <= COLS; ix++, i += 4, j += 2){
-      const x = (ix / COLS) * W, y = (iy / ROWS) * H;
-      const u = (x - cover.ox) / cover.dw, v = (y - cover.oy) / cover.dh;
-      meshBase[i] = x; meshBase[i + 1] = y; meshBase[i + 2] = u; meshBase[i + 3] = v;
-      uvArr[j] = u; uvArr[j + 1] = v;
+/* ---------- カメラ（絵は変形しない。画面側の寄り・微移動だけで生命感を出す） ---------- */
+const cam = { s: 1, tx: 0, ty: 0, fx: 0.47, fy: 0.42 };
+function camApply(x, y){
+  return {
+    x: cam.fx * W + (x - cam.fx * W) * cam.s + cam.tx,
+    y: cam.fy * H + (y - cam.fy * H) * cam.s + cam.ty,
+  };
+}
+function camPoint(ax, ay){
+  const b = artToScreen(ax, ay);
+  return camApply(b.x, b.y);
+}
+function updateCam(now){
+  const p = person;
+  let sT = 1, txT = 0, tyT = 0;
+  if (p){
+    const s = Math.sin(p.breath), d = p.breathDepth || 1;
+    sT += 0.006 * s * d;                       /* 呼吸に合わせた、ごく小さな寄り／引き */
+    tyT += -1.1 * s * d;
+    const pe = p.camPush * p.camPush * (3 - 2 * p.camPush);
+    sT += 0.045 * pe;                          /* 反応時はそっと寄る */
+    txT += Math.sin(now * 0.00021) * 1.3;       /* ゆっくりした漂い */
+    tyT += Math.cos(now * 0.00017) * 1.1;
+  }
+  const k = 0.08;
+  cam.s += (sT - cam.s) * k;
+  cam.tx += (txT - cam.tx) * k;
+  cam.ty += (tyT - cam.ty) * k;
+}
+
+/* ---------- 差分ブレンド量（状態→見た目） ---------- */
+function blendWeights(){
+  const p = person;
+  let inW = 0, outW = 0, reactW = 0;
+  if (p){
+    const s = Math.sin(p.breath);
+    const d = Math.min(1.35, p.breathDepth || 1);
+    inW = Math.pow(Math.max(0, s), 1.35) * 0.88 * Math.min(1, d);
+    outW = Math.pow(Math.max(0, -s), 1.35) * 0.88 * Math.min(1, d);
+    if (p.react){
+      const e = Math.sin(Math.PI * Math.min(1, p.react.t / p.react.dur));
+      reactW = e * (0.30 + 0.70 * (p.react.power || 0.6));
     }
+    const rf = p.relax / CONFIG.relaxNeed;
+    if (rf > 0.7) reactW = Math.max(reactW, (rf - 0.7) * 1.1);   /* 艶めき後半はほんのり反応差分 */
+    if (p.mode === 'clear') reactW = Math.max(reactW, 0.6);
   }
-  if (gl && uvBuf){
-    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, uvArr, gl.STATIC_DRAW);
-  }
-  meshUV = uvArr;
-}
-let meshUV = null;
-
-function initGL(){
-  try {
-    gl = glcv.getContext('webgl', { antialias: false, alpha: false })
-      || glcv.getContext('experimental-webgl', { antialias: false, alpha: false });
-  } catch(e){ gl = null; }
-  if (!gl){
-    ctx2dFallback = glcv.getContext('2d');
-    return;
-  }
-  const vs = `
-    attribute vec2 aPos; attribute vec2 aUv;
-    varying vec2 vUv;
-    void main(){ vUv = aUv; gl_Position = vec4(aPos, 0.0, 1.0); }`;
-  const fs = `
-    precision mediump float;
-    varying vec2 vUv;
-    uniform sampler2D uTex;
-    uniform mat3 uMat;
-    uniform vec3 uOff;
-    void main(){
-      vec3 c = texture2D(uTex, vUv).rgb;
-      gl_FragColor = vec4(uMat * c + uOff, 1.0);
-    }`;
-  function sh(type, src){
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src); gl.compileShader(s);
-    return s;
-  }
-  glProg = gl.createProgram();
-  gl.attachShader(glProg, sh(gl.VERTEX_SHADER, vs));
-  gl.attachShader(glProg, sh(gl.FRAGMENT_SHADER, fs));
-  gl.linkProgram(glProg);
-  if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)){ gl = null; ctx2dFallback = glcv.getContext('2d'); return; }
-  gl.useProgram(glProg);
-  posBuf = gl.createBuffer();
-  uvBuf = gl.createBuffer();
-  idxBuf = gl.createBuffer();
-  const idx = [];
-  for (let iy = 0; iy < ROWS; iy++){
-    for (let ix = 0; ix < COLS; ix++){
-      const a = iy * (COLS + 1) + ix, b = a + 1, c = a + COLS + 1, d = c + 1;
-      idx.push(a, b, c, b, d, c);
-    }
-  }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
-  const aPos = gl.getAttribLocation(glProg, 'aPos');
-  const aUv = gl.getAttribLocation(glProg, 'aUv');
-  gl.enableVertexAttribArray(aPos);
-  gl.enableVertexAttribArray(aUv);
-  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
-  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
-  gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
-  gl.uniform1i(gl.getUniformLocation(glProg, 'uTex'), 0);
-  useGL = true;
-  if (meshBase && meshUV){
-    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, meshUV, gl.STATIC_DRAW);
-  }
-  initTexture();
-}
-function initTexture(){
-  if (!gl || !artReady || glTex) return;
-  glTex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, glTex);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, artImg);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  return { inW, outW, reactW };
 }
 
-/* 人ごとの色味差分（色相・彩度・明度のカラーマトリクスをCPUで合成） */
+/* 人ごとの色味差分（#gl キャンバス要素へのCSSフィルタで適用する） */
 const FILTER_PRESETS = [
   { hue: 0.00, sat: 1.00, bri: 1.00 },
   { hue: -0.16, sat: 1.05, bri: 0.99 },
@@ -177,152 +134,23 @@ const FILTER_PRESETS = [
 ];
 let filterCur = { hue: 0, sat: 1, bri: 1 };
 let filterTarget = { hue: 0, sat: 1, bri: 1 };
-function colorMatrix(f){
-  const c = Math.cos(f.hue), s = Math.sin(f.hue);
-  const H = [
-    [0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928],
-    [0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283],
-    [0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072],
-  ];
-  const q = f.sat;
-  const S = [
-    [0.213 + 0.787 * q, 0.715 - 0.715 * q, 0.072 - 0.072 * q],
-    [0.213 - 0.213 * q, 0.715 + 0.285 * q, 0.072 - 0.072 * q],
-    [0.213 - 0.213 * q, 0.715 - 0.715 * q, 0.072 + 0.928 * q],
-  ];
-  const M = [[0,0,0],[0,0,0],[0,0,0]];
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++)
-      M[i][j] = f.bri * (S[i][0] * H[0][j] + S[i][1] * H[1][j] + S[i][2] * H[2][j]);
-  /* GLSL mat3 は列優先：arr[j*3+i] = M[i][j] */
-  return new Float32Array([
-    M[0][0], M[1][0], M[2][0],
-    M[0][1], M[1][1], M[2][1],
-    M[0][2], M[1][2], M[2][2],
-  ]);
-}
 
-/* ---------- 変形（部位ウェイト） ---------- */
-function ellipseW(u, v, cx, cy, rx, ry){
-  const dx = (u - cx) / rx, dy = (v - cy) / ry;
-  const q = dx * dx + dy * dy;
-  if (q >= 1) return 0;
-  const w = 1 - q;
-  return w * w * (3 - 2 * w);
-}
-function hairW(u, v){
-  let w = ellipseW(u, v, 0.56, 0.27, 0.40, 0.185);
-  w = Math.max(w, ellipseW(u, v, 0.63, 0.415, 0.27, 0.095));
-  w = Math.max(w, ellipseW(u, v, 0.225, 0.315, 0.115, 0.15));
-  w = Math.max(w, ellipseW(u, v, 0.30, 0.135, 0.16, 0.085));
-  return w;
-}
-function gauss2(x, y, cx, cy, sig){
-  const dx = x - cx, dy = y - cy;
-  return Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig));
-}
-function microEnv(p){
-  if (!p.micro) return 0;
-  return Math.sin(Math.PI * Math.min(1, p.micro.t / p.micro.dur));
-}
-const _dOut = { x: 0, y: 0 };
-function deformAt(x, y, u, v, now){
-  let dx = 0, dy = 0;
-  const p = person;
-  if (p){
-    const t = now * 0.001;
-    const s = Math.sin(p.breath), d = p.breathDepth || 1;
-    /* 呼吸：背中〜肩がふくらむ（背骨軸から外へ＋わずかに持ち上がる） */
-    const bw = ellipseW(u, v, 0.46, 0.32, 0.30, 0.22);
-    if (bw > 0){
-      dx += (u - 0.465) * cover.dw * 0.075 * bw * s * d;
-      dy += -2.4 * bw * s * d;
-    }
-    /* 髪：毛束の範囲でゆらゆら */
-    const hw = hairW(u, v);
-    if (hw > 0){
-      dx += hw * 1.7 * Math.sin(t * 1.15 + v * 7.0 + u * 3.0) * (0.65 + 0.35 * s);
-      if (p.micro && p.micro.type === 'hair')
-        dx += hw * 3.0 * microEnv(p) * Math.sin(v * 18 - t * 9);
-    }
-    /* 微動作 */
-    if (p.micro){
-      const e = microEnv(p);
-      if (p.micro.type === 'stir'){
-        const band = (v > 0.14 && v < 0.97) ? 1 : 0;
-        dx += 2.3 * e * band * Math.sin(v * 9 - t * 7);
-        dy += 1.3 * e * band * Math.sin(u * 8 - t * 6);
-      } else if (p.micro.type === 'shoulder'){
-        dy -= 2.6 * e * ellipseW(u, v, 0.38, 0.225, 0.17, 0.10);
-      } else if (p.micro.type === 'finger'){
-        const hp = artToScreen(0.155, 0.46);
-        dy += 1.3 * e * Math.sin(t * 14) * gauss2(x, y, hp.x, hp.y, 26);
-      } else if (p.micro.type === 'toe'){
-        const fp = artToScreen(0.50, 0.945);
-        dx += 1.6 * e * Math.sin(t * 11) * gauss2(x, y, fp.x, fp.y, 30);
-      }
-    }
-    /* 押した反応：局所的に沈む＋全体の小さな身じろぎ */
-    if (p.react){
-      const e = Math.sin(Math.PI * Math.min(1, p.react.t / p.react.dur));
-      const cpt = p.react.dentPt;
-      if (cpt){
-        const R = 56;
-        const ddx = x - cpt.x, ddy = y - cpt.y;
-        const dist = Math.hypot(ddx, ddy);
-        if (dist < R){
-          let f = 1 - dist / R;
-          f = f * f * (3 - 2 * f);
-          const k = 0.17 * f * e * p.react.power;
-          dx += (cpt.x - x) * k;
-          dy += (cpt.y - y) * k + 3.0 * f * e * p.react.power;
-        }
-      }
-      dx += 1.6 * e * p.react.power * Math.sin(p.react.t * 22);
-    }
-    /* カメラがそっと寄る（反応時） */
-    const pe = p.camPush * p.camPush * (3 - 2 * p.camPush);
-    if (pe > 0){
-      dx += (x - W * 0.47) * 0.04 * pe;
-      dy += (y - H * 0.42) * 0.04 * pe;
-    }
-  }
-  _dOut.x = x + dx; _dOut.y = y + dy;
-  return _dOut;
-}
-function deformPoint(x, y, u, v, now){
-  const o = deformAt(x, y, u, v, now);
-  return { x: o.x, y: o.y };
-}
-
+/* ---------- アート描画（#gl キャンバスへ2Dで。絵自体は一切歪ませない） ---------- */
+const artCtx = glcv.getContext('2d');
 function renderArt(now){
-  if (!artReady) return;
-  if (!useGL || !gl || !glTex){
-    if (ctx2dFallback){
-      const g = ctx2dFallback;
-      g.setTransform(DPR, 0, 0, DPR, 0, 0);
-      g.fillStyle = '#1d1626';
-      g.fillRect(0, 0, W, H);
-      const p = person;
-      const s = p ? Math.sin(p.breath) * 0.004 * (p.breathDepth || 1) : 0;
-      const dw = cover.dw * (1 + s), dh = cover.dh * (1 + s);
-      g.drawImage(artImg, cover.ox - (dw - cover.dw) / 2, cover.oy - (dh - cover.dh) / 2, dw, dh);
-    }
-    return;
-  }
-  for (let i = 0, j = 0; i < NV; i++, j += 2){
-    const bx = meshBase[i * 4], by = meshBase[i * 4 + 1];
-    const u = meshBase[i * 4 + 2], v = meshBase[i * 4 + 3];
-    const o = deformAt(bx, by, u, v, now);
-    posArr[j] = (o.x / W) * 2 - 1;
-    posArr[j + 1] = 1 - (o.y / H) * 2;
-  }
-  gl.viewport(0, 0, glcv.width, glcv.height);
-  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, posArr, gl.DYNAMIC_DRAW);
-  gl.uniformMatrix3fv(gl.getUniformLocation(glProg, 'uMat'), false, colorMatrix(filterCur));
-  gl.uniform3f(gl.getUniformLocation(glProg, 'uOff'), 0, 0, 0);
-  gl.drawElements(gl.TRIANGLES, COLS * ROWS * 6, gl.UNSIGNED_SHORT, 0);
+  if (!artReady || !artCtx) return;
+  artCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  artCtx.fillStyle = '#1d1626';
+  artCtx.fillRect(0, 0, W, H);
+  const tl = camApply(cover.ox, cover.oy);
+  const dw = cover.dw * cam.s, dh = cover.dh * cam.s;
+  const bw = blendWeights();
+  artCtx.globalAlpha = 1;
+  artCtx.drawImage(artImg, tl.x, tl.y, dw, dh);
+  if (varReady.in && bw.inW > 0.004){ artCtx.globalAlpha = bw.inW; artCtx.drawImage(varImgs.in, tl.x, tl.y, dw, dh); }
+  if (varReady.out && bw.outW > 0.004){ artCtx.globalAlpha = bw.outW; artCtx.drawImage(varImgs.out, tl.x, tl.y, dw, dh); }
+  if (varReady.react && bw.reactW > 0.004){ artCtx.globalAlpha = Math.min(1, bw.reactW); artCtx.drawImage(varImgs.react, tl.x, tl.y, dw, dh); }
+  artCtx.globalAlpha = 1;
 }
 
 function resize(){
@@ -335,9 +163,9 @@ function resize(){
   glcv.width = Math.round(W * DPR);
   glcv.height = Math.round(H * DPR);
   computeCover();
-  buildMeshBase();
 }
 window.addEventListener('resize', resize);
+
 
 /* 全体グレイン：生成ノイズを敷くだけ（毎フレーム再描画しない） */
 (function makeGrain(){
@@ -472,6 +300,48 @@ function voiceSound(type, combo){
   o.stop(stopT); o2.stop(stopT); lfo.stop(stopT); nsrc.stop(stopT);
   breathNoise(0.12, 0.02);
 }
+/* 短い発声「んっ」「あっ」：短いフォルマントのピッという声。strengthで高さ・大きさ・長さが変わる */
+function voiceBlip(strength){
+  if (!AC || muted) return;
+  const s = Math.max(0, Math.min(1, strength || 0.4));
+  const t = AC.currentTime;
+  const base = 315 + 110 * s + Math.random() * 30;
+  const dur = 0.13 + 0.11 * s;
+  const vol = 0.05 + 0.085 * s;
+  const o = AC.createOscillator(); o.type = 'sine';
+  const o2 = AC.createOscillator(); o2.type = 'triangle';
+  const o2g = AC.createGain(); o2g.gain.value = 0.3;
+  o.frequency.setValueAtTime(base * 1.06, t);
+  o.frequency.exponentialRampToValueAtTime(base * (1.22 + 0.13 * s), t + dur * 0.35);
+  o.frequency.exponentialRampToValueAtTime(base * 0.88, t + dur);
+  o2.frequency.setValueAtTime(base * 2.02 * 1.06, t);
+  o2.frequency.exponentialRampToValueAtTime(base * 2.02 * 0.9, t + dur);
+  const fA = AC.createBiquadFilter(); fA.type = 'bandpass'; fA.Q.value = 1.7;
+  fA.frequency.setValueAtTime(760 + 260 * s, t);
+  fA.frequency.linearRampToValueAtTime(980 + 320 * s, t + dur * 0.5);
+  const fB = AC.createBiquadFilter(); fB.type = 'bandpass'; fB.Q.value = 2.3;
+  fB.frequency.setValueAtTime(1150 + 300 * s, t);
+  const bus = AC.createGain();
+  o.connect(bus); o2.connect(o2g); o2g.connect(bus);
+  bus.connect(fA); bus.connect(fB);
+  const g = AC.createGain();
+  fA.connect(g); fB.connect(g); g.connect(master);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (!_noiseBuf) _noiseBuf = noiseBuffer();
+  const nsrc = AC.createBufferSource(); nsrc.buffer = _noiseBuf; nsrc.loop = true;
+  const nf = AC.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 1.1;
+  nf.frequency.value = 1200 + 300 * s;
+  const ng = AC.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.03);
+  ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  nsrc.connect(nf); nf.connect(ng); ng.connect(master);
+  const stopT = t + dur + 0.05;
+  o.start(t); o2.start(t); nsrc.start(t);
+  o.stop(stopT); o2.stop(stopT); nsrc.stop(stopT);
+}
 function popSound(){
   if (!AC || muted) return;
   const t = AC.currentTime;
@@ -560,6 +430,10 @@ const NAMES   = ['ゆき','あかり','ほのか','みお','さくら','りん',
 const LINES = {
   perfect: ['んっ…そこ…','あぁ…きくぅ…','んんっ…いい…','そこ、ツボ…','ふぁ…とける…','んっ…あまい…','はぁ…とろける…'],
   good:    ['んっ…','あ…','ふぅ…','んん…','はぁ…','んふ…'],
+  /* 短い感嘆ポップ（節目で頻繁に出す小さい反応） */
+  popPerfect: ['んっ…！','あっ…！','んんっ…！','はぁっ…！','あぁっ…！'],
+  popGood:    ['んっ','あっ','ん…','ふっ','はっ','んふっ'],
+  popStroke:  ['んっ','あ…','んん…','ふぅ…','はぁ…','んっ…'],
   line:    ['あぁ〜…ほぐれる…','んっ…そこそこ…','ふぁあ…きもちいい…','はぁぁ…とける…'],
   clear:   ['大満足…♡','とろけた…','ぐっすり…ありがとう…','ふぁ…しあわせ…'],
   wake:    ['ん…？ なに…？','はっ！ 起きちゃった'],
@@ -605,7 +479,7 @@ let run = null;
 let person = null;
 let particles = [];
 let floaters = [];
-let stroking = false, strokePt = null, lastRubSnd = 0, lastHumSnd = 0;
+let stroking = false, strokePt = null, lastRubSnd = 0, lastHumSnd = 0, lastPopT = 0;
 
 function makePerson(idx){
   const f = FILTER_PRESETS[Math.floor(Math.random() * FILTER_PRESETS.length)];
@@ -617,7 +491,6 @@ function makePerson(idx){
     breath: rand(0, 6), breathRate: 1.5, breathDepth: 1,
     sigh: null, sighT: rand(11, 18),
     react: null,
-    micro: null, microT: rand(2.5, 5),
     camPush: 0, clearVoiceT: -1,
     spots: [], spotTimer: 0.35, nextSpawn: 0.5,
     line: null, lineTimer: 2.4,
@@ -632,7 +505,7 @@ function makePerson(idx){
 
 function startGame(){
   run = { score: 0, persons: 0, guides: { tap: true, line: true } };
-  particles = []; floaters = [];
+  particles = []; floaters = []; pops = [];
   person = makePerson(0);
   filterTarget = person.filter;
   showBanner('1人目　' + person.name + 'ちゃん');
@@ -690,19 +563,53 @@ function floatText(x, y, text, color, size){
   floaters.push({ x, y, vy: -42, life: 0, max: 0.9, text, color, size: size || 15 });
 }
 
-/* ---------- アンカー（絵座標→変形込みの画面座標） ---------- */
+/* 短い感嘆ポップ：押した／なぞった場所の近くに小さな吹き出しを一瞬出す */
+let pops = [];
+function spawnPop(x, y, text, strength){
+  pops.push({ x: x + rand(-6, 6), y: y - 16, text, life: 0,
+    max: 0.62 + 0.25 * (strength || 0.5), size: 12.5 + 3.5 * (strength || 0.5) });
+  if (pops.length > 5) pops.shift();
+}
+function updatePops(dt){
+  for (let i = pops.length - 1; i >= 0; i--){
+    pops[i].life += dt;
+    pops[i].y -= 13 * dt;
+    if (pops[i].life >= pops[i].max) pops.splice(i, 1);
+  }
+}
+function drawPops(){
+  pops.forEach(q => {
+    const t = q.life / q.max;
+    const a = t < 0.15 ? t / 0.15 : 1 - Math.max(0, (t - 0.55) / 0.45);
+    const sc = 0.8 + 0.25 * Math.min(1, t / 0.18);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.translate(q.x, q.y); ctx.scale(sc, sc);
+    ctx.font = '700 ' + q.size + 'px "Hiragino Maru Gothic ProN", sans-serif';
+    const tw = ctx.measureText(q.text).width + 16;
+    ctx.fillStyle = 'rgba(255,251,244,0.95)';
+    rr(-tw / 2, -13, tw, 24, 12); ctx.fill();
+    ctx.fillStyle = '#8a4a63';
+    ctx.textAlign = 'center';
+    ctx.fillText(q.text, 0, 4.5);
+    ctx.restore();
+  });
+}
+/* 気持ちよさの強さ（0..1）：艶めきの進み・コンボ・判定で変わる */
+function feelStrength(p, bonus){
+  return Math.max(0, Math.min(1, 0.22 + (p.relax / CONFIG.relaxNeed) * 0.45 + p.combo * 0.03 + (bonus || 0)));
+}
+
+/* ---------- アンカー（絵座標→カメラ変換込みの画面座標。絵は静止画として成立） ---------- */
 function spotPos(def, p){
-  const b = artToScreen(def.ax, def.ay);
-  return deformPoint(b.x, b.y, def.ax, def.ay, performance.now());
+  return camPoint(def.ax, def.ay);
 }
 function headScreen(){
-  const b = artToScreen(0.315, 0.135);
-  const d = deformPoint(b.x, b.y, 0.315, 0.135, performance.now());
+  const d = camPoint(0.315, 0.135);
   return { x: d.x, y: d.y, r: Math.max(18, cover.dw * 0.085) };
 }
 function centerScreen(p){
-  const b = artToScreen(0.47, 0.36);
-  return deformPoint(b.x, b.y, 0.47, 0.36, performance.now());
+  return camPoint(0.47, 0.36);
 }
 const LINE_SAMPLES = 28;
 function linePts(p){
@@ -710,8 +617,7 @@ function linePts(p){
   const pts = [];
   for (let i = 0; i <= LINE_SAMPLES; i++){
     const a = quadArt(p.line.def, i / LINE_SAMPLES);
-    const b = artToScreen(a.ax, a.ay);
-    pts.push(deformPoint(b.x, b.y, a.ax, a.ay, now));
+    pts.push(camPoint(a.ax, a.ay));
   }
   return pts;
 }
@@ -736,15 +642,12 @@ function addMark(p, def, ax, ay){
   if (p.marks.length > 14) p.marks.shift();
 }
 function markPos(m, p){
-  const b = artToScreen(m.ax, m.ay);
-  return deformPoint(b.x, b.y, m.ax, m.ay, performance.now());
+  return camPoint(m.ax, m.ay);
 }
 
-/* 押した時の体の反応（局所的な沈み＋身じろぎ）をしかける */
+/* 押した時の体の反応：反応差分のフェード＋カメラの寄りで表す（絵は歪ませない） */
 function triggerReact(p, def, perfect, power){
-  let dentPt = null;
-  if (def) dentPt = spotPos(def, p);
-  p.react = { t: 0, dur: perfect ? 0.6 : 0.5, dentPt, power };
+  p.react = { t: 0, dur: perfect ? 0.6 : 0.5, power };
   p.camPush = Math.min(1, p.camPush + (perfect ? 0.5 : 0.18));
 }
 
@@ -766,6 +669,7 @@ function pressSpot(p, s, x, y){
     burst(x, y, 4, ['#ff9ec4','#ffc7dd'], 'heart');
     ringFx(x, y, '#ffd76a');
     floatText(x, y - 18, 'PERFECT +' + CONFIG.perfect.relax, '#ffd76a', 16);
+    spawnPop(x, y, pick(LINES.popPerfect), feelStrength(p, 0.3));
     say(p, pick(LINES.perfect));
     voiceSound('perfect', p.combo);
     if (run.guides) run.guides.tap = false;
@@ -777,8 +681,9 @@ function pressSpot(p, s, x, y){
     burst(x, y, 7, ['#ffc7dd','#ffffff'], 'star');
     ringFx(x, y, '#ff9ec4');
     floatText(x, y - 18, '+' + CONFIG.good.relax, '#ffc7dd', 14);
+    spawnPop(x, y, pick(LINES.popGood), feelStrength(p, 0.05));
     say(p, pick(LINES.good), 1.0);
-    voiceSound('soft', p.combo);
+    if (Math.random() < 0.55) voiceBlip(feelStrength(p, 0.05)); else voiceSound('soft', p.combo);
     if (run.guides) run.guides.tap = false;
   }
 }
@@ -794,6 +699,7 @@ function completeLine(p, x, y){
   burst(x, y, 16, ['#c9a7ff','#ffd76a','#ffffff'], 'star');
   burst(x, y, 5, ['#ff9ec4','#ffc7dd'], 'heart');
   floatText(x, y - 22, 'ほぐれた！ +' + CONFIG.lineReward.relax, '#c9a7ff', 16);
+  spawnPop(x, y, pick(LINES.popPerfect), feelStrength(p, 0.25));
   say(p, pick(LINES.line), 1.6);
   voiceSound('perfect', p.combo);
   p.line = null; p.lineTimer = rand(2.6, 4.2);
@@ -829,20 +735,6 @@ function update(dt){
   p.breathRate += (rateT - p.breathRate) * bk;
   p.breathDepth += (depthT - p.breathDepth) * bk;
   p.breath += dt * p.breathRate;
-
-  /* 寝ている間の小さな動き（指先・肩・足先・髪・寝返りの予兆） */
-  if (p.mode === 'play'){
-    p.microT -= dt;
-    if (p.microT <= 0 && !p.micro){
-      const types = p.wake > 35
-        ? ['finger','shoulder','toe','hair','stir','finger','toe']
-        : ['finger','shoulder','toe','hair'];
-      const type = pick(types);
-      p.micro = { type, t: 0, dur: type === 'stir' ? rand(1.2, 1.7) : rand(0.8, 1.4) };
-      p.microT = rand(3.2, 6.5);
-    }
-    if (p.micro){ p.micro.t += dt; if (p.micro.t >= p.micro.dur) p.micro = null; }
-  }
 
   if (p.mode === 'clear'){
     p.modeT -= dt;
@@ -915,6 +807,7 @@ function update(dt){
   updateFx(dt);
 }
 function updateFx(dt){
+  updatePops(dt);
   const p = person;
   if (p && p.marks){
     for (let i = p.marks.length - 1; i >= 0; i--){
@@ -1021,7 +914,16 @@ function strokeStep(pt){
     if (Math.random() < 0.6) burst(r.cx, r.cy, 1, ['#e6d3ff','#ffffff'], 'star');
     const now = performance.now();
     if (now - lastRubSnd > 110){ rubSound(); lastRubSnd = now; }
-    if (now - lastHumSnd > 850 && Math.random() < 0.55){ voiceSound('hum', p.combo); lastHumSnd = now; }
+    /* なぞりの節目：短い感嘆ポップ＋短い発声（今までより頻繁に、気持ちよさで強さが変わる） */
+    if (now - lastPopT > 430 && Math.random() < 0.8){
+      spawnPop(r.cx, r.cy, pick(LINES.popStroke), feelStrength(p, ln.done * 0.2));
+      lastPopT = now;
+    }
+    if (now - lastHumSnd > 620 && Math.random() < 0.6){
+      if (Math.random() < 0.6) voiceBlip(feelStrength(p, ln.done * 0.2));
+      else voiceSound('hum', p.combo);
+      lastHumSnd = now;
+    }
     if (ln.done >= CONFIG.difficulty(p.idx).lineNeed){
       endStroke();
       completeLine(p, r.cx, r.cy);
@@ -1086,8 +988,7 @@ function drawMarks(p){
 
 /* 頬の赤み（オーバーレイ層で独立に濃淡。反応と幸せで強まる） */
 function drawBlush(p){
-  const b = artToScreen(0.295, 0.168);
-  const pos = deformPoint(b.x, b.y, 0.295, 0.168, performance.now());
+  const pos = camPoint(0.295, 0.168);
   let a = 0.10 + 0.08 * Math.min(1, p.relax / CONFIG.relaxNeed);
   if (p.react) a += 0.22 * Math.sin(Math.PI * Math.min(1, p.react.t / p.react.dur)) * p.react.power;
   if (p.face === 'happy') a += 0.26;
@@ -1290,6 +1191,7 @@ function draw(){
       drawSpots(person);
     }
     drawFx();
+    drawPops();
     drawBubble(person);
     if (state === STATE.PLAY){
       drawGauges(person);
@@ -1321,11 +1223,14 @@ function updateVisuals(dtReal, now){
   if (p){
     p.camPush = Math.max(0, p.camPush - dtReal * 1.3);
   }
-  /* 人ごとの色味へなめらかに寄せる */
+  /* 人ごとの色味へなめらかに寄せる（#gl要素のCSSフィルタで適用） */
   const k = 1 - Math.exp(-dtReal / 0.35);
   filterCur.hue += (filterTarget.hue - filterCur.hue) * k;
   filterCur.sat += (filterTarget.sat - filterCur.sat) * k;
   filterCur.bri += (filterTarget.bri - filterCur.bri) * k;
+  const hueDeg = (filterCur.hue * 57.2958).toFixed(2);
+  glcv.style.filter = 'hue-rotate(' + hueDeg + 'deg) saturate(' + filterCur.sat.toFixed(3) + ') brightness(' + filterCur.bri.toFixed(3) + ')';
+  updateCam(now);
   /* ランプの光のゆらぎ（間接照明の空気） */
   if (glowEl) glowEl.style.opacity = (0.88 + 0.08 * Math.sin(now * 0.0016) + 0.04 * Math.sin(now * 0.0047)).toFixed(3);
   renderArt(now);
@@ -1373,7 +1278,6 @@ el('btn-mute').addEventListener('click', e => {
 document.addEventListener('pointerdown', ensureAudio, { once:true });
 
 /* ---------- 初期化 ---------- */
-initGL();
 resize();
 person = makePerson(0);
 filterTarget = person.filter;
@@ -1392,4 +1296,8 @@ window.__game = {
   get run(){ return run; },
   start: startGame,
   spotPos, lineEnds, linePts,
+  spawnPop,
+  get variants(){ return varReady; },
+  get blend(){ return blendWeights(); },
+  get pops(){ return pops; },
 };
