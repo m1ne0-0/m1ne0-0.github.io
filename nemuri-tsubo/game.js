@@ -35,7 +35,13 @@ const stage = document.getElementById('stage');
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 const glcv = document.getElementById('gl');
+const muteBtn = document.getElementById('btn-mute');
 let W = 0, H = 0, DPR = 1;
+/* 上部セーフエリア／アプリ内ブラウザのクロームで隠れる量（CSS px）と、
+   それを加味したキャンバスHUDの上端。HTML側ボタンは env(safe-area-inset-top)
+   で避けているが、キャンバス描画は生座標のため同じ量だけ潜って切れていた */
+let safeTop = 0;
+let HUD_TOP = 14;
 
 /* ---------- イラストとカバーフィット ---------- */
 const artImg = new Image();
@@ -153,6 +159,19 @@ function renderArt(now){
   artCtx.globalAlpha = 1;
 }
 
+function measureSafeTop(r){
+  let v = 0;
+  const n = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'));
+  if (!isNaN(n)) v = n;
+  if (muteBtn){
+    /* ボタンは top: calc(env(safe-area-inset-top) + 10px) で置かれ実表示位置が正。
+       キャンバス座標系でのボタン上端から逆算し、CSS変数の読みと相互確認する */
+    const fromBtn = muteBtn.getBoundingClientRect().top - r.top - 10;
+    if (!isNaN(fromBtn)) v = Math.max(v, fromBtn);
+  }
+  safeTop = Math.max(0, Math.min(v, H * 0.35));
+  HUD_TOP = 14 + safeTop;
+}
 function resize(){
   const r = stage.getBoundingClientRect();
   DPR = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -162,9 +181,11 @@ function resize(){
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   glcv.width = Math.round(W * DPR);
   glcv.height = Math.round(H * DPR);
+  measureSafeTop(r);
   computeCover();
 }
 window.addEventListener('resize', resize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
 
 /* 全体グレイン：生成ノイズを敷くだけ（毎フレーム再描画しない） */
@@ -1085,7 +1106,7 @@ function drawLine(p){
 
 function drawGauges(p){
   const x = 12;
-  const topY = 14;
+  const topY = HUD_TOP;
   const bw = Math.min(W * 0.44, 190);
   ctx.textAlign = 'left';
   drawHeart(x + 7, topY + 7, 13, '#ff7ba9', 1);
@@ -1113,10 +1134,10 @@ function drawGauges(p){
     ctx.textAlign = 'right';
     ctx.fillStyle = '#f5ead9';
     ctx.font = '700 14px "Hiragino Maru Gothic ProN", sans-serif';
-    ctx.fillText('癒した ' + run.persons + '人', W - 12, 74);
+    ctx.fillText('癒した ' + run.persons + '人', W - 12, HUD_TOP + 60);
     ctx.font = '600 12px "Hiragino Maru Gothic ProN", sans-serif';
     ctx.globalAlpha = 0.85;
-    ctx.fillText('スコア ' + run.score, W - 12, 92);
+    ctx.fillText('スコア ' + run.score, W - 12, HUD_TOP + 78);
     ctx.globalAlpha = 1;
     ctx.textAlign = 'left';
   }
@@ -1132,7 +1153,7 @@ function drawBubble(p){
   const tw = ctx.measureText(p.msg).width + 22;
   /* 配置：重心を枕側（左）へ寄せ、頭の真上を避ける */
   const bx = Math.max(8, Math.min(W - tw - 8, hs.x - tw * 0.42));
-  const by = Math.max(50, hs.y - hs.r - 52);
+  const by = Math.max(HUD_TOP + 36, hs.y - hs.r - 52);
   /* 尻尾（三角）は廃止。この構図は頭の上に空きがなく、尻尾の先端が必ず
      髪・頭の中に着地して「枠がキャラを貫通」して見えるため。
      代わりに影＋細い縁取りで、絵の上に浮いたカードとして分離して見せる */
@@ -1168,7 +1189,7 @@ function drawFx(){
       ctx.fillStyle = q.color;
       ctx.font = '700 ' + q.size + 'px "Hiragino Maru Gothic ProN", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Z', q.x, q.y);
+      ctx.fillText('Z', q.x, Math.max(q.y, safeTop + q.size));
       ctx.restore();
     }
   });
@@ -1216,7 +1237,7 @@ function draw(){
       if (person.combo >= 2){
         const sc = 1 + Math.max(0, person.comboPop) * 1.6;
         ctx.save();
-        ctx.translate(W - 16, 118); ctx.scale(sc, sc);
+        ctx.translate(W - 16, HUD_TOP + 104); ctx.scale(sc, sc);
         ctx.fillStyle = '#ffd76a';
         ctx.font = '800 16px "Hiragino Maru Gothic ProN", sans-serif';
         ctx.textAlign = 'right';
